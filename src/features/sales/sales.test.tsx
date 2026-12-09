@@ -326,30 +326,55 @@ describe('Sales list and detail', () => {
   })
 
   it('detail: lines, payments and outstanding; records a payment as the cumulative total', async () => {
-    const { calls } = await openApp('/sales?open=s1', [...SELL, 'sales:record_payment'], {
+    const { calls } = await openApp('/sales?open=s1', [...SELL, 'sales:record_payment', 'sales:edit_return'], {
       ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale },
       'GET /sales/s1/payments': { body: [{ id: 'pm1', paymentDate: iso(-1), amount: 50, method: 'CASH', isInitial: true }] },
       'PATCH /sales/s1/payment': { body: {} },
     }, { heading: 'Sales' })
-    const dlg = await screen.findByRole('dialog', { name: 'Invoice 0007' })
-    expect(await within(dlg).findByTestId('outstanding')).toHaveTextContent('50.00') // 120 − 20 returned − 50 paid
-    expect(within(dlg).getByText('Payments')).toBeInTheDocument()
-    expect(within(dlg).getAllByText(/CASH/).length).toBeGreaterThan(1) // the invoice header and the payment row
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Record payment' }))
-    await userEvent.type(within(dlg).getByLabelText('Amount'), '60')
+    const dlg = await screen.findByRole('dialog', { name: '0007' })
+    expect(await within(dlg).findByTestId('outstanding')).toHaveTextContent('50') // 120 − 20 returned − 50 paid
+    expect(within(dlg).getByText('Payments', { exact: false })).toBeInTheDocument()
+    expect(within(dlg).getByText('CASH')).toBeInTheDocument() // the method badge in the header
+    expect(within(dlg).getByText('Paid at sale · Cash')).toBeInTheDocument() // the payment row, worded like the web
+    const box = within(dlg).getByLabelText('Record a payment')
+    expect(box).toHaveValue(50) // the balance due is the starting amount
+    await userEvent.clear(box)
+    await userEvent.type(box, '60')
     expect(await within(dlg).findByText('Amount cannot exceed the outstanding 50.')).toBeInTheDocument()
-    expect(within(dlg).getByRole('button', { name: 'Save payment' })).toBeDisabled()
+    expect(within(dlg).getByRole('button', { name: 'Record payment' })).toBeDisabled()
     expect(calls).toHaveLength(0)
     await userEvent.click(within(dlg).getByRole('button', { name: 'Full amount' }))
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Save payment' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Record payment' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toMatchObject({ method: 'PATCH', path: '/sales/s1/payment', body: { paymentStatus: 'PAID', amountPaid: 100, method: 'CASH' } })
   })
 
+  it('detail: Return items takes the web return fields and posts them; Full Return confirms first', async () => {
+    const { calls } = await openApp('/sales?open=s1', [...SELL, 'sales:edit_return'], {
+      ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale }, 'GET /sales/s1/payments': { body: [] },
+      'GET /sales/s1/returns': { body: [{ id: 'r1', returnNumber: 'SR-1', returnDate: iso(-1), total: 24, items: [{ productName: 'Panadol', batchAllocations: [{ batchId: 'bA', quantity: 2, total: 24 }] }] }] },
+      'POST /sales/s1/returns': { body: {} },
+    }, { heading: 'Sales' })
+    const dlg = await screen.findByRole('dialog', { name: '0007' })
+    expect(await within(dlg).findByText('SR-1')).toBeInTheDocument() // the Returns section
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Return items' }))
+    await userEvent.click(within(dlg).getByRole('checkbox', { name: 'Return Panadol' }))
+    expect(within(dlg).getByLabelText('Return qty')).toHaveValue(8) // 10 sold − 2 already back
+    await userEvent.selectOptions(within(dlg).getByLabelText('Reason *'), 'DAMAGED')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Confirm return' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toMatchObject({ path: '/sales/s1/returns', body: { reasonCode: 'DAMAGED', reason: 'Damaged', settlement: { mode: 'ADJUST' }, items: [{ productId: 'p1', batchAllocations: [{ batchId: 'bA', quantity: 8, condition: 'RESTOCK' }] }] } })
+    await userEvent.click(await within(dlg).findByRole('button', { name: 'Full Return' }))
+    expect(await screen.findByText(/Are you sure you want to make a full return of 0007\?/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, full return' }))
+    await waitFor(() => expect(calls).toHaveLength(2))
+    expect(calls[1].body).toMatchObject({ items: [{ batchAllocations: [{ quantity: 8 }] }] })
+  })
+
   it('detail: no payment button without permission or when nothing is owed; a pending order explains itself', async () => {
     await openApp('/sales?open=s1', SELL, { ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale }, 'GET /sales/s1/payments': { body: [] } }, { heading: 'Sales' })
-    const dlg = await screen.findByRole('dialog', { name: 'Invoice 0007' })
-    await within(dlg).findByTestId('outstanding')
+    const dlg = await screen.findByRole('dialog', { name: '0007' })
+    await within(dlg).findByText('Grand total')
     expect(within(dlg).queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument()
   })
   it('detail of a pending order shows the order number and no invoice PDF', async () => {
@@ -357,7 +382,7 @@ describe('Sales list and detail', () => {
     await openApp('/sales?open=s2', SELL, { ...base, 'GET /sales': list([pend as never]), 'GET /sales/s2': { body: pend }, 'GET /sales/s2/payments': { body: [] } }, { heading: 'Sales' })
     const dlg = await screen.findByRole('dialog', { name: 'Order PO-MN-000001' })
     expect(await within(dlg).findByText(/gets its invoice number when it is confirmed/)).toBeInTheDocument()
-    expect(within(dlg).queryByRole('button', { name: 'Invoice PDF' })).not.toBeInTheDocument()
+    expect(within(dlg).queryByRole('button', { name: 'Sale Invoice' })).not.toBeInTheDocument()
   })
 
   it('admins can reassign the order booker (with a reason); others cannot', async () => {
@@ -365,12 +390,12 @@ describe('Sales list and detail', () => {
       ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale }, 'GET /sales/s1/payments': { body: [] },
       'GET /sales/order-bookers': { body: [{ id: 'u2', name: 'Other Booker' }] }, 'PATCH /sales/s1/order-booker': { body: {} },
     }, { admin: true, heading: 'Sales' })
-    const dlg = await screen.findByRole('dialog', { name: 'Invoice 0007' })
-    await userEvent.click(await within(dlg).findByRole('button', { name: 'Reassign Order Booker' }))
+    const dlg = await screen.findByRole('dialog', { name: '0007' })
+    await userEvent.click(await within(dlg).findByRole('button', { name: 'Reassign' }))
     await within(dlg).findByRole('option', { name: 'Other Booker' })
-    await userEvent.selectOptions(within(dlg).getByLabelText('Order Booker'), 'u2')
+    await userEvent.selectOptions(within(dlg).getByLabelText('New Order Booker'), 'u2')
     await userEvent.type(within(dlg).getByLabelText('Reason (optional)'), 'covering')
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Reassign' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toMatchObject({ path: '/sales/s1/order-booker', body: { orderBookerId: 'u2', reason: 'covering' } })
   })
@@ -381,8 +406,8 @@ describe('Sales list and detail', () => {
     URL.createObjectURL = vi.fn(() => 'blob:x')
     URL.revokeObjectURL = vi.fn()
     await openApp('/sales?open=s1', SELL, { ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale }, 'GET /sales/s1/payments': { body: [] }, 'GET /sales/s1/pdf': { body: 'PDFDATA' } }, { heading: 'Sales' })
-    const dlg = await screen.findByRole('dialog', { name: 'Invoice 0007' })
-    await userEvent.click(await within(dlg).findByRole('button', { name: 'Invoice PDF' }))
+    const dlg = await screen.findByRole('dialog', { name: '0007' })
+    await userEvent.click(await within(dlg).findByRole('button', { name: 'Sale Invoice' }))
     await waitFor(() => expect(tab.location.href).toBe('blob:x'))
   })
 

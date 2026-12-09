@@ -10,7 +10,7 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
 export type SaleBatchAllocation = { batchId: string; batchNumber: string; expiryDate: string; quantity: number }
 export type SaleItem = {
   productId: string; productName: string; quantity: number; unitPrice: number; discountPercent?: number; taxPercent?: number; lineTotal: number
-  batchAllocations: SaleBatchAllocation[]; bonusQuantity?: number; bonusAllocations?: SaleBatchAllocation[]
+  batchAllocations: SaleBatchAllocation[]; bonusQuantity?: number; bonusAllocations?: SaleBatchAllocation[]; fromChallan?: boolean
   packing?: string; productDescription?: string; /** What this customer last paid for the product. */ lastPrice?: number; priceFlagged?: boolean
 }
 export type Sale = {
@@ -21,6 +21,14 @@ export type Sale = {
   customerAddress?: string
   customerCity?: string
   customerTerritory?: string
+  customerPhone?: string
+  customerLicenseNumber?: string
+  customerLicenseExpiry?: string
+  /** Only when the customer is set to show it on invoices: the previous balance and the running balance. */
+  customerPreviousBalance?: number
+  customerOutstandingBalance?: number
+  /** Only on an invoice paid from the customer's advance: what is left of it. */
+  customerAdvanceBalance?: number
   invoiceNumber: string
   status?: 'PENDING' | 'CONFIRMED'
   orderNumber?: string
@@ -46,7 +54,7 @@ export type PaginatedSales = { items: Sale[]; total: number; page: number; limit
 export type OrderBooker = { id: string; name: string }
 export type LastPrice = { productId: string; price: number | null; date?: string | null }
 export type CustomerAdvance = { advanceBalance: number; canApply: boolean }
-export type SalePayment = { id: string; paymentDate: string; amount: number; method?: PaymentMethod; reference?: string; notes?: string; isInitial?: boolean; isAdvance?: boolean; isDifference?: boolean; isRefund?: boolean; expenseNumber?: number }
+export type SalePayment = { id: string; paymentDate: string; amount: number; method?: PaymentMethod; reference?: string; notes?: string; isInitial?: boolean; isAdvance?: boolean; isDifference?: boolean; isRefund?: boolean; expenseId?: string; expenseNumber?: number; paymentNumber?: string; recordedBy?: string }
 
 export type { Batch }
 

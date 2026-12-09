@@ -7,7 +7,7 @@ export type ModuleEntry = { to: string; label: string; group: string; anyOf?: st
 
 export const MODULES: ModuleEntry[] = [
   { to: '/', label: 'Dashboard', group: 'Overview', anyOf: ['dashboard:read'], built: false },
-  { to: '/accounting', label: 'Accounting', group: 'Accounting', anyOf: ['acc_overview:read'], built: false },
+  { to: '/accounting', label: 'Accounting', group: 'Accounting', anyOf: ['acc_overview:read'], built: true },
   { to: '/accounting/customer-ledger', label: 'Customer Ledger', group: 'Accounting', anyOf: ['acc_customer_ledger:read'], built: true },
   { to: '/accounting/vendor-ledger', label: 'Vendor Ledger', group: 'Accounting', anyOf: ['acc_vendor_ledger:read'], built: true },
   { to: '/accounting/receipts', label: 'Sale Receipts', group: 'Accounting', anyOf: ['acc_payments:read'], built: true },
@@ -15,7 +15,7 @@ export const MODULES: ModuleEntry[] = [
   { to: '/accounting/expenses', label: 'Expenses', group: 'Accounting', anyOf: ['acc_expenses:read'], built: true },
   { to: '/accounting/returns', label: 'Returns', group: 'Accounting', anyOf: ['acc_returns:read'], built: false },
   { to: '/accounting/general-ledger', label: 'Journal Ledger', group: 'Accounting', anyOf: ['acc_general_ledger:read'], built: true },
-  { to: '/accounting/journal-entries', label: 'General Receipts', group: 'Accounting', anyOf: ['acc_journal_entries:read'], built: false },
+  { to: '/accounting/journal-entries', label: 'General Receipts', group: 'Accounting', anyOf: ['acc_journal_entries:read'], built: true },
   { to: '/accounting/loans', label: 'Loans', group: 'Accounting', anyOf: ['acc_loans:read'], built: false },
   { to: '/accounting/assets', label: 'Fixed Assets', group: 'Accounting', anyOf: ['acc_assets:read'], built: false },
   { to: '/accounting/profit-loss', label: 'Profit & Loss', group: 'Accounting', anyOf: ['acc_profit_loss:read'], built: false },

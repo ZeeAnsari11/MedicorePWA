@@ -12,10 +12,12 @@ export type Account = { id: string; code: string; name: string; type: string; sy
 
 /** Accounts that are not a place money is received into or paid out of. */
 const NON_PAYMENT_SYSTEM_KEYS = new Set(['ACCOUNTS_RECEIVABLE', 'INVENTORY', 'VENDOR_ADVANCES'])
+/** Asset accounts money can be received into or paid from. */
+export const paymentAccounts = (accounts: Account[]) => accounts.filter((a) => a.type === 'ASSET' && a.isActive && !NON_PAYMENT_SYSTEM_KEYS.has(a.systemKey ?? ''))
 /** No account to pick: cash goes to the Cash account, card and bank transfer to the Bank account. */
 export function paymentAccountId(accounts: Account[], method: PaymentMethod): string {
   const key = method === 'CASH' ? 'CASH' : 'BANK'
-  return accounts.filter((a) => a.type === 'ASSET' && a.isActive && !NON_PAYMENT_SYSTEM_KEYS.has(a.systemKey ?? '')).find((a) => a.systemKey === key)?.id ?? ''
+  return paymentAccounts(accounts).find((a) => a.systemKey === key)?.id ?? ''
 }
 
 export type OpenInvoice = { invoiceType: 'SALE' | 'PURCHASE'; invoiceId: string; invoiceNumber: string; outstanding: number }

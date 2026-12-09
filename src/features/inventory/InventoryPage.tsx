@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useApiQuery } from '@/offline/query'
 import { useBranchScope } from '../shared/branch'
@@ -109,7 +110,16 @@ export default function InventoryPage() {
           <h1 className="text-xl font-semibold">Inventory</h1>
           <p className="text-sm text-neutral-500">Batch-level stock on hand, by branch</p>
         </div>
-        {can(record, 'inventory:adjust') && <button className={btnPrimary} onClick={() => setAdjusting(true)}>Adjust Stock</button>}
+        <div className="flex gap-2">
+          <ReportButton title="Inventory" subtitle={dated ? `${range.from || 'start'} to ${range.to || 'today'}` : 'Current stock'} info={[`Stock: ${choices.find((f) => f.value === active)?.label ?? 'All stock'}`]}
+            summary={stats.map(([k, v]) => [k, v] as [string, number])} totalColumns={['On hand', 'Closing', 'Opening', 'Received', 'Sold']}
+            rows={shown.map((r) => ({
+              Product: r.productName, Unit: r.unit, Barcode: r.barcode ?? '', [range.from ? 'Closing' : 'On hand']: r.totalQuantity, 'Min stock': r.minStockLevel ?? '', 'Low stock': r.isLowStock ? 'Yes' : '',
+              ...(range.from ? { Opening: r.openingQuantity ?? 0, Received: r.receivedQuantity ?? 0, Sold: r.soldQuantity ?? 0 } : {}),
+              ...(!dated ? { 'Expired units': r.expiredQuantity ?? 0, 'Nearest expiry': r.nearestExpiryDate ? new Date(r.nearestExpiryDate).toLocaleDateString('en-CA') : '' } : {}),
+            }))} />
+          {can(record, 'inventory:adjust') && <button className={btnPrimary} onClick={() => setAdjusting(true)}>Adjust Stock</button>}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

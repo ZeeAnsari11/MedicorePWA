@@ -6,6 +6,7 @@ import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
@@ -82,7 +83,12 @@ export function ReturnsPage() {
 
   return (
     <section className="space-y-4">
-      <div><h1 className="text-xl font-semibold">Returns</h1><p className="text-sm text-neutral-500">Return sold or purchased stock, with cumulative quantity tracking so the same stock can never be returned twice.</p></div>
+      <div className="flex items-start justify-between gap-2">
+        <div><h1 className="text-xl font-semibold">Returns</h1><p className="text-sm text-neutral-500">Return sold or purchased stock, with cumulative quantity tracking so the same stock can never be returned twice.</p></div>
+        <ReportButton title={mode === 'sale' ? 'Sale Returns' : 'Purchase Returns'} subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} totalColumns={['Total']}
+          summary={[[mode === 'sale' ? 'Sale returns' : 'Purchase returns', totals.count], ['Total returned', Math.round(totals.returned)], ['Cancelled by void', Math.round(totals.cancelled)]]}
+          rows={list.map((r) => ({ 'Return #': r.returnNumber ?? '', Date: new Date(r.returnDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), Invoice: (mode === 'sale' ? r.invoiceNumber : r.purchaseNumber) ?? '', [mode === 'sale' ? 'Customer' : 'Vendor']: (mode === 'sale' ? r.customerName : r.vendorName) ?? '', Total: Math.round(r.total ?? 0), Type: r.kind === 'CANCELLATION' ? 'Cancelled by void' : 'Return', Reason: r.reason ?? '' }))} />
+      </div>
       {showResumed && <p className="flex items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950">Your unfinished return was restored.<button className="underline" onClick={discard}>Discard</button></p>}
       <div className="inline-flex rounded-lg border border-neutral-300 p-0.5 dark:border-neutral-700" role="group" aria-label="Return type">
         {(['sale', 'purchase'] as const).map((m) => <button key={m} aria-pressed={mode === m} className={`rounded-md px-4 py-1.5 text-sm ${mode === m ? 'bg-teal-700 text-white' : ''}`} onClick={() => switchMode(m)}>{m === 'sale' ? 'Sale Return' : 'Purchase Return'}</button>)}

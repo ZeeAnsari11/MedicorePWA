@@ -5,6 +5,7 @@ import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
@@ -43,7 +44,11 @@ export function GeneralReceiptsPage() {
     <section className="space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">General Receipts</h1><p className="text-sm text-neutral-500">Record money received that is not a sale, plus every posted entry — sales, purchases, payments, expenses and returns.</p></div>
-        {can(record, 'acc_journal_entries:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>New Receipt</button>}
+        <div className="flex gap-2">
+          <ReportButton title="General Receipts" subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} info={kind === 'ALL' ? undefined : [`Type: ${kind === 'CREDIT' ? 'Credit (Cash In)' : 'Debit (Cash Out)'}`]} totalColumns={['Debit', 'Credit']}
+            rows={visible.map((e) => ({ 'Entry #': e.receiptNumber ?? e.entryNumber, Date: new Date(e.entryDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), Description: e.description, Debit: Math.round(e.totalDebit), Credit: Math.round(e.totalCredit), Status: e.status }))} />
+          {can(record, 'acc_journal_entries:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>New Receipt</button>}
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <input className={`${inputCls} col-span-2`} type="search" aria-label="Search entries" placeholder="Search entries..." value={search} onChange={(e) => setSearch(e.target.value)} />

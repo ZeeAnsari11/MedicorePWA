@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useApiQuery } from '@/offline/query'
 import { useBranchScope } from '../shared/branch'
@@ -43,7 +44,11 @@ export default function CashReceiptTransactionsPage() {
           <h1 className="text-xl font-semibold">{text.listTitle}</h1>
           <p className="text-sm text-neutral-500">{kind === 'purchase' ? 'Saved vendor payments. Open one to view or edit it' : 'Saved cash receipts. Open one to view or edit it'}</p>
         </div>
-        <Link className={btnPrimary} to="/sales/cash-receipt">{text.newLabel}</Link>
+        <div className="flex gap-2">
+          <ReportButton title={kind === 'purchase' ? 'Bulk Purchase Receipt Transactions' : 'Cash Receipt Transactions'} subtitle={`Page ${page}${filtered ? ' · filtered' : ''}`}
+            rows={items.map((t) => ({ [kind === 'purchase' ? 'CP Transaction #' : 'CR Transaction #']: t.transactionNumber, Date: new Date(t.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), [kind === 'purchase' ? 'Vendors' : 'Customers']: t.customers.join(', '), Entries: t.count, Total: Math.round(t.total) }))} />
+          <Link className={btnPrimary} to="/sales/cash-receipt">{text.newLabel}</Link>
+        </div>
       </div>
       <div className="inline-flex rounded-lg border border-neutral-300 p-0.5 dark:border-neutral-700" role="group" aria-label="Transaction type">
         {(['sale', 'purchase'] as const).map((k) => (

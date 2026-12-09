@@ -44,3 +44,9 @@ export function dateWiseRows(lenders: Lender[], from?: string, to?: string): Sta
   })
   return [...openingRows, ...rows]
 }
+
+/** Statement rows as the Download Report columns (whole amounts, blank when nil), like the web. */
+export function statementReport(rows: StatementRow[], branchName: (lenderName: string) => string) {
+  const money = (n: number) => n.toFixed(0)
+  return rows.map((r) => ({ Date: r.date, Branch: branchName(r.lender), Lender: r.lender, Type: r.type, Borrowed: r.borrowed ? money(r.borrowed) : '', Paid: r.paid ? money(r.paid) : '', Interest: r.interest ? money(r.interest) : '', Balance: money(r.balance), Notes: r.note }))
+}

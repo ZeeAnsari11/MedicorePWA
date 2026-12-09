@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { apiFetch } from '@/api/client'
+import { ReportButton } from '@/components/ui/ReportButton'
+import { wholeAmount, type ReportRow } from '@/lib/report-export'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
@@ -34,12 +37,34 @@ export default function PurchasesPage() {
   const filtered = Object.values(f).some(Boolean)
   const set = (patch: Partial<typeof f>) => { setF((p) => ({ ...p, ...patch })); setPage(1) }
   const vendorOptions = (vendors.data ?? []).map((v) => ({ value: v.id, label: v.company, hint: v.contactPhone }))
+  const toRow = (p: Purchase): ReportRow => ({
+    'PO #': p.purchaseNumber, Vendor: p.vendorName ?? '', Date: new Date(p.purchaseDate).toLocaleDateString('en-CA'), Items: p.items.length, Total: wholeAmount(p.grandTotal),
+    'Purchase Return': wholeAmount(p.returnedTotal ?? 0), Paid: wholeAmount(p.amountPaid), Balance: wholeAmount(p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid),
+  })
+  /** Every purchase matching the filters (not just this page); offline it falls back to the page on screen. */
+  const reportRows = async () => {
+    try {
+      const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][])
+      const all = await apiFetch<Purchase[] | PaginatedPurchases>(`/purchases?${qs}`)
+      return (Array.isArray(all) ? all : all.items).map(toRow)
+    } catch { return items.map(toRow) }
+  }
 
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Purchases</h1>
-        {can(record, 'purchases:create') && <Link className={btnPrimary} to="/purchases/new">New Purchase</Link>}
+        <div className="flex gap-2">
+          <ReportButton title="Purchases" rows={[]} getRows={reportRows} totalColumns={['Total', 'Purchase Return', 'Paid', 'Balance']}
+            subtitle={f.dateFrom || f.dateTo ? `${f.dateFrom || 'start'} to ${f.dateTo || 'today'}` : 'All dates'}
+            info={[`Vendor: ${vendorOptions.find((v) => v.value === f.vendorId)?.label ?? 'All'}`, `Payment: ${f.paymentStatus || 'All'}`, `Status: ${f.status || 'All'}`, ...(f.search ? [`Search: ${f.search}`] : [])]}
+            summary={(printed) => {
+              const sum = (c: string) => printed.reduce((n, r) => n + (Number(String(r[c]).replace(/,/g, '')) || 0), 0)
+              const billed = sum('Total'); const returned = sum('Purchase Return'); const paid = sum('Paid')
+              return [['Purchases', printed.length], ['Total purchased', wholeAmount(billed)], ['Total paid', wholeAmount(paid)], ['Purchase returns', wholeAmount(returned)], ['Outstanding', wholeAmount(billed - returned - paid)]]
+            }} />
+          {can(record, 'purchases:create') && <Link className={btnPrimary} to="/purchases/new">New Purchase</Link>}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

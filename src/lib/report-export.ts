@@ -5,7 +5,7 @@ export type ReportHeader = { business: string; period: string; branch: string; i
 export const esc = (v: Cell) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const toNumber = (v: Cell): number => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/,/g, '')) || 0)
-const whole = (n: number) => (Math.sign(n) * Math.round(Math.abs(n)) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })
+export const wholeAmount = (n: number) => (Math.sign(n) * Math.round(Math.abs(n)) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })
 
 /** The "Total" row for the chosen columns, formatted like the column it adds up. */
 export function totalsRow(rows: ReportRow[], columns: string[] | undefined): ReportRow | null {
@@ -18,7 +18,7 @@ export function totalsRow(rows: ReportRow[], columns: string[] | undefined): Rep
       const sum = Math.round(rows.reduce((n, r) => n + toNumber(r[h]), 0) * 100) / 100
       const decimals = hasDecimals(h) || (anyDecimals && rows.every((r) => r[h] === '' || r[h] == null))
       const amountText = !hasDecimals(h) && rows.some((r) => typeof r[h] === 'string' && /^-?[\d,]+$/.test(r[h] as string))
-      row[h] = amountText ? whole(sum) : decimals ? sum.toFixed(2) : sum
+      row[h] = amountText ? wholeAmount(sum) : decimals ? sum.toFixed(2) : sum
     } else row[h] = i === 0 ? 'Total' : ''
   })
   return row

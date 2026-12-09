@@ -5,13 +5,14 @@ import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
-import { dateWiseRows, FUNDS_LABEL, loanTotals, paymentProblem, type FundsAccount, type Lender } from './loans-api'
+import { dateWiseRows, statementReport, FUNDS_LABEL, loanTotals, paymentProblem, type FundsAccount, type Lender } from './loans-api'
 
 const money = (n: number) => n.toFixed(0)
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -41,7 +42,12 @@ export function LoansPage() {
     <section className="space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Loans</h1><p className="text-sm text-neutral-500">Money you borrowed from each lender, what you have paid back, and what is left.</p></div>
-        {canCreate && <button className={btnPrimary} onClick={() => setAdding(true)}>Record Loan</button>}
+        <div className="flex gap-2">
+          <ReportButton title="Loans" subtitle="By date" totalColumns={['Borrowed', 'Paid', 'Interest']}
+            summary={[['Lenders', t.lenders], ['Total borrowed', money(t.borrowed)], ['Paid', money(t.paid)], ['Remaining', money(t.remaining)], ['Interest paid', money(t.interest)]]}
+            rows={statementReport(dateWiseRows(shown), (name) => { const l = shown.find((x) => x.name === name); return l ? branchName(l.branchId) : '' })} />
+          {canCreate && <button className={btnPrimary} onClick={() => setAdding(true)}>Record Loan</button>}
+        </div>
       </div>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {q.error && !q.data ? <ErrorState title="Failed to load loans" detail={q.error.message} onRetry={() => void q.refresh()} />
@@ -168,7 +174,11 @@ function LenderDetail({ lender, branchName, canPay, onClose, onPay }: { lender: 
         {lender.payments.length === 0 && <li className="px-3 py-2 text-neutral-500">No payments yet.</li>}
         {lender.payments.map((p) => <li key={p.id} className="flex justify-between gap-2 px-3 py-2"><span>{fmtDate(p.date)} · {FUNDS_LABEL[p.method]}{p.interest > 0 ? ` · interest ${money(p.interest)}` : ''}{p.notes ? ` · ${p.notes}` : ''}</span><b className="tabular-nums">{money(p.principal)}</b></li>)}
       </ul>
-      <button className={btn} onClick={() => setStatement((s) => !s)}>{statement ? 'Hide statement' : 'Statement by date'}</button>
+      <div className="flex gap-2">
+        <button className={btn} onClick={() => setStatement((s) => !s)}>{statement ? 'Hide statement' : 'Statement by date'}</button>
+        <ReportButton title={`Loan - ${lender.name}`} subtitle={from || to ? `${from || 'start'} to ${to || 'today'}` : 'All dates'} info={[`Lender: ${lender.name}`]} totalColumns={['Borrowed', 'Paid', 'Interest']}
+          rows={statementReport(rows, () => branchName(lender.branchId))} />
+      </div>
       {statement && (
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">

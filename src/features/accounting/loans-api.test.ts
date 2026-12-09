@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateWiseRows, loanTotals, paymentProblem, type Lender } from './loans-api'
+import { statementReport, dateWiseRows, loanTotals, paymentProblem, type Lender } from './loans-api'
 
 const lender: Lender = {
   key: 'b1:ali', branchId: 'b1', name: 'Ali', loanCount: 2, totalBorrowed: 1500, principalRepaid: 400, interestPaid: 20, outstanding: 1100, status: 'ACTIVE',
@@ -24,5 +24,10 @@ describe('loans (same rules as the web app)', () => {
     const rows = dateWiseRows([lender], '2026-11-15')
     expect(rows.map((r) => [r.type, r.date, r.balance])).toEqual([['Opening balance', '2026-11-15', 600], ['Loan', '2026-12-01', 1100]])
     expect(dateWiseRows([lender], undefined, '2026-10-31').map((r) => r.type)).toEqual(['Loan'])
+  })
+  it('maps the statement to report columns', () => {
+    const rep = statementReport(dateWiseRows([lender]), () => 'Main')
+    expect(rep[0]).toEqual({ Date: '2026-10-01', Branch: 'Main', Lender: 'Ali', Type: 'Loan', Borrowed: '1000', Paid: '', Interest: '', Balance: '1000', Notes: '' })
+    expect(rep[1]).toMatchObject({ Type: 'Payment', Paid: '400', Interest: '20', Balance: '600' })
   })
 })

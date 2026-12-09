@@ -128,15 +128,25 @@ describe('New sale: the web rules', () => {
     expect(calls[1].body.clientOpId).toBe(calls[0].body.clientOpId)
   })
 
-  it('an order booker with book-for-others permission chooses the booker and it is sent', async () => {
+  it('an admin chooses the order booker and it is sent; anyone else is their own booker', async () => {
     const { calls } = await openApp('/sales/new', [...SELL, 'sales:book_for_others'], {
       ...base, 'GET /sales/order-bookers': { body: [{ id: 'u1', name: 'Cash Ier' }, { id: 'u2', name: 'Other Booker' }] }, 'POST /sales': () => posted(),
-    }, { heading: 'New Sale' })
+    }, { heading: 'New Sale', admin: true })
     await addLine('1')
     await userEvent.selectOptions(await screen.findByLabelText('Order Booker'), 'u2')
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0].body.orderBookerId).toBe('u2')
+  })
+
+  it('a non-admin is their own order booker: the field is read-only and no booker is sent', async () => {
+    const { calls } = await openApp('/sales/new', [...SELL, 'sales:book_for_others'], { ...base, 'POST /sales': () => posted() }, { heading: 'New Sale' })
+    expect(screen.queryByRole('combobox', { name: 'Order Booker' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Order Booker')).toBeDisabled()
+    await addLine('1')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].body.orderBookerId).toBeUndefined()
   })
 
   it('offers the customer advance, asks before applying it, and sends applyAdvance only if accepted', async () => {

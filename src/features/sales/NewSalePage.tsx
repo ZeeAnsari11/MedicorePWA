@@ -34,7 +34,8 @@ export default function NewSalePage() {
   const nav = useNavigate()
   const engine = useSyncEngine()
   const bc = useBranchChoice()
-  const canPickBooker = can(record, 'sales:book_for_others')
+  // Only an admin books for someone else; everyone else is their own Order Booker (the field is read-only), as on the web.
+  const canPickBooker = isAdmin(record)
   const canViewPrices = can(record, 'sales:view_prices')
 
   // The sale's branch is the form's own field: locked for branch users, the main branch by default for admins.

@@ -22,6 +22,7 @@ import { ReturnsPage } from '@/features/accounting/ReturnsPage'
 import { BalanceSheetPage, CashFlowPage, ProfitLossPage } from '@/features/accounting/ReportsPages'
 import { FixedAssetsPage } from '@/features/accounting/AssetsPage'
 import { LoansPage } from '@/features/accounting/LoansPage'
+import { ClaimDetailPage, ClaimReportPage, ClaimsListPage } from '@/features/claims/ClaimsPages'
 import InventoryPage from '@/features/inventory/InventoryPage'
 import EditPurchasePage from '@/features/purchases/EditPurchasePage'
 import NewPurchasePage from '@/features/purchases/NewPurchasePage'
@@ -86,6 +87,12 @@ export const routes: RouteObject[] = [
       { path: 'accounting/profit-loss', element: guarded(['acc_profit_loss:read'], <ProfitLossPage />) },
       { path: 'accounting/assets', element: guarded(['acc_assets:read'], <FixedAssetsPage />) },
       { path: 'accounting/loans', element: guarded(['acc_loans:read'], <LoansPage />) },
+      { path: 'reports/claim-bonus', element: guarded(['claim_bonus:read'], <ClaimReportPage kind="bonus" />) },
+      { path: 'reports/claim-bonus/claims', element: guarded(['claim_bonus:read'], <ClaimsListPage kind="bonus" />) },
+      { path: 'reports/claim-bonus/claims/:claimNumber', element: guarded(['claim_bonus:read'], <ClaimDetailPage kind="bonus" />) },
+      { path: 'reports/claim-discount', element: guarded(['claim_discount:read'], <ClaimReportPage kind="discount" />) },
+      { path: 'reports/claim-discount/claims', element: guarded(['claim_discount:read'], <ClaimsListPage kind="discount" />) },
+      { path: 'reports/claim-discount/claims/:claimNumber', element: guarded(['claim_discount:read'], <ClaimDetailPage kind="discount" />) },
       { path: 'inventory', element: guarded(['inventory:read'], <InventoryPage />) },
       { path: 'customers', element: guarded(['customers:read', 'sales:create'], <CustomersPage />) },
       { path: 'more', element: <MorePage /> },

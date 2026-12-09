@@ -40,6 +40,6 @@ export const MODULES: ModuleEntry[] = [
   { to: '/administration/roles', label: 'Roles', group: 'Administration', anyOf: ['roles:read'], built: true },
   { to: '/administration/users', label: 'Users', group: 'Administration', anyOf: ['users:read'], built: true },
   { to: '/administration/permissions', label: 'Permissions', group: 'Administration', anyOf: ['permissions:read'], built: true },
-  { to: '/configurations', label: 'Configurations', group: 'Administration', anyOf: ['configurations:read'], built: false },
+  { to: '/configurations', label: 'Configurations', group: 'Administration', anyOf: ['configurations:read'], built: true },
   { to: '/locations', label: 'Cities & Territories', group: 'Administration', anyOf: ['locations:read'], built: true },
 ]

@@ -101,7 +101,7 @@ export default function CustomersPage() {
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Customers</h1>
+        <div><h1 className="text-xl font-semibold">Customers</h1><p className="text-sm text-neutral-500">Customer records and outstanding balances</p></div>
         <div className="flex gap-2">
           <ReportButton title="Customers" totalColumns={['Outstanding']}
             rows={items.map(({ row: c }) => ({ Name: c.name, Code: c.code ?? '', Phone: c.phone ?? '', Territory: c.territory ?? '', City: c.city ?? '', Address: c.address ?? '', Type: c.isDealer ? 'Dealer' : 'Retail', Outstanding: Math.round(c.outstandingBalance ?? 0).toLocaleString('en-IN') }))} />
@@ -113,11 +113,11 @@ export default function CustomersPage() {
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
 
       {customers.error && !customers.data ? (
-        <ErrorState title="Could not load customers" detail={customers.error.message} onRetry={() => void customers.refresh()} />
+        <ErrorState title="Failed to load customers" detail={customers.error.message} onRetry={() => void customers.refresh()} />
       ) : customers.loading && !customers.data && items.length === 0 ? (
         <LoadingState label="Loading customers…" />
       ) : items.length === 0 ? (
-        <EmptyState title={search ? 'No matching customers' : online || customers.data ? 'No customers yet' : 'No saved customers on this device'} hint={!online && !customers.data ? 'Connect once to download them for offline use.' : undefined} />
+        <EmptyState title={search ? 'No matching customers' : online || customers.data ? 'No customers yet' : 'No saved customers on this device'} hint={!online && !customers.data ? 'Connect once to download them for offline use.' : search ? undefined : 'Add a customer to start recording sales'} />
       ) : (
         <ul className="space-y-2">
           {items.map((it) => (

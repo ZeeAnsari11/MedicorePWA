@@ -42,7 +42,7 @@ export default function ProcessOrdersPage() {
       </div>
       <input className={inputCls} type="date" aria-label="Order date" value={date} max={karachiToday()} onChange={(e) => { setDate(e.target.value || karachiToday()); setBookerId(null) }} />
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
-      {q.error && !q.data ? <ErrorState title="Could not load pending orders" detail={q.error.message} onRetry={() => void q.refresh()} />
+      {q.error && !q.data ? <ErrorState title="Failed to load pending orders" detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState label="Loading…" />
         : booker ? <BookerOrders date={date} booker={booker} scope={scope} onBack={() => setBookerId(null)} />
         : bookerId ? (

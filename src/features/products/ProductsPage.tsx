@@ -53,7 +53,7 @@ export default function ProductsPage() {
     <section className="space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">Products</h1>
+          <div><h1 className="text-xl font-semibold">Products</h1><p className="text-sm text-neutral-500">Your pharmaceutical product catalog</p></div>
           <p className="text-sm text-neutral-500">Items you buy and sell</p>
         </div>
         <div className="flex gap-2">
@@ -78,7 +78,7 @@ export default function ProductsPage() {
       ) : products.loading && !products.data ? (
         <LoadingState />
       ) : (products.data ?? []).length === 0 ? (
-        <EmptyState title="No products yet" hint="Add products to start selling and purchasing" />
+        <EmptyState title="No products yet" hint="Add your first product to the catalog" />
       ) : rows.length === 0 ? (
         <EmptyState title="No matching products" hint="Try a different search or manufacturer" />
       ) : (

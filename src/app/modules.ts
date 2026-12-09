@@ -33,7 +33,7 @@ export const MODULES: ModuleEntry[] = [
   { to: '/sales/cash-receipt', label: 'Cash Receipt', group: 'Operations', anyOf: ['cash_receipt:read', 'cash_payment:read'], built: true },
   { to: '/sales/cash-receipt-transactions', label: 'Cash Receipt Transactions', group: 'Operations', anyOf: ['cash_receipt:read', 'cash_payment:read'], built: true },
   { to: '/customers', label: 'Customers', group: 'Operations', anyOf: ['customers:read'], built: true },
-  { to: '/reports/ssr', label: 'SSR', group: 'Reports', anyOf: ['ssr:read'], built: false },
+  { to: '/reports/ssr', label: 'SSR', group: 'Reports', anyOf: ['ssr:read'], built: true },
   { to: '/reports/claim-bonus', label: 'Bonus Claim', group: 'Reports', anyOf: ['claim_bonus:read'], built: true },
   { to: '/reports/claim-discount', label: 'Discount Claim', group: 'Reports', anyOf: ['claim_discount:read'], built: true },
   { to: '/administration/branches', label: 'Branches', group: 'Administration', anyOf: ['branches:read'], built: true },

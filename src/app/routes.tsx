@@ -24,6 +24,7 @@ import { FixedAssetsPage } from '@/features/accounting/AssetsPage'
 import { LoansPage } from '@/features/accounting/LoansPage'
 import { ClaimDetailPage, ClaimReportPage, ClaimsListPage } from '@/features/claims/ClaimsPages'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { SsrPage } from '@/features/ssr/SsrPage'
 import InventoryPage from '@/features/inventory/InventoryPage'
 import EditPurchasePage from '@/features/purchases/EditPurchasePage'
 import NewPurchasePage from '@/features/purchases/NewPurchasePage'
@@ -94,6 +95,7 @@ export const routes: RouteObject[] = [
       { path: 'reports/claim-discount', element: guarded(['claim_discount:read'], <ClaimReportPage kind="discount" />) },
       { path: 'reports/claim-discount/claims', element: guarded(['claim_discount:read'], <ClaimsListPage kind="discount" />) },
       { path: 'reports/claim-discount/claims/:claimNumber', element: guarded(['claim_discount:read'], <ClaimDetailPage kind="discount" />) },
+      { path: 'reports/ssr', element: guarded(['ssr:read'], <SsrPage />) },
       { path: 'inventory', element: guarded(['inventory:read'], <InventoryPage />) },
       { path: 'customers', element: guarded(['customers:read', 'sales:create'], <CustomersPage />) },
       { path: 'more', element: <MorePage /> },

@@ -10,6 +10,7 @@ export type SaleBatchAllocation = { batchId: string; batchNumber: string; expiry
 export type SaleItem = {
   productId: string; productName: string; quantity: number; unitPrice: number; discountPercent?: number; taxPercent?: number; lineTotal: number
   batchAllocations: SaleBatchAllocation[]; bonusQuantity?: number; bonusAllocations?: SaleBatchAllocation[]
+  packing?: string; productDescription?: string; /** What this customer last paid for the product. */ lastPrice?: number; priceFlagged?: boolean
 }
 export type Sale = {
   id: string

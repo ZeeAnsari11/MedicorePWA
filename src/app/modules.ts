@@ -29,7 +29,7 @@ export const MODULES: ModuleEntry[] = [
   { to: '/inventory', label: 'Inventory', group: 'Operations', anyOf: ['inventory:read'], built: true },
   { to: '/sales', label: 'Sales', group: 'Operations', anyOf: ['sales:read'], built: true },
   { to: '/sales/process-orders', label: 'Process Orders', group: 'Operations', anyOf: ['process_orders:read'], built: false },
-  { to: '/delivery-challans', label: 'Delivery Challan', group: 'Operations', anyOf: ['delivery_challan:read'], built: false },
+  { to: '/delivery-challans', label: 'Delivery Challan', group: 'Operations', anyOf: ['delivery_challan:read'], built: true },
   { to: '/sales/cash-receipt', label: 'Cash Receipt', group: 'Operations', anyOf: ['cash_receipt:read', 'cash_payment:read'], built: false },
   { to: '/sales/cash-receipt-transactions', label: 'Cash Receipt Transactions', group: 'Operations', anyOf: ['cash_receipt:read', 'cash_payment:read'], built: false },
   { to: '/customers', label: 'Customers', group: 'Operations', anyOf: ['customers:read'], built: true },

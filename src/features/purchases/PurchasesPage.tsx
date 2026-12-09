@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { useAuth } from '@/auth/auth-store'
+import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
-import { btn, cardCls, inputCls } from '@/components/ui/Modal'
+import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useApiQuery } from '@/offline/query'
@@ -18,6 +20,7 @@ const statusClass = (s: string) =>
 
 /** Purchases list: the web app's filters, columns and totals, with a saved copy offline. */
 export default function PurchasesPage() {
+  const { record } = useAuth()
   const [params, setParams] = useSearchParams()
   const [page, setPage] = useState(1)
   const [f, setF] = useState(NO_FILTERS)
@@ -36,6 +39,7 @@ export default function PurchasesPage() {
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Purchases</h1>
+        {can(record, 'purchases:create') && <Link className={btnPrimary} to="/purchases/new">New Purchase</Link>}
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

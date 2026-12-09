@@ -369,12 +369,21 @@ function EntryRow({
         {err('product')}
         {product && canViewPrices && <p className="mt-1 text-xs font-semibold leading-tight">TP {wholeAmount(product.tp)} · CP {wholeAmount(product.cp)} · DP {wholeAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${wholeAmount(product.rp)}` : ''}</p>}
       </div>
-      <label className="block text-xs text-neutral-500">Batch #
-        <select className={inputCls} value={batchId} disabled={!draft.productId || available.length === 0} onChange={(e) => set({ batchId: e.target.value })}>
-          {available.length === 0 && <option value="">{draft.productId ? 'No stock' : 'Auto (FEFO)'}</option>}
-          {available.map((b, i) => <option key={b.id} value={b.id}>{b.batchNumber} · exp {new Date(b.expiryDate).toLocaleDateString()} · {b.quantity} in stock{i === 0 ? ' · nearest' : ''}</option>)}
-        </select>
-      </label>
+      <div className="grid grid-cols-2 gap-2">
+        {/* One choice, two views: picking a batch picks its expiry and the other way round. */}
+        <label className="block text-xs text-neutral-500">Batch #
+          <select className={inputCls} value={batchId} disabled={!draft.productId || available.length === 0} onChange={(e) => set({ batchId: e.target.value })}>
+            {available.length === 0 && <option value="">{draft.productId ? 'No stock' : 'Auto (FEFO)'}</option>}
+            {available.map((b) => <option key={b.id} value={b.id}>{b.batchNumber} · {b.quantity}</option>)}
+          </select>
+        </label>
+        <label className="block text-xs text-neutral-500">Expiry
+          <select className={inputCls} value={batchId} disabled={!draft.productId || available.length === 0} onChange={(e) => set({ batchId: e.target.value })}>
+            {available.length === 0 && <option value="">Auto (FEFO)</option>}
+            {available.map((b) => <option key={b.id} value={b.id}>{new Date(b.expiryDate).toLocaleDateString('en-GB')}</option>)}
+          </select>
+        </label>
+      </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {num('Qty', 'quantity')}
         {num('Bonus', 'bonusQuantity')}

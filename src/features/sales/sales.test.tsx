@@ -62,8 +62,16 @@ describe('New sale: the web rules', () => {
     await pickProduct()
     const batchSelect = await screen.findByLabelText('Batch #')
     await waitFor(() => expect(within(batchSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      expect.stringMatching(/A-SOON.*5 in stock.*nearest/), expect.stringMatching(/B-LATE.*10 in stock/),
+      'A-SOON · 5', 'B-LATE · 10',
     ]))
+    // Batch # and Expiry are one choice: picking an expiry picks that batch.
+    const expirySelect = screen.getByLabelText('Expiry') as HTMLSelectElement
+    expect(within(expirySelect).getAllByRole('option')).toHaveLength(2)
+    expect((batchSelect as HTMLSelectElement).selectedIndex).toBe(0)
+    await userEvent.selectOptions(expirySelect, expirySelect.options[1])
+    expect((batchSelect as HTMLSelectElement).selectedIndex).toBe(1)
+    await userEvent.selectOptions(batchSelect, (batchSelect as HTMLSelectElement).options[0])
+    expect(expirySelect.selectedIndex).toBe(0)
     await setNum('Qty', '8')
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
     const lines = screen.getByRole('list', { name: 'Sale lines' })

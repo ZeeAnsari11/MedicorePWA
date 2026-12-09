@@ -290,7 +290,7 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
       </label>
       <label className="block text-sm">Territory
         <select className={inputCls} value={v.territory} disabled={!v.city} onChange={(e) => set('territory', e.target.value)}>
-          <option value="">Select territory</option>
+          <option value="">{v.city ? 'Select territory' : 'Select a city first'}</option>
           {v.territory && !cityTerritories.some((t) => t.name === v.territory) && <option value={v.territory}>{v.territory}</option>}
           {cityTerritories.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
         </select>

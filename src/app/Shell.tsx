@@ -6,6 +6,7 @@ import { can } from '@/auth/permissions'
 import { primaryNav } from './nav-config'
 import { BranchPicker } from './BranchPicker'
 import { NavDrawer } from './NavDrawer'
+import { Toaster } from '@/components/ui/Toaster'
 import { ConnectionChip, SyncChip } from './StatusChips'
 import { PwaPrompts } from './PwaPrompts'
 import { useSyncRuntime } from '@/sync/runtime'
@@ -63,6 +64,7 @@ export default function Shell() {
       </main>
 
       <PwaPrompts />
+      <Toaster />
 
       <nav
         aria-label="Primary"

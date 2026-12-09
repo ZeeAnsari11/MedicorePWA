@@ -2,6 +2,8 @@ import { authStore } from '@/auth/auth-store'
 import { ApiError, apiFetch } from '@/api/client'
 import type { OutboxOp, UserDb } from '@/db'
 import { newOp, uuidv7 } from '@/sync/ids'
+import { toast } from '@/stores/toast'
+import { successMessage } from './success-messages'
 import type { QueuedPayload, QueuedRequest } from './replay-transport'
 
 export type WriteSpec = {
@@ -63,6 +65,8 @@ export async function performWrite<T>(spec: WriteSpec, opts: { db?: UserDb | nul
   if (!isOnlineNow()) return queue()
   try {
     const data = await apiFetch<T>(spec.request.path, { method: spec.request.method, body: spec.request.body, branch: spec.request.branch })
+    const text = successMessage(spec, data as Record<string, unknown> | undefined)
+    if (text) toast.success(text)
     return { status: 'done', data }
   } catch (e) {
     // Unknown outcome (the server may or may not have applied it). Replay-safe writes are queued and de-duplicated.

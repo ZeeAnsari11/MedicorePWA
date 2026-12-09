@@ -291,15 +291,18 @@ describe('Sales list and detail', () => {
     const seen: URLSearchParams[] = []
     await openApp('/sales', [...SELL, 'sales:view_all'], { ...base, 'GET /sales': (req: Req) => (seen.push(req.query), list([sale], { summary: { orders: 1, gross: 120, returned: 20, net: 100, paid: 50, remaining: 50 } })) }, { heading: 'Sales' })
     await screen.findByTestId('sale-s1')
-    await userEvent.selectOptions(screen.getByLabelText('Payment status filter'), 'PARTIAL')
+    await userEvent.selectOptions(screen.getByLabelText('Payment status'), 'PARTIAL')
     await userEvent.click(screen.getByRole('combobox', { name: 'Customer filter' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Walk-in customers' }))
     // (the background download also calls GET /sales, so look at the request that carries the filters)
     await waitFor(() => expect(seen.some((q) => q.get('customerId') === 'walkin')).toBe(true))
     const filtered = seen.filter((q) => q.get('customerId') === 'walkin').at(-1)!
     expect(filtered.get('paymentStatus')).toBe('PARTIAL')
-    expect(filtered.get('limit')).toBe('25')
-    expect(screen.getByTestId('sales-summary')).toHaveTextContent('Remaining50.00')
+    expect(filtered.get('limit')).toBe('10') // the web's default page size
+    expect(screen.getByTestId('sales-summary')).toHaveTextContent('Remaining Bal50.00')
+    await userEvent.click(screen.getByLabelText('Have Remarks'))
+    await userEvent.click(screen.getByLabelText('Advance'))
+    await waitFor(() => expect(seen.some((q) => q.get('hasRemarks') === 'true' && q.get('hasAdvance') === 'true')).toBe(true))
   })
 
   it('an order booker without view-all never sees the booker filter', async () => {

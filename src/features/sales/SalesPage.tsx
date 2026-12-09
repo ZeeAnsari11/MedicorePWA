@@ -6,6 +6,7 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
+import { useOnline } from '@/hooks/useOnline'
 import { useApiQuery } from '@/offline/query'
 import type { OutboxOp } from '@/db'
 import { useBranchScope } from '../shared/branch'
@@ -13,21 +14,30 @@ import type { CustomerRow } from '../customers/api'
 import { netOf, remainingOf, type OrderBooker, type PaginatedSales, type Sale } from './api'
 import { bodyOf, usePendingOps } from './data'
 import { lineTotal } from './lines'
+import { openPdf } from './openPdf'
 import { SaleDetailDialog } from './SaleDetailDialog'
 import { SupplyReportsDialog } from './SupplyReportsDialog'
 
-const PAGE = 25
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
+const EMPTY_FILTERS = { customerId: '', orderBookerId: '', paymentStatus: '', returnStatus: '', hasRemarks: '', hasAdvance: '', startDate: '', endDate: '', search: '' }
 const money = (n: number) => n.toFixed(2)
 
 const statusClass = (s: string) =>
   s === 'PAID' ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200' : s === 'PARTIAL' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
 
+/** The filters a PDF report is made for (paging is ignored), as the web builds them. */
+const reportQuery = (f: Record<string, string>, branchId: string | null) => new URLSearchParams(Object.entries({ ...(branchId ? { branchId } : {}), ...f }).filter(([, v]) => v)).toString()
+
 /** Sales list: web filters and columns, saved copy offline, and sales made offline shown as pending. */
 export default function SalesPage() {
   const { record } = useAuth()
+  const online = useOnline()
   const [params, setParams] = useSearchParams()
   const [page, setPage] = useState(1)
-  const [f, setF] = useState({ customerId: '', orderBookerId: '', paymentStatus: '', returnStatus: '', startDate: '', endDate: '', search: '' })
+  const [f, setF] = useState(EMPTY_FILTERS)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0])
+  const [reportMenu, setReportMenu] = useState(false)
+  const [reportError, setReportError] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(params.get('open'))
   const [supplyOpen, setSupplyOpen] = useState(false)
   const scope = useBranchScope()
@@ -36,10 +46,10 @@ export default function SalesPage() {
   const bookers = useApiQuery<OrderBooker[]>(canView ? '/sales/order-bookers' : null)
   const pendingSales = usePendingOps('sales', 'sales.create')
 
-  const q = useApiQuery<PaginatedSales | Sale[]>('/sales', { page, limit: PAGE, ...f })
+  const q = useApiQuery<PaginatedSales | Sale[]>('/sales', { page, limit: pageSize, ...f })
   const paged = q.data && !Array.isArray(q.data) ? q.data : undefined
   const items = paged?.items ?? (Array.isArray(q.data) ? q.data : [])
-  const totalPages = paged ? Math.max(1, Math.ceil(paged.total / PAGE)) : 1
+  const totalPages = paged ? Math.max(1, Math.ceil(paged.total / pageSize)) : 1
   const filtered = Object.values(f).some(Boolean)
   const set = (patch: Partial<typeof f>) => { setF((p) => ({ ...p, ...patch })); setPage(1) }
   const customerOptions = [{ value: 'walkin', label: 'Walk-in customers' }, ...(customers.data ?? []).map((c) => ({ value: c.id, label: c.name, hint: c.phone }))]
@@ -65,9 +75,16 @@ export default function SalesPage() {
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Sales</h1>
-        <div className="flex items-center gap-2">
-          {can(record, 'sales:read') && <button className={btn} onClick={() => setSupplyOpen(true)}>Supply reports</button>}
+        <div><h1 className="text-xl font-semibold">Sales</h1><p className="text-sm text-neutral-500">Invoices sold to customers</p></div>
+        <div className="relative flex items-center gap-2">
+          <button className={btn} aria-expanded={reportMenu} onClick={() => setReportMenu((o) => !o)}>Download Report</button>
+          {reportMenu && (
+            <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-48 rounded-lg border border-neutral-300 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+              <button role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800" disabled={!online || (paged?.total ?? 0) === 0}
+                onClick={() => { setReportMenu(false); setReportError(null); void openPdf(`/sales/report/pdf?${reportQuery(f, scope)}`).catch((e) => setReportError((e as Error).message)) }}>Sales report (PDF)</button>
+              {can(record, 'sales:read') && <button role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800" onClick={() => { setReportMenu(false); setSupplyOpen(true) }}>Supply reports</button>}
+            </div>
+          )}
           {can(record, 'sales:create') && <Link className={btnPrimary} to="/sales/new">New Sale</Link>}
         </div>
       </div>
@@ -75,36 +92,46 @@ export default function SalesPage() {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <input className={inputCls} type="search" aria-label="Search invoices" placeholder="Search invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
         <SearchSelect label="Customer filter" value={f.customerId} options={customerOptions} onChange={(v) => set({ customerId: v })} emptyLabel="All customers" />
+        {/* Fixed to the signed-in user when they cannot see everyone's sales: the server only returns their own anyway. */}
+        {!canView && <input className={inputCls} value={record?.fullName ?? record?.username ?? ''} disabled readOnly aria-label="Order Booker" />}
         {canView && (
-          <select className={inputCls} aria-label="Order Booker filter" value={f.orderBookerId} onChange={(e) => set({ orderBookerId: e.target.value })}>
-            <option value="">All order bookers</option>
+          <select className={inputCls} aria-label="Order Booker" value={f.orderBookerId} onChange={(e) => set({ orderBookerId: e.target.value })}>
+            <option value="">All Order Bookers</option>
             {(bookers.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         )}
-        <select className={inputCls} aria-label="Payment status filter" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
-          <option value="">Any payment status</option><option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option>
+        <select className={inputCls} aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
+          <option value="">All payments</option><option value="PAID">PAID</option><option value="PARTIAL">PARTIAL</option><option value="UNPAID">UNPAID</option>
         </select>
-        <select className={inputCls} aria-label="Return status filter" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
-          <option value="">Any returns</option><option value="ANY">Any return</option><option value="PARTIAL">Partially returned</option><option value="FULL">Fully returned</option>
+        <select className={inputCls} aria-label="Return status" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
+          <option value="">All returns</option><option value="ANY">Any return (partial or full)</option><option value="PARTIAL">Partially returned</option><option value="FULL">Fully returned</option>
         </select>
+        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-neutral-300 px-3 text-sm dark:border-neutral-700"><input type="checkbox" aria-label="Have Remarks" checked={f.hasRemarks !== ''} onChange={(e) => set({ hasRemarks: e.target.checked ? 'true' : '' })} /> Have Remarks</label>
+        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-neutral-300 px-3 text-sm dark:border-neutral-700"><input type="checkbox" aria-label="Advance" checked={f.hasAdvance !== ''} onChange={(e) => set({ hasAdvance: e.target.checked ? 'true' : '' })} /> Advance</label>
         <div className="flex gap-2">
           <input className={inputCls} type="date" aria-label="From date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           <input className={inputCls} type="date" aria-label="To date" value={f.endDate} onChange={(e) => set({ endDate: e.target.value })} />
         </div>
       </div>
-      {filtered && <button className={btn} onClick={() => { setF({ customerId: '', orderBookerId: '', paymentStatus: '', returnStatus: '', startDate: '', endDate: '', search: '' }); setPage(1) }}>Clear filters</button>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button className={btn} disabled={!filtered} onClick={() => { setF(EMPTY_FILTERS); setPage(1) }}>Clear filters</button>
+        <label className="flex items-center gap-2 text-sm text-neutral-500">Rows per page
+          <select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+        </label>
+      </div>
+      {reportError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{reportError}</p>}
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
 
       {paged?.summary && (
         <dl className="grid grid-cols-3 gap-2 text-center text-sm" data-testid="sales-summary">
-          {([['Orders', paged.summary.orders], ['Gross', paged.summary.gross], ['Returned', paged.summary.returned], ['Net', paged.summary.net], ['Paid', paged.summary.paid], ['Remaining', paged.summary.remaining]] as const).map(([k, v]) => (
+          {([['Orders', paged.summary.orders], ['Gross Sale', paged.summary.gross], ['Sale Return', paged.summary.returned], ['Net Sale / Payable', paged.summary.net], ['Paid', paged.summary.paid], ['Remaining Bal', paged.summary.remaining]] as const).map(([k, v]) => (
             <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{k === 'Orders' ? v : money(v)}</dd></div>
           ))}
         </dl>
       )}
 
       {q.error && !q.data ? (
-        <ErrorState title="Could not load sales" detail={q.error.message} onRetry={() => void q.refresh()} />
+        <ErrorState title="Failed to load sales" detail={q.error.message} onRetry={() => void q.refresh()} />
       ) : q.loading && !q.data ? (
         <LoadingState label="Loading sales…" />
       ) : (
@@ -115,8 +142,9 @@ export default function SalesPage() {
               <button className="block w-full text-left" onClick={() => { setOpen(s.id); setParams({ open: s.id }, { replace: true }) }}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-medium">{s.status === 'PENDING' ? `Order ${s.orderNumber}` : `Inv ${s.invoiceNumber}`} · {s.customerName ?? 'Walk-in'}</p>
+                    <p className="font-medium">{s.status === 'PENDING' ? `Order ${s.orderNumber}` : `Inv ${s.invoiceNumber}`} · {s.customerName ?? 'Walk-in'}{s.items.some((i) => i.fromChallan) && <span className="ml-2 rounded-full border border-neutral-300 px-2 text-xs" title="Has delivery challan items">DC</span>}</p>
                     <p className="text-neutral-500">{new Date(s.saleDate).toLocaleDateString()}{canView ? ` · ${s.orderBookerName}` : ''}</p>
+                    {s.notes && <p className="line-clamp-2 text-neutral-500">Remarks: {s.notes}</p>}
                     <p className="text-neutral-500 tabular-nums">Gross {money(s.grandTotal)}{s.returnedTotal ? ` · Returned ${money(s.returnedTotal)} · Net ${money(netOf(s))}` : ''} · Paid {money(s.amountPaid)} · Remaining {money(remainingOf(s))}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
@@ -128,7 +156,7 @@ export default function SalesPage() {
               </button>
             </li>
           ))}
-          {items.length === 0 && pendingSales.length === 0 && <EmptyState title={filtered ? 'No matching sales' : 'No sales yet'} hint={filtered ? 'Try different filters' : undefined} />}
+          {items.length === 0 && pendingSales.length === 0 && <EmptyState title={filtered ? 'No matching sales' : 'No sales yet'} hint={filtered ? 'Try different filters' : 'Create your first invoice to a customer'} />}
         </ul>
       )}
       {paged && totalPages > 1 && (

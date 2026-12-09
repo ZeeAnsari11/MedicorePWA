@@ -53,6 +53,7 @@ export default function NewSalePage() {
 
   const [customerId, setCustomerId] = useState('') // '' = walk-in
   const [method, setMethod] = useState<PaymentMethod>('CASH')
+  const [detailsCollapsed, setDetailsCollapsed] = useState(false)
   const [status, setStatus] = useState<PaymentStatus>('UNPAID')
   const [partialAmount, setPartialAmount] = useState('')
   const [pickedBooker, setPickedBooker] = useState('')
@@ -194,7 +195,11 @@ export default function NewSalePage() {
       {notice && <p role="status" className="rounded-lg bg-teal-50 p-2 text-sm text-teal-900 dark:bg-teal-900/30 dark:text-teal-100">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-neutral-300 px-3 text-left text-sm dark:border-neutral-700" aria-expanded={!detailsCollapsed} aria-controls="sale-details" onClick={() => setDetailsCollapsed((c) => !c)}>
+        <span className="min-w-0 truncate"><b>Sale details</b>{detailsCollapsed && <span className="text-neutral-500"> · {customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · {PAYMENT_METHODS.find((m) => m.value === method)?.label} · {bookerName}</span>}</span>
+        <span aria-hidden>{detailsCollapsed ? '▸' : '▾'}</span>
+      </button>
+      <div id="sale-details" hidden={detailsCollapsed} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Customer
           <SearchSelect label="Customer" value={customerId} options={customerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
         </label>

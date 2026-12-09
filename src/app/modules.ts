@@ -17,7 +17,7 @@ export const MODULES: ModuleEntry[] = [
   { to: '/accounting/general-ledger', label: 'Journal Ledger', group: 'Accounting', anyOf: ['acc_general_ledger:read'], built: true },
   { to: '/accounting/journal-entries', label: 'General Receipts', group: 'Accounting', anyOf: ['acc_journal_entries:read'], built: true },
   { to: '/accounting/loans', label: 'Loans', group: 'Accounting', anyOf: ['acc_loans:read'], built: false },
-  { to: '/accounting/assets', label: 'Fixed Assets', group: 'Accounting', anyOf: ['acc_assets:read'], built: false },
+  { to: '/accounting/assets', label: 'Fixed Assets', group: 'Accounting', anyOf: ['acc_assets:read'], built: true },
   { to: '/accounting/profit-loss', label: 'Profit & Loss', group: 'Accounting', anyOf: ['acc_profit_loss:read'], built: true },
   { to: '/accounting/balance-sheet', label: 'Balance Sheet', group: 'Accounting', anyOf: ['acc_balance_sheet:read'], built: true },
   { to: '/accounting/cash-flow', label: 'Cash Flow', group: 'Accounting', anyOf: ['acc_cash_flow:read'], built: true },

@@ -14,7 +14,7 @@ import type { Vendor } from '../vendors/VendorsPage'
 import { balanceOf, type PaginatedPurchases, type Purchase } from './api'
 import { PurchaseDetailDialog } from './PurchaseDetailDialog'
 
-const PAGE = 25
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
 const money = (n: number) => n.toFixed(2)
 const NO_FILTERS = { vendorId: '', paymentStatus: '', returnStatus: '', status: '', dateFrom: '', dateTo: '', search: '' }
 
@@ -27,13 +27,14 @@ export default function PurchasesPage() {
   const [params, setParams] = useSearchParams()
   const [page, setPage] = useState(1)
   const [f, setF] = useState(NO_FILTERS)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0])
   const [open, setOpen] = useState<string | null>(params.get('open'))
   const vendors = useApiQuery<Vendor[]>('/vendors')
 
-  const q = useApiQuery<PaginatedPurchases | Purchase[]>('/purchases', { page, limit: PAGE, ...f })
+  const q = useApiQuery<PaginatedPurchases | Purchase[]>('/purchases', { page, limit: pageSize, ...f })
   const paged = q.data && !Array.isArray(q.data) ? q.data : undefined
   const items = paged?.items ?? (Array.isArray(q.data) ? q.data : [])
-  const totalPages = paged ? Math.max(1, Math.ceil(paged.total / PAGE)) : 1
+  const totalPages = paged ? Math.max(1, Math.ceil(paged.total / pageSize)) : 1
   const filtered = Object.values(f).some(Boolean)
   const set = (patch: Partial<typeof f>) => { setF((p) => ({ ...p, ...patch })); setPage(1) }
   const vendorOptions = (vendors.data ?? []).map((v) => ({ value: v.id, label: v.company, hint: v.contactPhone }))
@@ -53,7 +54,7 @@ export default function PurchasesPage() {
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Purchases</h1>
+        <div><h1 className="text-xl font-semibold">Purchases</h1><p className="text-sm text-neutral-500">Stock received from vendors</p></div>
         <div className="flex gap-2">
           <ReportButton title="Purchases" rows={[]} getRows={reportRows} totalColumns={['Total', 'Purchase Return', 'Paid', 'Balance']}
             subtitle={f.dateFrom || f.dateTo ? `${f.dateFrom || 'start'} to ${f.dateTo || 'today'}` : 'All dates'}
@@ -70,21 +71,26 @@ export default function PurchasesPage() {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <input className={inputCls} type="search" aria-label="Search purchases" placeholder="Search PO or vendor invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
         <SearchSelect label="Vendor filter" value={f.vendorId} options={vendorOptions} onChange={(v) => set({ vendorId: v })} emptyLabel="All vendors" />
-        <select className={inputCls} aria-label="Payment status filter" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
-          <option value="">Any payment status</option><option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option>
+        <select className={inputCls} aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
+          <option value="">All payments</option><option value="PAID">PAID</option><option value="PARTIAL">PARTIAL</option><option value="UNPAID">UNPAID</option>
         </select>
-        <select className={inputCls} aria-label="Return status filter" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
-          <option value="">Any returns</option><option value="ANY">Any return</option><option value="PARTIAL">Partially returned</option><option value="FULL">Fully returned</option>
+        <select className={inputCls} aria-label="Return status" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
+          <option value="">All returns</option><option value="ANY">Any return (partial or full)</option><option value="PARTIAL">Partially returned</option><option value="FULL">Fully returned</option>
         </select>
-        <select className={inputCls} aria-label="Status filter" value={f.status} onChange={(e) => set({ status: e.target.value })}>
-          <option value="">Any status</option><option value="RECEIVED">Received</option><option value="CANCELLED">Cancelled</option>
+        <select className={inputCls} aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+          <option value="">All statuses</option><option value="DRAFT">DRAFT</option><option value="RECEIVED">RECEIVED</option><option value="CANCELLED">CANCELLED</option>
         </select>
         <div className="flex gap-2">
           <input className={inputCls} type="date" aria-label="From date" value={f.dateFrom} max={f.dateTo || undefined} onChange={(e) => set({ dateFrom: e.target.value, dateTo: f.dateTo && e.target.value > f.dateTo ? e.target.value : f.dateTo })} />
           <input className={inputCls} type="date" aria-label="To date" value={f.dateTo} min={f.dateFrom || undefined} onChange={(e) => set({ dateTo: e.target.value })} />
         </div>
       </div>
-      {filtered && <button className={btn} onClick={() => { setF(NO_FILTERS); setPage(1) }}>Clear filters</button>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button className={btn} disabled={!filtered} onClick={() => { setF(NO_FILTERS); setPage(1) }}>Clear filters</button>
+        <label className="flex items-center gap-2 text-sm text-neutral-500">Rows per page
+          <select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+        </label>
+      </div>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
 
       {paged?.summary && (
@@ -96,7 +102,7 @@ export default function PurchasesPage() {
       )}
 
       {q.error && !q.data ? (
-        <ErrorState title="Could not load purchases" detail={q.error.message} onRetry={() => void q.refresh()} />
+        <ErrorState title="Failed to load purchases" detail={q.error.message} onRetry={() => void q.refresh()} />
       ) : q.loading && !q.data ? (
         <LoadingState label="Loading purchases…" />
       ) : (
@@ -121,7 +127,7 @@ export default function PurchasesPage() {
               </button>
             </li>
           ))}
-          {items.length === 0 && <EmptyState title={filtered ? 'No matching purchases' : 'No purchases yet'} hint={filtered ? 'Try different filters' : undefined} />}
+          {items.length === 0 && <EmptyState title={filtered ? 'No matching purchases' : 'No purchases yet'} hint={filtered ? 'Try different filters' : 'Receive your first purchase from a vendor'} />}
         </ul>
       )}
       {paged && totalPages > 1 && (

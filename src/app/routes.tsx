@@ -15,6 +15,7 @@ import ProcessOrdersPage from '@/features/process-orders/ProcessOrdersPage'
 import CashReceiptPage from '@/features/cash-receipt/CashReceiptPage'
 import CashReceiptTransactionsPage from '@/features/cash-receipt/CashReceiptTransactionsPage'
 import { CustomerLedgerPage, GeneralLedgerPage, VendorLedgerPage } from '@/features/accounting/LedgerPages'
+import { SaleReceiptsPage, VendorPaymentsPage } from '@/features/accounting/PaymentsPages'
 import InventoryPage from '@/features/inventory/InventoryPage'
 import EditPurchasePage from '@/features/purchases/EditPurchasePage'
 import NewPurchasePage from '@/features/purchases/NewPurchasePage'
@@ -67,6 +68,8 @@ export const routes: RouteObject[] = [
       { path: 'accounting/customer-ledger', element: guarded(['acc_customer_ledger:read'], <CustomerLedgerPage />) },
       { path: 'accounting/vendor-ledger', element: guarded(['acc_vendor_ledger:read'], <VendorLedgerPage />) },
       { path: 'accounting/general-ledger', element: guarded(['acc_general_ledger:read'], <GeneralLedgerPage />) },
+      { path: 'accounting/receipts', element: guarded(['acc_payments:read'], <SaleReceiptsPage />) },
+      { path: 'accounting/payments', element: guarded(['acc_payments:read'], <VendorPaymentsPage />) },
       { path: 'inventory', element: guarded(['inventory:read'], <InventoryPage />) },
       { path: 'customers', element: guarded(['customers:read', 'sales:create'], <CustomersPage />) },
       { path: 'more', element: <MorePage /> },

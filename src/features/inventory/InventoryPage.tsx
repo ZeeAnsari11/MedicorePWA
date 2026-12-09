@@ -146,7 +146,7 @@ export default function InventoryPage() {
         </>
       )}
 
-      {q.error && !q.data ? <ErrorState title="Could not load inventory" detail={q.error.message} onRetry={() => void q.refresh()} />
+      {q.error && !q.data ? <ErrorState title="Failed to load inventory" detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState label="Loading inventory…" />
         : rollup.length === 0 ? <EmptyState title="No stock yet" hint="Receive a purchase or adjust stock to get started" />
         : (

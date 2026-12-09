@@ -63,7 +63,7 @@ export function AdjustStockDialog({ defaultBranchId, onClose }: { defaultBranchI
   }
 
   return (
-    <Modal title="Adjust Stock" onClose={onClose} footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Adjust'}</button></>}>
+    <Modal title="Adjust Stock" onClose={onClose} footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={saving} onClick={() => void save()}>{saving ? 'Saving...' : 'Save'}</button></>}>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <label className="block text-sm">Branch *
         {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : (

@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { uuidv7 } from '@/sync/ids'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
-import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
@@ -13,10 +13,9 @@ import { useBranchChoice } from '../shared/branch'
 type Form = { productId: string; batchNumber: string; expiryDate: string; operation: 'add' | 'subtract' | 'set'; quantity: string; purchasePrice: string; sellingPrice: string; reason: string }
 const EMPTY: Form = { productId: '', batchNumber: '', expiryDate: '', operation: 'add', quantity: '0', purchasePrice: '', sellingPrice: '', reason: '' }
 
-/** Adjust Stock: add, subtract or set the quantity of one batch. Same fields and rules as the web app; needs a connection. */
+/** Adjust Stock: add, subtract or set the quantity of one batch. Same fields and rules as the web app; works offline (queued, replay-safe via clientOpId). */
 export function AdjustStockDialog({ defaultBranchId, onClose }: { defaultBranchId: string | null; onClose: () => void }) {
   const { record } = useAuth()
-  const online = useOnline()
   const bc = useBranchChoice()
   const main = (record?.branches ?? []).find((b) => b.isMain && b.isActive) ?? bc.active[0]
   const [picked, setPicked] = useState(defaultBranchId ?? '')
@@ -26,6 +25,7 @@ export function AdjustStockDialog({ defaultBranchId, onClose }: { defaultBranchI
   const [attempted, setAttempted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const opId = useRef(uuidv7()) // one id per adjustment: a double tap or a retry cannot apply it twice
   const set = (patch: Partial<Form>) => setF((p) => ({ ...p, ...patch }))
 
   const errors: Partial<Record<keyof Form | 'branch', string>> = {}
@@ -44,12 +44,12 @@ export function AdjustStockDialog({ defaultBranchId, onClose }: { defaultBranchI
     try {
       await performWrite({
         label: `Adjust stock · ${(products.data ?? []).find((p) => p.id === f.productId)?.name ?? ''} (${f.operation} ${f.quantity})`,
-        type: 'inventory.adjust', entity: 'inventory', replaySafe: false,
+        type: 'inventory.adjust', entity: 'inventory', clientId: opId.current, replaySafe: true,
         request: {
           method: 'POST', path: '/inventory/adjustments',
           body: {
             productId: f.productId, branchId, batchNumber: f.batchNumber.trim(), expiryDate: f.expiryDate, operation: f.operation, quantity: Number(f.quantity),
-            purchasePrice: f.purchasePrice !== '' ? Number(f.purchasePrice) : undefined, sellingPrice: f.sellingPrice !== '' ? Number(f.sellingPrice) : undefined, reason: f.reason.trim() || undefined,
+            purchasePrice: f.purchasePrice !== '' ? Number(f.purchasePrice) : undefined, sellingPrice: f.sellingPrice !== '' ? Number(f.sellingPrice) : undefined, reason: f.reason.trim() || undefined, clientOpId: opId.current,
           },
         },
       })
@@ -63,9 +63,8 @@ export function AdjustStockDialog({ defaultBranchId, onClose }: { defaultBranchI
   }
 
   return (
-    <Modal title="Adjust Stock" onClose={onClose} footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={saving || !online} onClick={() => void save()}>{saving ? 'Saving…' : 'Adjust'}</button></>}>
+    <Modal title="Adjust Stock" onClose={onClose} footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Adjust'}</button></>}>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {!online && <p className="text-xs text-neutral-500">Adjusting stock needs a connection.</p>}
       <label className="block text-sm">Branch *
         {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : (
           <select className={inputCls} aria-label="Branch" value={branchId} onChange={(ev) => { setPicked(ev.target.value); set({ productId: '' }) }}>

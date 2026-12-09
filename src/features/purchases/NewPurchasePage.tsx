@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { uuidv7 } from '@/sync/ids'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { DataNotice } from '@/components/ui/DataNotice'
@@ -24,7 +25,7 @@ const money = (n: number) => n.toFixed(2)
 type BranchCfg = { id: string; cpPercentEnabled?: boolean; cpPercent?: number }
 type PriceChange = { productName: string; oldPurchasePrice: number; newPurchasePrice: number }
 
-/** New Purchase: the web app's screen and rules. Receiving a purchase puts stock in at once, so it needs a connection. */
+/** New Purchase: the web app's screen and rules. Receiving works offline (queued, replay-safe via clientOpId); editing needs a connection. */
 export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purchase } = {}) {
   const nav = useNavigate()
   const isEdit = !!editPurchase
@@ -61,6 +62,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const opId = useRef(uuidv7()) // one id per purchase: a double tap or a retry cannot receive the stock twice
 
   // Only products linked (and active) for the selected vendor can be received.
   const links = useApiQuery<VendorProductRow[]>(vendorId ? '/vendor-products' : null, { vendorId }, { branch: branchScope })
@@ -153,12 +155,12 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
     try {
       const r = await performWrite<Purchase & { priceChanges?: PriceChange[] }>({
         label: `Purchase · ${vendorOptions.find((v) => v.value === vendorId)?.label ?? ''} · ${money(grandTotal)}`,
-        type: 'purchases.create', entity: 'purchases', replaySafe: false,
+        type: 'purchases.create', entity: 'purchases', clientId: opId.current, replaySafe: true,
         request: {
           method: 'POST', path: '/purchases',
           body: {
             branchId, rateBasis, vendorId, vendorInvoiceNumber: invoiceNo.trim() || undefined, purchaseDate: date,
-            paymentStatus: status, amountPaid: Number(amountPaid) || 0, applyAdvance: useAdvance ? true : undefined, priceUpdates,
+            paymentStatus: status, amountPaid: Number(amountPaid) || 0, applyAdvance: useAdvance ? true : undefined, priceUpdates, clientOpId: opId.current,
             items: lines.map((l) => ({
               productId: l.productId, batchNumber: l.batchNumber, expiryDate: l.expiryDate, quantity: l.quantity, bonusQuantity: l.bonusQuantity,
               purchasePrice: l.purchasePrice, sellingPrice: l.sellingPrice, discountPercent: l.discountPercent, taxPercent: l.taxPercent,
@@ -167,9 +169,10 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         },
       })
       invalidateApi()
+      opId.current = uuidv7() // the next purchase is a new request
       const created = r.status === 'done' ? r.data : undefined
       const changes = created?.priceChanges ?? []
-      setNotice(`Purchase ${created?.purchaseNumber ?? ''} received.${changes.map((c) => ` ${c.productName}: vendor price ${c.oldPurchasePrice} → ${c.newPurchasePrice}`).join('')}`.trim())
+      setNotice(r.status === 'queued' ? 'Purchase saved on this device. It is received when you are back online.' : `Purchase ${created?.purchaseNumber ?? ''} received.${changes.map((c) => ` ${c.productName}: vendor price ${c.oldPurchasePrice} → ${c.newPurchasePrice}`).join('')}`.trim())
       // Stay on the page for the next purchase, at the same branch.
       setLines([]); setVendorId(''); setInvoiceNo(''); setDate(todayIso()); setStatus('UNPAID'); setPartialAmount(''); clearEntry()
       setChoice({ vendor: '', apply: false, declined: false })
@@ -237,7 +240,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         </div>
         <Link className={btn} to="/purchases">{isEdit ? 'Cancel' : 'Back'}</Link>
       </div>
-      {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">You are offline. Receiving or changing a purchase moves stock at once, so it needs a connection; you can still prepare the lines.</p>}
+      {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{isEdit ? 'You are offline. Changing a purchase moves stock at once, so it needs a connection; you can still prepare the lines.' : 'You are offline. The purchase is saved on this device and received when you are back online.'}</p>}
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
       {notice && <p role="status" className="rounded-lg bg-teal-50 p-2 text-sm text-teal-900 dark:bg-teal-900/30 dark:text-teal-100">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -349,7 +352,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         {advOffered && <p className="text-xs text-neutral-500">{vendorOptions.find((v) => v.value === vendorId)?.label} has an advance of {money(advBalance)}; you are asked about using it when you receive.</p>}
         <div className="flex items-center justify-between">
           <p className="text-sm">Grand total <b className="tabular-nums">{money(grandTotal)}</b></p>
-          <button className={btnPrimary} disabled={saving || !online || lines.length === 0 || !branchId} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Receiving…') : isEdit ? 'Save changes' : 'Receive purchase'}</button>
+          <button className={btnPrimary} disabled={saving || (isEdit && !online) || lines.length === 0 || !branchId} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Receiving…') : isEdit ? 'Save changes' : 'Receive purchase'}</button>
         </div>
       </div>
 

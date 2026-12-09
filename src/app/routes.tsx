@@ -19,6 +19,7 @@ import { SaleReceiptsPage, VendorPaymentsPage } from '@/features/accounting/Paym
 import { ExpenseCategoriesPage, ExpensesPage } from '@/features/accounting/ExpensesPages'
 import { AccountingOverviewPage, GeneralReceiptsPage } from '@/features/accounting/JournalPages'
 import { ReturnsPage } from '@/features/accounting/ReturnsPage'
+import { BalanceSheetPage, CashFlowPage, ProfitLossPage } from '@/features/accounting/ReportsPages'
 import InventoryPage from '@/features/inventory/InventoryPage'
 import EditPurchasePage from '@/features/purchases/EditPurchasePage'
 import NewPurchasePage from '@/features/purchases/NewPurchasePage'
@@ -78,6 +79,9 @@ export const routes: RouteObject[] = [
       { path: 'accounting', element: guarded(['acc_overview:read', 'acc_customer_ledger:read', 'acc_vendor_ledger:read', 'acc_payments:read', 'acc_expenses:read', 'acc_returns:read', 'acc_general_ledger:read', 'acc_journal_entries:read', 'acc_profit_loss:read', 'acc_loans:read', 'acc_assets:read', 'acc_cash_flow:read', 'acc_balance_sheet:read'], <AccountingOverviewPage />) },
       { path: 'accounting/journal-entries', element: guarded(['acc_journal_entries:read'], <GeneralReceiptsPage />) },
       { path: 'accounting/returns', element: guarded(['acc_returns:read'], <ReturnsPage />) },
+      { path: 'accounting/cash-flow', element: guarded(['acc_cash_flow:read'], <CashFlowPage />) },
+      { path: 'accounting/balance-sheet', element: guarded(['acc_balance_sheet:read'], <BalanceSheetPage />) },
+      { path: 'accounting/profit-loss', element: guarded(['acc_profit_loss:read'], <ProfitLossPage />) },
       { path: 'inventory', element: guarded(['inventory:read'], <InventoryPage />) },
       { path: 'customers', element: guarded(['customers:read', 'sales:create'], <CustomersPage />) },
       { path: 'more', element: <MorePage /> },

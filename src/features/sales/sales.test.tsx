@@ -301,8 +301,8 @@ describe('Sales list and detail', () => {
     expect(within(dlg).getAllByText(/CASH/).length).toBeGreaterThan(1) // the invoice header and the payment row
     await userEvent.click(within(dlg).getByRole('button', { name: 'Record payment' }))
     await userEvent.type(within(dlg).getByLabelText('Amount'), '60')
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Save payment' }))
-    expect(await within(dlg).findByText('Amount cannot be more than the outstanding 50.00')).toBeInTheDocument()
+    expect(await within(dlg).findByText('Amount cannot exceed the outstanding 50.')).toBeInTheDocument()
+    expect(within(dlg).getByRole('button', { name: 'Save payment' })).toBeDisabled()
     expect(calls).toHaveLength(0)
     await userEvent.click(within(dlg).getByRole('button', { name: 'Full amount' }))
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save payment' }))

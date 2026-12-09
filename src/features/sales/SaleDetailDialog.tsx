@@ -8,6 +8,7 @@ import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
+import { wholeAmount } from '@/lib/money'
 import { PAYMENT_METHODS, netOf, paymentProblem, remainingOf, type OrderBooker, type PaymentMethod, type Sale, type SalePayment } from './api'
 import { openPdf } from './openPdf'
 
@@ -119,6 +120,7 @@ export function SaleDetailDialog({ saleId, onClose }: { saleId: string; onClose:
               <h3 className="text-sm font-medium">Record payment</h3>
               <label className="block text-sm">Amount
                 <input className={inputCls} type="number" step="0.01" min={0} value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
+                {Number(pay.amount) > outstanding + 0.01 && <span role="alert" className="block text-xs text-red-600 dark:text-red-400">Amount cannot exceed the outstanding {wholeAmount(outstanding)}.</span>}
               </label>
               <button className={btn} onClick={() => setPay({ ...pay, amount: money(outstanding) })}>Full amount</button>
               <label className="block text-sm">Method
@@ -133,7 +135,7 @@ export function SaleDetailDialog({ saleId, onClose }: { saleId: string; onClose:
                 <input className={inputCls} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} />
               </label>
               <div className="flex gap-2">
-                <button className={btnPrimary} disabled={busy || !online} onClick={() => void recordPayment()}>Save payment</button>
+                <button className={btnPrimary} disabled={busy || !online || !(Number(pay.amount) > 0) || Number(pay.amount) > outstanding + 0.01} onClick={() => void recordPayment()}>Save payment</button>
                 <button className={btn} onClick={() => setPay(null)}>Cancel</button>
               </div>
             </div>

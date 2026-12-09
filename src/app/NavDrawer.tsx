@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
-import { BranchPicker } from './BranchPicker'
 import { GROUP_ORDER, MODULES, type ModuleEntry } from './modules'
 
 /** The sections of the sidebar the signed-in user may open (same permissions and order as the web sidebar). */
@@ -31,9 +30,6 @@ export function NavDrawer({ open, onClose }: { open: boolean; onClose: () => voi
           <span className="text-lg font-semibold text-teal-700 dark:text-teal-400">Medicore</span>
           <button aria-label="Close menu" className="min-h-11 min-w-11 rounded-lg text-xl" onClick={onClose}>×</button>
         </div>
-        {isAdmin(record) && (record.branches.filter((b) => b.isActive).length > 1) && (
-          <div className="flex items-center gap-2 px-4 pb-3 text-sm"><span className="text-neutral-500">Viewing:</span><BranchPicker /></div>
-        )}
         <nav aria-label="All screens" className="flex-1 overflow-y-auto px-2 pb-4">
           {sections.map(({ group, items }) => {
             const isOpen = !collapsed[group]

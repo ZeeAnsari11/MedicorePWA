@@ -1,0 +1,108 @@
+import { useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { DataNotice } from '@/components/ui/DataNotice'
+import { btn, cardCls, inputCls } from '@/components/ui/Modal'
+import { SearchSelect } from '@/components/ui/SearchSelect'
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
+import { useApiQuery } from '@/offline/query'
+import type { Vendor } from '../vendors/VendorsPage'
+import { balanceOf, type PaginatedPurchases, type Purchase } from './api'
+import { PurchaseDetailDialog } from './PurchaseDetailDialog'
+
+const PAGE = 25
+const money = (n: number) => n.toFixed(2)
+const NO_FILTERS = { vendorId: '', paymentStatus: '', returnStatus: '', status: '', dateFrom: '', dateTo: '', search: '' }
+
+const statusClass = (s: string) =>
+  s === 'PAID' ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200' : s === 'PARTIAL' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
+
+/** Purchases list: the web app's filters, columns and totals, with a saved copy offline. */
+export default function PurchasesPage() {
+  const [params, setParams] = useSearchParams()
+  const [page, setPage] = useState(1)
+  const [f, setF] = useState(NO_FILTERS)
+  const [open, setOpen] = useState<string | null>(params.get('open'))
+  const vendors = useApiQuery<Vendor[]>('/vendors')
+
+  const q = useApiQuery<PaginatedPurchases | Purchase[]>('/purchases', { page, limit: PAGE, ...f })
+  const paged = q.data && !Array.isArray(q.data) ? q.data : undefined
+  const items = paged?.items ?? (Array.isArray(q.data) ? q.data : [])
+  const totalPages = paged ? Math.max(1, Math.ceil(paged.total / PAGE)) : 1
+  const filtered = Object.values(f).some(Boolean)
+  const set = (patch: Partial<typeof f>) => { setF((p) => ({ ...p, ...patch })); setPage(1) }
+  const vendorOptions = (vendors.data ?? []).map((v) => ({ value: v.id, label: v.company, hint: v.contactPhone }))
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">Purchases</h1>
+      </div>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <input className={inputCls} type="search" aria-label="Search purchases" placeholder="Search PO or vendor invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
+        <SearchSelect label="Vendor filter" value={f.vendorId} options={vendorOptions} onChange={(v) => set({ vendorId: v })} emptyLabel="All vendors" />
+        <select className={inputCls} aria-label="Payment status filter" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
+          <option value="">Any payment status</option><option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option>
+        </select>
+        <select className={inputCls} aria-label="Return status filter" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
+          <option value="">Any returns</option><option value="ANY">Any return</option><option value="PARTIAL">Partially returned</option><option value="FULL">Fully returned</option>
+        </select>
+        <select className={inputCls} aria-label="Status filter" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+          <option value="">Any status</option><option value="RECEIVED">Received</option><option value="CANCELLED">Cancelled</option>
+        </select>
+        <div className="flex gap-2">
+          <input className={inputCls} type="date" aria-label="From date" value={f.dateFrom} max={f.dateTo || undefined} onChange={(e) => set({ dateFrom: e.target.value, dateTo: f.dateTo && e.target.value > f.dateTo ? e.target.value : f.dateTo })} />
+          <input className={inputCls} type="date" aria-label="To date" value={f.dateTo} min={f.dateFrom || undefined} onChange={(e) => set({ dateTo: e.target.value })} />
+        </div>
+      </div>
+      {filtered && <button className={btn} onClick={() => { setF(NO_FILTERS); setPage(1) }}>Clear filters</button>}
+      <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
+
+      {paged?.summary && (
+        <dl className="grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-4" data-testid="purchases-summary">
+          {([['Total purchased', paged.summary.billed], ['Paid', paged.summary.paid], ...(paged.summary.returned !== undefined ? [['Returned', paged.summary.returned]] : []), ['Outstanding', paged.summary.outstanding]] as [string, number][]).map(([k, v]) => (
+            <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{money(v)}</dd></div>
+          ))}
+        </dl>
+      )}
+
+      {q.error && !q.data ? (
+        <ErrorState title="Could not load purchases" detail={q.error.message} onRetry={() => void q.refresh()} />
+      ) : q.loading && !q.data ? (
+        <LoadingState label="Loading purchases…" />
+      ) : (
+        <ul className="space-y-2">
+          {items.map((p) => (
+            <li key={p.id} className={cardCls} data-testid={`purchase-${p.id}`}>
+              <button className="block w-full text-left" onClick={() => { setOpen(p.id); setParams({ open: p.id }, { replace: true }) }}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium">{p.purchaseNumber} · {p.vendorName ?? 'Vendor'}</p>
+                    <p className="text-neutral-500">{new Date(p.purchaseDate).toLocaleDateString()} · {p.items.length} item{p.items.length === 1 ? '' : 's'}{p.vendorInvoiceNumber ? ` · Vendor inv ${p.vendorInvoiceNumber}` : ''}</p>
+                    <p className="text-neutral-500 tabular-nums">Total {money(p.grandTotal)}{p.returnedTotal ? ` · Returned ${money(p.returnedTotal)}` : ''} · Paid {money(p.amountPaid)} · Balance {money(balanceOf(p))}</p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${statusClass(p.paymentStatus)}`}>{p.paymentStatus}</span>
+                    {p.status === 'CANCELLED' && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-800 dark:bg-red-900/40 dark:text-red-200">Cancelled</span>}
+                    {(p.advanceApplied ?? 0) > 0 && <span className="text-xs text-neutral-500">Advance</span>}
+                    {p.returnStatus === 'PARTIAL' && <span className="text-xs text-neutral-500">Partially returned</span>}
+                    {p.returnStatus === 'FULL' && <span className="text-xs text-neutral-500">Fully returned</span>}
+                  </div>
+                </div>
+              </button>
+            </li>
+          ))}
+          {items.length === 0 && <EmptyState title={filtered ? 'No matching purchases' : 'No purchases yet'} hint={filtered ? 'Try different filters' : undefined} />}
+        </ul>
+      )}
+      {paged && totalPages > 1 && (
+        <div className="flex items-center justify-between text-sm">
+          <button className={btn} disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
+          <span>Page {page} of {totalPages}</span>
+          <button className={btn} disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</button>
+        </div>
+      )}
+      {open && <PurchaseDetailDialog purchaseId={open} onClose={() => { setOpen(null); setParams({}, { replace: true }) }} />}
+    </section>
+  )
+}

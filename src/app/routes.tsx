@@ -10,6 +10,7 @@ import CustomersPage from '@/features/customers/CustomersPage'
 import LocationsPage from '@/features/locations/LocationsPage'
 import ManufacturersPage from '@/features/manufacturers/ManufacturersPage'
 import ProductsPage from '@/features/products/ProductsPage'
+import PurchasesPage from '@/features/purchases/PurchasesPage'
 import NewSalePage from '@/features/sales/NewSalePage'
 import SalesPage from '@/features/sales/SalesPage'
 import VendorProductsPage from '@/features/vendors/VendorProductsPage'
@@ -48,6 +49,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomeRoute /> },
       { path: 'sales', element: guarded(['sales:read'], <SalesPage />) },
       { path: 'sales/new', element: guarded(['sales:create'], <NewSalePage />) },
+      { path: 'purchases', element: guarded(['purchases:read'], <PurchasesPage />) },
       { path: 'inventory', element: guarded(['inventory:read'], <ModulePlaceholder title="Stock" />) },
       { path: 'customers', element: guarded(['customers:read', 'sales:create'], <CustomersPage />) },
       { path: 'more', element: <MorePage /> },
@@ -58,7 +60,7 @@ export const routes: RouteObject[] = [
       { path: 'administration/branches', element: guarded(['branches:read'], <BranchesPage />) },
       { path: 'locations', element: guarded(['locations:read'], <LocationsPage />) },
       // Screens of the web app that are not built yet open a clearly-labelled placeholder (same permission gate).
-      ...MODULES.filter((m) => !m.built && m.to !== '/' && !['/sales', '/inventory'].includes(m.to)).map((m) => ({
+      ...MODULES.filter((m) => !m.built && m.to !== '/' && !['/sales', '/inventory', '/purchases'].includes(m.to)).map((m) => ({
         path: m.to.slice(1),
         element: guarded(m.anyOf ?? [], <ModulePlaceholder title={m.label} />),
       })),

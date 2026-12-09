@@ -19,7 +19,7 @@ describe('returns (same rules as the web app)', () => {
   it('groups sale batches under their product and drops empty rows', () => {
     const rows = returnRows('sale', sale, [])
     expect(returnBody('sale', 's1', rows, { 'p1:b1': 3, 'p1:b2': 1 }, ' damaged ', '2026-12-09')).toEqual({ saleId: 's1', items: [{ productId: 'p1', batchAllocations: [{ batchId: 'b1', quantity: 3 }, { batchId: 'b2', quantity: 1 }] }], reason: 'damaged', returnDate: '2026-12-09' })
-    expect(returnBody('sale', 's1', rows, { 'p1:b2': 1 }, '', 'd').items[0].batchAllocations).toEqual([{ batchId: 'b2', quantity: 1 }])
+    expect((returnBody('sale', 's1', rows, { 'p1:b2': 1 }, '', 'd').items[0] as { batchAllocations: unknown[] }).batchAllocations).toEqual([{ batchId: 'b2', quantity: 1 }])
   })
 
   it('sends a purchase return line per batch', () => {

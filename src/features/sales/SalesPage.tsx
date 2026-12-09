@@ -6,6 +6,7 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
+import { wholeAmount } from '@/lib/money'
 import { useOnline } from '@/hooks/useOnline'
 import { useApiQuery } from '@/offline/query'
 import type { OutboxOp } from '@/db'
@@ -20,7 +21,7 @@ import { SupplyReportsDialog } from './SupplyReportsDialog'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
 const EMPTY_FILTERS = { customerId: '', orderBookerId: '', paymentStatus: '', returnStatus: '', hasRemarks: '', hasAdvance: '', startDate: '', endDate: '', search: '' }
-const money = (n: number) => n.toFixed(2)
+const money = wholeAmount
 
 const statusClass = (s: string) =>
   s === 'PAID' ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200' : s === 'PARTIAL' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'

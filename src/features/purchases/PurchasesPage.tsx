@@ -15,7 +15,7 @@ import { balanceOf, type PaginatedPurchases, type Purchase } from './api'
 import { PurchaseDetailDialog } from './PurchaseDetailDialog'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
-const money = (n: number) => n.toFixed(2)
+const money = wholeAmount
 const NO_FILTERS = { vendorId: '', paymentStatus: '', returnStatus: '', status: '', dateFrom: '', dateTo: '', search: '' }
 
 const statusClass = (s: string) =>

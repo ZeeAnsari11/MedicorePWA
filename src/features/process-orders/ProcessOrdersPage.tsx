@@ -18,7 +18,7 @@ type Booker = { orderBookerId: string; orderBookerName: string; count: number }
 type OrderRow = { id: string; orderNumber: string; placedAt: string; customerName?: string; itemCount: number; grandTotal: number; advanceWouldCover?: number; customerAdvance?: number }
 
 import { wholeAmount } from '@/lib/money'
-const money = (n: number) => n.toFixed(0)
+const money = wholeAmount
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the web. */
 const karachiToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' })

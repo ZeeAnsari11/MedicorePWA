@@ -77,9 +77,9 @@ describe('New sale: the web rules', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
     const lines = screen.getByRole('list', { name: 'Sale lines' })
     expect(within(lines).getAllByRole('listitem')).toHaveLength(2) // 5 from A-SOON, 3 from B-LATE
-    expect(within(lines).getByText(/Batch A-SOON · 5 × 12.00/)).toBeInTheDocument()
-    expect(within(lines).getByText(/Batch B-LATE · 3 × 12.00/)).toBeInTheDocument()
-    expect(screen.getByTestId('grand-total')).toHaveTextContent('96.00')
+    expect(within(lines).getByText(/Batch A-SOON · 5 × 12/)).toBeInTheDocument()
+    expect(within(lines).getByText(/Batch B-LATE · 3 × 12/)).toBeInTheDocument()
+    expect(screen.getByTestId('grand-total')).toHaveTextContent('96')
   })
 
   it('refuses more than is in stock, a price below cost, and bad percentages; allows bonus-only', async () => {
@@ -105,7 +105,7 @@ describe('New sale: the web rules', () => {
     await setNum('Bonus', '3')
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
     expect(within(screen.getByRole('list', { name: 'Sale lines' })).getByText(/0 \+ 3 free/)).toBeInTheDocument()
-    expect(screen.getByTestId('grand-total')).toHaveTextContent('0.00')
+    expect(screen.getByTestId('grand-total')).toHaveTextContent('0')
   })
 
   it('completes online with the exact request the web sends (plus clientOpId) and no order booker for a plain user', async () => {
@@ -183,7 +183,7 @@ describe('New sale: the web rules', () => {
     await addLine('2') // 24
     expect(await screen.findByText(/has/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
-    expect(await screen.findByRole('dialog', { name: 'Apply customer advance?' })).toHaveTextContent('Apply 24.00 to this invoice?')
+    expect(await screen.findByRole('dialog', { name: 'Apply customer advance?' })).toHaveTextContent('Apply 24 to this invoice?')
     await userEvent.click(screen.getByRole('button', { name: 'No, keep unpaid' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0].body.applyAdvance).toBeUndefined()
@@ -283,7 +283,7 @@ describe('Sales list and detail', () => {
     await openApp('/sales', SELL, { ...base, 'GET /sales': list() }, { heading: 'Sales' })
     const row = await screen.findByTestId('sale-s1')
     expect(row).toHaveTextContent('Inv 0007 · Ali Traders')
-    expect(row).toHaveTextContent('Gross 120.00 · Returned 20.00 · Net 100.00 · Paid 50.00 · Remaining 50.00')
+    expect(row).toHaveTextContent('Gross 120 · Returned 20 · Net 100 · Paid 50 · Remaining 50')
     expect(row).toHaveTextContent('Partially returned')
   })
 
@@ -299,7 +299,7 @@ describe('Sales list and detail', () => {
     const filtered = seen.filter((q) => q.get('customerId') === 'walkin').at(-1)!
     expect(filtered.get('paymentStatus')).toBe('PARTIAL')
     expect(filtered.get('limit')).toBe('10') // the web's default page size
-    expect(screen.getByTestId('sales-summary')).toHaveTextContent('Remaining Bal50.00')
+    expect(screen.getByTestId('sales-summary')).toHaveTextContent('Remaining Bal50')
     await userEvent.click(screen.getByLabelText('Have Remarks'))
     await userEvent.click(screen.getByLabelText('Advance'))
     await waitFor(() => expect(seen.some((q) => q.get('hasRemarks') === 'true' && q.get('hasAdvance') === 'true')).toBe(true))
@@ -325,7 +325,7 @@ describe('Sales list and detail', () => {
     const pending = await screen.findByTestId(/pending-sale-/)
     expect(pending).toHaveTextContent('Pending · not on server')
     expect(pending).toHaveTextContent('Invoice number is given by the server')
-    expect(pending).toHaveTextContent('estimate 24.00')
+    expect(pending).toHaveTextContent('estimate 24')
   })
 
   it('detail: lines, payments and outstanding; records a payment as the cumulative total', async () => {

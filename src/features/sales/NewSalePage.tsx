@@ -154,7 +154,7 @@ export default function NewSalePage() {
     }
     try {
       const r = await performWrite({
-        label: `Sale · ${customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · ${money(grandTotal)}`,
+        label: `Sale · ${customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · ${wholeAmount(grandTotal)}`,
         type: 'sales.create', entity: 'sales', clientId: opId.current, replaySafe: true,
         dependsOn: pendingCustomerOp ? [pendingCustomerOp.opId] : undefined,
         request: { method: 'POST', path: '/sales', body, idFrom: 'id' },
@@ -237,9 +237,9 @@ export default function NewSalePage() {
             <li key={l.key} className={`flex items-center justify-between gap-2 rounded-lg border border-neutral-300 p-2 text-sm dark:border-neutral-700 ${editing?.groupId === l.groupId ? 'border-teal-600' : ''}`} data-testid={`line-${i}`}>
               <button className="min-w-0 flex-1 text-left" onClick={() => onEdit(l)}>
                 <span className="font-medium">{l.productName}</span>
-                <span className="block text-xs text-neutral-500">Batch {l.batchNumber} · {l.quantity}{l.bonus ? ` + ${l.bonus} free` : ''} × {money(l.unitPrice)}{l.discountPercent ? ` · −${l.discountPercent}%` : ''}{l.taxPercent ? ` · +${l.taxPercent}% tax` : ''}</span>
+                <span className="block text-xs text-neutral-500">Batch {l.batchNumber} · {l.quantity}{l.bonus ? ` + ${l.bonus} free` : ''} × {wholeAmount(l.unitPrice)}{l.discountPercent ? ` · −${l.discountPercent}%` : ''}{l.taxPercent ? ` · +${l.taxPercent}% tax` : ''}</span>
               </button>
-              <span className="tabular-nums">{money(lineTotal(l))}</span>
+              <span className="tabular-nums">{wholeAmount(lineTotal(l))}</span>
               <button className={`${btn} text-red-700 dark:text-red-400`} aria-label={`Remove ${l.productName}`} onClick={() => setLines((p) => p.filter((x) => x.key !== l.key))}>✕</button>
             </li>
           ))}
@@ -250,8 +250,8 @@ export default function NewSalePage() {
       {advOffered && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-600/40 bg-teal-50 p-3 text-sm dark:bg-teal-900/20">
           <p>
-            This customer has <b className="tabular-nums">{money(advBalance)}</b> advance.{' '}
-            {applyAdvance ? <><b className="tabular-nums">{money(advUsed)}</b> will be paid from it{advBalance - advUsed > 0.005 && <> and <b className="tabular-nums">{money(advBalance - advUsed)}</b> stays as advance</>}.</> : 'Do you want to adjust it in this invoice?'}
+            This customer has <b className="tabular-nums">{wholeAmount(advBalance)}</b> advance.{' '}
+            {applyAdvance ? <><b className="tabular-nums">{wholeAmount(advUsed)}</b> will be paid from it{advBalance - advUsed > 0.005 && <> and <b className="tabular-nums">{wholeAmount(advBalance - advUsed)}</b> stays as advance</>}.</> : 'Do you want to adjust it in this invoice?'}
           </p>
           <button className={applyAdvance ? btn : btnPrimary} onClick={() => setApplyAdvance((v) => !v)}>{applyAdvance ? "Don't apply" : 'Apply advance'}</button>
         </div>
@@ -273,7 +273,7 @@ export default function NewSalePage() {
         </div>
         <div className="text-right">
           <p className="text-xs text-neutral-500">Grand total</p>
-          <p className="text-2xl font-semibold tabular-nums" data-testid="grand-total">{money(grandTotal)}</p>
+          <p className="text-2xl font-semibold tabular-nums" data-testid="grand-total">{wholeAmount(grandTotal)}</p>
           {!online && <p className="text-xs text-neutral-500">Estimate; the server calculates the final amount.</p>}
         </div>
       </div>
@@ -288,7 +288,7 @@ export default function NewSalePage() {
           <button className={btn} onClick={() => { setAdvancePrompt(false); setAdvanceDeclined(true); void submit(false) }}>No, keep unpaid</button>
           <button className={btnPrimary} onClick={() => { setAdvancePrompt(false); setApplyAdvance(true); void submit(true) }}>Apply advance</button>
         </>}>
-          <p className="text-sm">This customer has <b className="tabular-nums">{money(advBalance)}</b> advance. Apply <b className="tabular-nums">{money(advOffer)}</b> to this invoice?</p>
+          <p className="text-sm">This customer has <b className="tabular-nums">{wholeAmount(advBalance)}</b> advance. Apply <b className="tabular-nums">{wholeAmount(advOffer)}</b> to this invoice?</p>
         </Modal>
       )}
     </section>
@@ -399,7 +399,7 @@ function EntryRow({
         {num('Tax %', 'taxPercent')}
       </div>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm">Total <b className="tabular-nums" data-testid="line-preview">{money(preview)}</b></p>
+        <p className="text-sm">Total <b className="tabular-nums" data-testid="line-preview">{wholeAmount(preview)}</b></p>
         <div className="flex gap-2">
           {(editing || draft.productId) && <button className={btn} onClick={clear}>{editing ? 'Cancel edit' : 'Clear'}</button>}
           <button className={btnPrimary} onClick={commit}>{editing ? 'Update line' : 'Add line'}</button>

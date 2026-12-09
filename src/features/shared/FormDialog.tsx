@@ -1,0 +1,96 @@
+import { useState, type ReactNode } from 'react'
+import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
+
+export type FieldOption = { value: string; label: string }
+export type Field = {
+  name: string
+  label: string
+  type?: 'text' | 'tel' | 'number' | 'select' | 'checkbox' | 'url'
+  options?: FieldOption[]
+  placeholder?: string
+  required?: string // the message shown when empty
+  disabled?: boolean
+  hidden?: boolean
+  help?: string
+  step?: string
+  /** Extra rule; return a message to refuse. Gets all current values. */
+  validate?: (value: string, all: Record<string, string>) => string | undefined
+}
+export type Values = Record<string, string>
+
+/** Field-driven form in a dialog: required/extra validation, inline messages, server error shown above the buttons. */
+export function FormDialog({
+  title, fields, initial, submitLabel = 'Save', onSubmit, onClose, onChange, children,
+}: {
+  title: string
+  fields: Field[]
+  initial: Values
+  submitLabel?: string
+  onSubmit: (values: Values) => Promise<void>
+  onClose: () => void
+  /** Lets the caller react to a change (e.g. clear a dependent field). Return the values to store. */
+  onChange?: (next: Values, changed: string) => Values
+  children?: ReactNode
+}) {
+  const [v, setV] = useState<Values>(initial)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failure, setFailure] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const set = (name: string, value: string) =>
+    setV((p) => {
+      const next = { ...p, [name]: value }
+      return onChange ? onChange(next, name) : next
+    })
+
+  const submit = async () => {
+    const errs: Record<string, string> = {}
+    for (const f of fields.filter((x) => !x.hidden)) {
+      const val = v[f.name] ?? ''
+      if (f.required && f.type !== 'checkbox' && !val.trim()) errs[f.name] = f.required
+      else if (f.validate && !f.disabled) {
+        const m = f.validate(val, v)
+        if (m) errs[f.name] = m
+      }
+    }
+    setErrors(errs)
+    if (Object.keys(errs).length) return
+    setBusy(true)
+    setFailure(null)
+    try {
+      await onSubmit(v)
+    } catch (e) {
+      setFailure((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={title} onClose={onClose} footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void submit()}>{busy ? 'Saving…' : submitLabel}</button></>}>
+      {fields.filter((f) => !f.hidden).map((f) => (
+        <div key={f.name}>
+          <label className={f.type === 'checkbox' ? 'flex items-center gap-2 text-sm' : 'block text-sm'}>
+            {f.type === 'checkbox' ? (
+              <><input type="checkbox" checked={v[f.name] === 'true'} disabled={f.disabled} onChange={(e) => set(f.name, String(e.target.checked))} /> {f.label}</>
+            ) : (
+              <>
+                {f.label}
+                {f.type === 'select' ? (
+                  <select className={inputCls} value={v[f.name] ?? ''} disabled={f.disabled} onChange={(e) => set(f.name, e.target.value)}>
+                    <option value="">{f.placeholder ?? `Select ${f.label.toLowerCase()}`}</option>
+                    {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                ) : (
+                  <input className={inputCls} type={f.type ?? 'text'} step={f.step} inputMode={f.type === 'tel' ? 'tel' : f.type === 'number' ? 'decimal' : undefined} placeholder={f.placeholder} disabled={f.disabled} value={v[f.name] ?? ''} aria-invalid={!!errors[f.name]} onChange={(e) => set(f.name, e.target.value)} />
+                )}
+              </>
+            )}
+          </label>
+          {f.help && <span className="block text-xs text-neutral-500">{f.help}</span>}
+          {errors[f.name] && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{errors[f.name]}</span>}
+        </div>
+      ))}
+      {children}
+      {failure && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{failure}</p>}
+    </Modal>
+  )
+}

@@ -1,0 +1,315 @@
+import { useMemo, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router'
+import { ApiError } from '@/api/client'
+import { authStore, useAuth } from '@/auth/auth-store'
+import { can, isAdmin } from '@/auth/permissions'
+import { DataNotice } from '@/components/ui/DataNotice'
+import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
+import type { OutboxOp } from '@/db'
+import { useOnline } from '@/hooks/useOnline'
+import { invalidateApi } from '@/offline/invalidate'
+import { useApiQuery } from '@/offline/query'
+import type { QueuedPayload } from '@/offline/replay-transport'
+import { performWrite, OfflineWriteError } from '@/offline/write'
+import { currentScope, useSyncEngine } from '@/sync/runtime'
+import { uuidv7 } from '@/sync/ids'
+import {
+  changedFields, validateCustomer,
+  type BranchRow, type CityRow, type CustomerCreateBody, type CustomerForm, type CustomerRow, type TerritoryRow,
+} from './api'
+
+type Pending = { kind: 'create' | 'update' | 'delete'; opId: string; status: OutboxOp['status']; error?: string }
+type Item = { row: CustomerRow; pending?: Pending }
+
+const money = (n?: number) => (typeof n === 'number' ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—')
+const bodyOf = (op: OutboxOp) => ((op.payload as QueuedPayload).request.body ?? {}) as Record<string, unknown>
+
+/** Customers screen: same fields, rules and permissions as the web app; works from saved data offline. */
+export default function CustomersPage() {
+  const { record } = useAuth()
+  const online = useOnline()
+  const engine = useSyncEngine()
+  const db = authStore.db()
+  const customers = useApiQuery<CustomerRow[]>('/customers')
+  const [search, setSearch] = useState('')
+  const [form, setForm] = useState<{ editing: Item | null } | null>(null)
+  const [deleting, setDeleting] = useState<Item | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  // Everything the user did that the server has not confirmed yet.
+  const ops = useLiveQuery(
+    async () => (db ? (await db.outbox.list()).filter((o) => o.entity === 'customers' && o.status !== 'applied') : []),
+    [db],
+  )
+
+  const items = useMemo<Item[]>(() => {
+    const pendingBy = (o: OutboxOp): Pending => ({
+      kind: o.type.endsWith('.create') ? 'create' : o.type.endsWith('.delete') ? 'delete' : 'update',
+      opId: o.opId,
+      status: o.status,
+      error: o.lastError?.message,
+    })
+    const out = new Map<string, Item>()
+    for (const c of customers.data ?? []) out.set(c.id, { row: c })
+    for (const o of ops ?? []) {
+      const b = bodyOf(o)
+      if (o.type === 'customers.create') out.set(o.clientId, { row: { id: o.clientId, ...(b as Partial<CustomerRow>), name: String(b.name ?? '') }, pending: pendingBy(o) })
+      else if (out.has(o.clientId)) {
+        const cur = out.get(o.clientId)!
+        out.set(o.clientId, o.type === 'customers.delete' ? { row: cur.row, pending: pendingBy(o) } : { row: { ...cur.row, ...(b as Partial<CustomerRow>) }, pending: pendingBy(o) })
+      }
+    }
+    const q = search.trim().toLowerCase()
+    return [...out.values()]
+      .filter((i) => !q || i.row.name.toLowerCase().includes(q) || (i.row.phone ?? '').toLowerCase().includes(q) || (i.row.code ?? '').toLowerCase().includes(q))
+      .sort((a, b) => a.row.name.localeCompare(b.row.name))
+  }, [customers.data, ops, search])
+
+  if (!db || !record) return <ErrorState title="No account is open" />
+  const canCreate = can(record, 'customers:create')
+  const canUpdate = can(record, 'customers:update')
+  const canDelete = can(record, 'customers:delete')
+
+  const afterWrite = () => {
+    invalidateApi()
+    void engine?.syncNow()
+  }
+
+  const remove = async (it: Item) => {
+    setMessage(null)
+    try {
+      if (it.pending?.kind === 'create') {
+        await engine!.discardOp(it.pending.opId, { confirmed: true }) // never sent: nothing to delete on the server
+      } else {
+        await performWrite({
+          label: `Delete customer ${it.row.name}`, type: 'customers.delete', entity: 'customers', clientId: it.row.id, replaySafe: true,
+          request: { method: 'DELETE', path: `/customers/${it.row.id}`, branch: branchHeader(), missingIsDone: true },
+        })
+      }
+      afterWrite()
+    } catch (e) {
+      setMessage(e instanceof ApiError || e instanceof OfflineWriteError ? e.message : (e as Error).message)
+    }
+    setDeleting(null)
+  }
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">Customers</h1>
+        {canCreate && <button className={btnPrimary} onClick={() => setForm({ editing: null })}>Add customer</button>}
+      </div>
+      <input className={inputCls} type="search" aria-label="Search customers" placeholder="Search name, phone or code" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <DataNotice fromCache={customers.fromCache} cachedAt={customers.cachedAt} />
+      {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
+
+      {customers.error && !customers.data ? (
+        <ErrorState title="Could not load customers" detail={customers.error.message} onRetry={() => void customers.refresh()} />
+      ) : customers.loading && !customers.data && items.length === 0 ? (
+        <LoadingState label="Loading customers…" />
+      ) : items.length === 0 ? (
+        <EmptyState title={search ? 'No matching customers' : online || customers.data ? 'No customers yet' : 'No saved customers on this device'} hint={!online && !customers.data ? 'Connect once to download them for offline use.' : undefined} />
+      ) : (
+        <ul className="space-y-2">
+          {items.map((it) => (
+            <li key={it.row.id} className={`${cardCls} ${it.pending?.kind === 'delete' ? 'opacity-60' : ''}`} data-testid={`customer-${it.row.id}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-medium">{it.row.name} <span className="ml-1 rounded bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">{it.row.isDealer ? 'Dealer' : 'Retail'}</span></p>
+                  <p className="text-neutral-500">{[it.row.code, it.row.city, it.row.territory].filter(Boolean).join(' · ')}</p>
+                  {it.row.phone && <p className="text-neutral-500">{it.row.phone}</p>}
+                  <p className="text-neutral-500">Balance {money(it.row.outstandingBalance)}</p>
+                </div>
+                {it.pending && <PendingBadge p={it.pending} />}
+              </div>
+              {it.pending?.error && <p className="mt-1 text-red-600 dark:text-red-400">{it.pending.error} <Link className="underline" to="/more/sync">Sync center</Link></p>}
+              {it.pending?.kind !== 'delete' && (canUpdate || canDelete) && (
+                <div className="mt-2 flex gap-2">
+                  {canUpdate && <button className={btn} onClick={() => setForm({ editing: it })}>Edit</button>}
+                  {canDelete && <button className={`${btn} text-red-700 dark:text-red-400`} onClick={() => setDeleting(it)}>Delete</button>}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {form && (
+        <CustomerFormDialog
+          editing={form.editing}
+          onClose={() => setForm(null)}
+          onSaved={() => {
+            setForm(null)
+            afterWrite()
+          }}
+        />
+      )}
+
+      {deleting && (
+        <Modal
+          title={`Delete ${deleting.row.name}?`}
+          onClose={() => setDeleting(null)}
+          footer={<><button className={btn} onClick={() => setDeleting(null)}>Cancel</button><button className={btnDanger} onClick={() => void remove(deleting)}>Delete</button></>}
+        >
+          <p className="text-sm">
+            {deleting.pending?.kind === 'create'
+              ? 'This customer has not been sent to the server yet. Deleting it discards it permanently.'
+              : 'The customer is removed on the server (it refuses if a balance is outstanding). Offline, the deletion is sent when you are back online.'}
+          </p>
+        </Modal>
+      )}
+    </section>
+  )
+}
+
+function PendingBadge({ p }: { p: Pending }) {
+  const bad = p.status === 'rejected' || p.status === 'blocked'
+  const text = bad ? 'Needs attention' : p.kind === 'create' ? 'Pending · not on server' : p.kind === 'delete' ? 'Deletion pending' : 'Changes pending'
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${bad ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200' : 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100'}`}>{text}</span>
+}
+
+/** Admins' branch selection when the request was made (non-POST requests send it as X-Branch-Id). */
+const branchHeader = (): string | null => {
+  const s = currentScope()
+  return s === 'all' ? null : s
+}
+
+function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | null; onClose: () => void; onSaved: () => void }) {
+  const { record } = useAuth()
+  const engine = useSyncEngine()
+  const online = useOnline()
+  const creating = !editing
+  const admin = isAdmin(record)
+  const branches = useApiQuery<BranchRow[]>('/branches')
+  const cities = useApiQuery<CityRow[]>('/locations/cities')
+  const territories = useApiQuery<TerritoryRow[]>('/locations/territories')
+  const opId = useRef(uuidv7()) // one id per form: pressing Save twice, or a retry, can never create two customers
+  const e0 = editing?.row
+  const [v, setV] = useState<CustomerForm>({
+    name: e0?.name ?? '', phone: e0?.phone ?? '', address: e0?.address ?? '', code: e0?.code ?? '',
+    territory: e0?.territory ?? '', city: e0?.city ?? '', isDealer: !!e0?.isDealer,
+    branchId: e0?.branchId ?? (admin ? '' : (record?.branchId ?? '')),
+  })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failure, setFailure] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [newPlace, setNewPlace] = useState<'city' | 'territory' | null>(null)
+  const [newName, setNewName] = useState('')
+  const set = <K extends keyof CustomerForm>(k: K, val: CustomerForm[K]) => setV((p) => ({ ...p, [k]: val }))
+
+  const activeBranches = (branches.data ?? []).filter((b) => b.isActive)
+  const branchCities = (cities.data ?? []).filter((c) => c.isActive && (!c.branchId || c.branchId === v.branchId))
+  const cityRow = branchCities.find((c) => c.name === v.city)
+  const cityTerritories = (territories.data ?? []).filter((t) => t.isActive && cityRow && t.cityId === cityRow.id)
+  const canAddPlace = can(record, 'locations:create')
+
+  const addPlace = async () => {
+    const name = newName.trim()
+    if (!name || !newPlace) return
+    setFailure(null)
+    try {
+      await performWrite({
+        label: `Add ${newPlace} ${name}`, type: `locations.${newPlace}`, entity: 'locations', replaySafe: false,
+        request: newPlace === 'city'
+          ? { method: 'POST', path: '/locations/cities', body: { name, branchId: v.branchId } }
+          : { method: 'POST', path: '/locations/territories', body: { cityId: cityRow!.id, name, branchId: v.branchId } },
+      })
+      invalidateApi()
+      set(newPlace, name)
+      if (newPlace === 'city') set('territory', '')
+      setNewPlace(null)
+      setNewName('')
+    } catch (err) {
+      setFailure((err as Error).message)
+    }
+  }
+
+  const save = async () => {
+    const errs = validateCustomer(v, creating)
+    setErrors(errs)
+    if (Object.keys(errs).length) return
+    setBusy(true)
+    setFailure(null)
+    try {
+      if (creating) {
+        const body: CustomerCreateBody = { name: v.name.trim(), branchId: v.branchId, phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer, clientOpId: opId.current }
+        await performWrite({ label: `Add customer ${body.name}`, type: 'customers.create', entity: 'customers', clientId: opId.current, replaySafe: true, request: { method: 'POST', path: '/customers', body, idFrom: 'id' } })
+      } else if (editing!.pending?.kind === 'create') {
+        // Not on the server yet: change the queued request itself (the "edit an unsynced change" rule).
+        const op = (await authStore.db()!.outbox.get(editing!.pending.opId))!
+        const p = op.payload as QueuedPayload
+        const body = { ...(p.request.body as object), name: v.name.trim(), phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer }
+        await engine!.editOp(op.opId, { payload: { ...p, label: `Add customer ${v.name.trim()}`, request: { ...p.request, body } } })
+      } else {
+        const patch = changedFields(editing!.row, v)
+        if (Object.keys(patch).length) {
+          await performWrite({ label: `Edit customer ${v.name.trim()}`, type: 'customers.update', entity: 'customers', clientId: editing!.row.id, replaySafe: true, request: { method: 'PATCH', path: `/customers/${editing!.row.id}`, body: patch, branch: branchHeader() } })
+        }
+      }
+      onSaved()
+    } catch (err) {
+      setFailure(err instanceof ApiError || err instanceof OfflineWriteError ? err.message : (err as Error).message)
+      setBusy(false)
+    }
+  }
+
+  const err = (k: string) => errors[k] && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{errors[k]}</span>
+  return (
+    <Modal
+      title={creating ? 'Add customer' : 'Edit customer'}
+      onClose={onClose}
+      footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void save()}>Save</button></>}
+    >
+      {creating && (
+        <label className="block text-sm">Branch
+          <select className={inputCls} value={v.branchId} disabled={!admin} onChange={(e) => setV((p) => ({ ...p, branchId: e.target.value, city: '', territory: '' }))}>
+            <option value="">Select branch</option>
+            {(admin ? activeBranches : activeBranches.filter((b) => b.id === record?.branchId)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+          {err('branchId')}
+        </label>
+      )}
+      <div><label className="block text-sm">Name<input className={inputCls} value={v.name} onChange={(e) => set('name', e.target.value)} /></label>{err('name')}</div>
+      <label className="block text-sm">Phone<input className={inputCls} inputMode="tel" value={v.phone ?? ''} onChange={(e) => set('phone', e.target.value)} /></label>
+      <div><label className="block text-sm">Address<input className={inputCls} value={v.address} onChange={(e) => set('address', e.target.value)} /></label>{err('address')}</div>
+      <label className="block text-sm">Code<input className={inputCls} value={v.code ?? ''} onChange={(e) => set('code', e.target.value)} /></label>
+      <label className="block text-sm">City
+        <select className={inputCls} value={v.city} onChange={(e) => setV((p) => ({ ...p, city: e.target.value, territory: '' }))}>
+          <option value="">Select city</option>
+          {v.city && !cityRow && <option value={v.city}>{v.city}</option>}
+          {branchCities.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
+        </select>
+        {err('city')}
+      </label>
+      <label className="block text-sm">Territory
+        <select className={inputCls} value={v.territory} disabled={!v.city} onChange={(e) => set('territory', e.target.value)}>
+          <option value="">Select territory</option>
+          {v.territory && !cityTerritories.some((t) => t.name === v.territory) && <option value={v.territory}>{v.territory}</option>}
+          {cityTerritories.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
+        </select>
+        {err('territory')}
+      </label>
+      {canAddPlace && v.branchId && (
+        <div className="space-y-2">
+          {newPlace ? (
+            <div className="flex gap-2">
+              <input className={inputCls} aria-label={`New ${newPlace} name`} value={newName} onChange={(e) => setNewName(e.target.value)} />
+              <button className={btnPrimary} disabled={!online || !newName.trim()} onClick={() => void addPlace()}>Add</button>
+              <button className={btn} onClick={() => setNewPlace(null)}>Cancel</button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <button className={btn} disabled={!online} onClick={() => setNewPlace('city')}>+ New city</button>
+              {cityRow && <button className={btn} disabled={!online} onClick={() => setNewPlace('territory')}>+ New territory</button>}
+              {!online && <span className="self-center text-xs text-neutral-500">Adding places needs a connection</span>}
+            </div>
+          )}
+        </div>
+      )}
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.isDealer} onChange={(e) => set('isDealer', e.target.checked)} /> Dealer (gets wholesale pricing)</label>
+      {failure && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{failure}</p>}
+    </Modal>
+  )
+}

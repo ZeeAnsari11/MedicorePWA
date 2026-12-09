@@ -1,0 +1,169 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import { useAuth } from '@/auth/auth-store'
+import { can } from '@/auth/permissions'
+import { DataNotice } from '@/components/ui/DataNotice'
+import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
+import { useOnline } from '@/hooks/useOnline'
+import { invalidateApi } from '@/offline/invalidate'
+import { useApiQuery } from '@/offline/query'
+import { performWrite } from '@/offline/write'
+import { useBranchScope } from './branch'
+import { FormDialog, type Field, type Values } from './FormDialog'
+
+type Row = { id: string; isActive?: boolean }
+
+export type CatalogConfig<T extends Row> = {
+  title: string
+  subtitle: string
+  noun: string
+  listPath: string
+  readKey: string
+  createKey: string
+  updateKey: string
+  removeKey?: string
+  searchText: (r: T) => string
+  /** Web shows a branch's rows (and, for manufacturers, hides branch-less ones) when a branch is selected. */
+  matchesBranch?: (r: T, branch: string) => boolean
+  card: (r: T) => ReactNode
+  fields: (mode: 'create' | 'edit', row: T | undefined) => Field[]
+  initial: (row: T | undefined, defaultBranchId: string) => Values
+  createBody: (v: Values) => Record<string, unknown>
+  updateBody: (v: Values, row: T) => Record<string, unknown>
+  paths: { create: string; item: (id: string) => string; status?: (id: string) => string; remove?: (id: string) => string }
+  /** A row whose status switch / delete is refused (e.g. the main branch). */
+  locked?: (r: T) => boolean
+  extraActions?: (r: T) => ReactNode
+  defaultBranchId?: string
+  empty: { none: string; hint: string }
+  onFieldChange?: (next: Values, changed: string) => Values
+}
+
+/** List + search + create/edit dialog + activate/deactivate (+ delete) for a simple catalog entity. Writes need a connection. */
+export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
+  const { record } = useAuth()
+  const online = useOnline()
+  const q = useApiQuery<T[]>(cfg.listPath)
+  const branch = useBranchScope()
+  const [search, setSearch] = useState('')
+  const [dialog, setDialog] = useState<{ row?: T } | null>(null)
+  const [removing, setRemoving] = useState<T | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  const rows = useMemo(() => {
+    const s = search.trim().toLowerCase()
+    return (q.data ?? [])
+      .filter((r) => (!branch || !cfg.matchesBranch || cfg.matchesBranch(r, branch)) && (!s || cfg.searchText(r).toLowerCase().includes(s)))
+      .sort((a, b) => cfg.searchText(a).localeCompare(cfg.searchText(b)))
+  }, [q.data, search, branch, cfg])
+
+  const canCreate = can(record, cfg.createKey)
+  const canUpdate = can(record, cfg.updateKey)
+  const canRemove = !!cfg.removeKey && can(record, cfg.removeKey)
+  const write = async (label: string, method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) => {
+    await performWrite({ label, type: `${cfg.noun}.${method.toLowerCase()}`, entity: cfg.noun, replaySafe: false, request: { method, path, body } })
+    invalidateApi()
+  }
+  const toggle = async (r: T) => {
+    setMessage(null)
+    try {
+      await write(`${r.isActive ? 'Deactivate' : 'Activate'} ${cfg.noun}`, 'PATCH', cfg.paths.status!(r.id), { isActive: !r.isActive })
+    } catch (e) {
+      setMessage((e as Error).message)
+    }
+  }
+  const remove = async (r: T) => {
+    setMessage(null)
+    try {
+      await write(`Delete ${cfg.noun}`, 'DELETE', cfg.paths.remove!(r.id))
+    } catch (e) {
+      setMessage((e as Error).message)
+    }
+    setRemoving(null)
+  }
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold">{cfg.title}</h1>
+          <p className="text-sm text-neutral-500">{cfg.subtitle}</p>
+        </div>
+        {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>New {cfg.noun}</button>}
+      </div>
+      <input className={inputCls} type="search" aria-label={`Search ${cfg.title.toLowerCase()}`} placeholder={`Search ${cfg.title.toLowerCase()}...`} value={search} onChange={(e) => setSearch(e.target.value)} />
+      <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
+      {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">Changes here need a connection.</p>}
+      {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
+
+      {q.error && !q.data ? (
+        <ErrorState title={`Failed to load ${cfg.title.toLowerCase()}`} detail={q.error.message} onRetry={() => void q.refresh()} />
+      ) : q.loading && !q.data ? (
+        <LoadingState />
+      ) : (q.data ?? []).length === 0 ? (
+        <EmptyState title={cfg.empty.none} hint={cfg.empty.hint} />
+      ) : rows.length === 0 ? (
+        <EmptyState title={`No matching ${cfg.title.toLowerCase()}`} hint="Try a different search or branch" />
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((r) => (
+            <li key={r.id} className={`${cardCls} ${r.isActive === false ? 'opacity-60' : ''}`} data-testid={`${cfg.noun}-${r.id}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">{cfg.card(r)}</div>
+                {r.isActive !== undefined && (
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${r.isActive ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'}`}>{r.isActive ? 'Active' : 'Inactive'}</span>
+                )}
+              </div>
+              {(canUpdate || canRemove || cfg.extraActions) && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {canUpdate && <button className={btn} disabled={!online} onClick={() => setDialog({ row: r })}>Edit</button>}
+                  {canUpdate && cfg.paths.status && (
+                    <button className={btn} disabled={!online || cfg.locked?.(r)} onClick={() => void toggle(r)}>{r.isActive ? 'Deactivate' : 'Activate'}</button>
+                  )}
+                  {canRemove && <button className={`${btn} text-red-700 dark:text-red-400`} disabled={!online || cfg.locked?.(r)} onClick={() => setRemoving(r)}>Delete</button>}
+                  {cfg.extraActions?.(r)}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {dialog && (
+        <FormDialog
+          title={dialog.row ? `Edit ${cfg.noun}` : `Create ${cfg.noun}`}
+          fields={cfg.fields(dialog.row ? 'edit' : 'create', dialog.row)}
+          initial={cfg.initial(dialog.row, cfg.defaultBranchId ?? '')}
+          onChange={cfg.onFieldChange}
+          onClose={() => setDialog(null)}
+          onSubmit={async (v) => {
+            if (dialog.row) {
+              const body = cfg.updateBody(v, dialog.row)
+              if (Object.keys(body).length) await write(`Edit ${cfg.noun}`, 'PATCH', cfg.paths.item(dialog.row.id), body)
+            } else {
+              await write(`Add ${cfg.noun}`, 'POST', cfg.paths.create, cfg.createBody(v))
+            }
+            setDialog(null)
+          }}
+        />
+      )}
+
+      {removing && (
+        <Modal title={`Delete ${cfg.noun}?`} onClose={() => setRemoving(null)} footer={<><button className={btn} onClick={() => setRemoving(null)}>Cancel</button><button className={btnDanger} onClick={() => void remove(removing)}>Delete</button></>}>
+          <p className="text-sm">{cfg.card.name ? `This ${cfg.noun} will be deleted.` : ''} The server refuses if it is still in use.</p>
+        </Modal>
+      )}
+    </section>
+  )
+}
+
+/** Only the entries whose value differs (blank strings count as "unset"). */
+export function diff(v: Values, row: Record<string, unknown>, keys: string[], numeric: string[] = []): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const k of keys) {
+    const before = row[k] === undefined || row[k] === null ? '' : String(row[k])
+    const now = (v[k] ?? '').trim()
+    if (before !== now) out[k] = numeric.includes(k) ? Number(now) : now
+  }
+  return out
+}

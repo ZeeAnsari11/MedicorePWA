@@ -1,0 +1,359 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '@/app/routes'
+import { authStore } from '@/auth/auth-store'
+import { resetDatabases, resetDevice } from '@/test/db'
+import { openApp, setOnline } from '@/test/open-app'
+
+const day = 86_400_000
+const iso = (d: number) => new Date(Date.now() + d * day).toISOString()
+const product = { id: 'p1', name: 'Panadol', genericName: 'Paracetamol', tp: 12, cp: 10, rp: 15, unit: 'Strip', manufacturerId: 'm1', status: 'ACTIVE' }
+const batches = [
+  { id: 'bB', productId: 'p1', batchNumber: 'B-LATE', expiryDate: iso(90), quantity: 10 },
+  { id: 'bA', productId: 'p1', batchNumber: 'A-SOON', expiryDate: iso(30), quantity: 5 },
+  { id: 'bX', productId: 'p1', batchNumber: 'X-OLD', expiryDate: iso(-5), quantity: 50 },
+]
+const ali = { id: 'c1', name: 'Ali Traders', phone: '0300', branchId: 'b1', outstandingBalance: 0 }
+const SELL = ['sales:read', 'sales:create', 'products:read', 'customers:read', 'inventory:read']
+const base = {
+  'GET /customers': { body: [ali] },
+  'GET /products': { body: [product] },
+  'GET /inventory/expiring': { body: batches },
+  'GET /inventory/p1/batches': { body: batches },
+  'GET /sales/order-bookers': { body: [{ id: 'u1', name: 'Cash Ier' }] },
+  'GET /sales': { body: { items: [], total: 0, page: 1, limit: 25 } },
+}
+type Req = { body: Record<string, unknown>; query: URLSearchParams }
+const posted = (body: Record<string, unknown> = {}) => ({ status: 201, body: { id: 's1', invoiceNumber: '0007', ...body } })
+
+beforeEach(async () => {
+  await resetDevice()
+  setOnline(true)
+})
+afterEach(async () => {
+  vi.unstubAllGlobals()
+  setOnline(true)
+  await resetDatabases()
+})
+
+async function pickProduct(name = 'Pana') {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Product' }))
+  await userEvent.type(screen.getByRole('combobox', { name: 'Product' }), name)
+  await userEvent.click(await screen.findByRole('option', { name: /Panadol/ }))
+}
+const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement
+async function setNum(label: string, v: string) {
+  await userEvent.clear(field(label))
+  if (v) await userEvent.type(field(label), v)
+}
+async function addLine(qty: string, extra: Record<string, string> = {}) {
+  await pickProduct()
+  await waitFor(() => expect(screen.getByRole('option', { name: /A-SOON/ })).toBeInTheDocument())
+  await setNum('Qty', qty)
+  for (const [k, v] of Object.entries(extra)) await setNum(k, v)
+  await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
+}
+
+describe('New sale: the web rules', () => {
+  it('offers only unexpired in-stock batches, nearest first, and splits a quantity across batches', async () => {
+    await openApp('/sales/new', SELL, base, { heading: 'New Sale' })
+    await pickProduct()
+    const batchSelect = await screen.findByLabelText('Batch #')
+    await waitFor(() => expect(within(batchSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      expect.stringMatching(/A-SOON.*5 in stock.*nearest/), expect.stringMatching(/B-LATE.*10 in stock/),
+    ]))
+    await setNum('Qty', '8')
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
+    const lines = screen.getByRole('list', { name: 'Sale lines' })
+    expect(within(lines).getAllByRole('listitem')).toHaveLength(2) // 5 from A-SOON, 3 from B-LATE
+    expect(within(lines).getByText(/Batch A-SOON · 5 × 12.00/)).toBeInTheDocument()
+    expect(within(lines).getByText(/Batch B-LATE · 3 × 12.00/)).toBeInTheDocument()
+    expect(screen.getByTestId('grand-total')).toHaveTextContent('96.00')
+  })
+
+  it('refuses more than is in stock, a price below cost, and bad percentages; allows bonus-only', async () => {
+    await openApp('/sales/new', SELL, base, { heading: 'New Sale' })
+    await pickProduct()
+    await waitFor(() => expect(screen.getByRole('option', { name: /A-SOON/ })).toBeInTheDocument())
+    await setNum('Qty', '16')
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
+    expect(await screen.findByText('Only 15 in stock')).toBeInTheDocument()
+    await setNum('Qty', '2')
+    await setNum('Unit price', '9.99')
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
+    expect(await screen.findByText(/below the cost price 10.00/)).toBeInTheDocument()
+    await setNum('Unit price', '12')
+    await setNum('Disc %', '120')
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
+    expect(await screen.findByText('Disc % must be 0-100')).toBeInTheDocument()
+    await setNum('Disc %', '')
+    await setNum('Qty', '0')
+    await setNum('Bonus', '3')
+    await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
+    expect(within(screen.getByRole('list', { name: 'Sale lines' })).getByText(/0 \+ 3 free/)).toBeInTheDocument()
+    expect(screen.getByTestId('grand-total')).toHaveTextContent('0.00')
+  })
+
+  it('completes online with the exact request the web sends (plus clientOpId) and no order booker for a plain user', async () => {
+    const { calls } = await openApp('/sales/new', SELL, { ...base, 'POST /sales': () => posted() }, { heading: 'New Sale' })
+    await addLine('2')
+    await userEvent.selectOptions(screen.getByLabelText('Payment status'), 'PAID')
+    expect(field('Amount paid').value).toBe('24.00')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    const b = calls[0].body as { items: unknown; clientOpId: string; orderBookerId?: string; customerId?: string } & Record<string, unknown>
+    expect(b).toMatchObject({ branchId: 'b1', paymentMethod: 'CASH', paymentStatus: 'PAID', amountPaid: 24 })
+    expect(b.orderBookerId).toBeUndefined()
+    expect(b.customerId).toBeUndefined() // walk-in
+    expect(b.items).toEqual([{ productId: 'p1', manualAllocations: [{ batchId: 'bA', quantity: 2 }], quantity: 2, unitPrice: 12 }])
+    expect(b.clientOpId).toMatch(/^[0-9a-f-]{36}$/)
+    expect(await screen.findByText('Sale completed.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Sale lines' })?.children.length ?? 0).toBe(0) // ready for the next sale
+  })
+
+  it('a refused sale keeps the form, shows the server message, and a retry reuses the same clientOpId', async () => {
+    let n = 0
+    const { calls } = await openApp('/sales/new', SELL, { ...base, 'POST /sales': () => (++n === 1 ? { status: 400, body: { message: 'Stock for batch "A-SOON" changed, please retry' } } : posted()) }, { heading: 'New Sale' })
+    await addLine('2')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    expect(await screen.findByText(/changed, please retry/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Sale lines' })).getAllByRole('listitem')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    await waitFor(() => expect(calls).toHaveLength(2))
+    expect(calls[1].body.clientOpId).toBe(calls[0].body.clientOpId)
+  })
+
+  it('an order booker with book-for-others permission chooses the booker and it is sent', async () => {
+    const { calls } = await openApp('/sales/new', [...SELL, 'sales:book_for_others'], {
+      ...base, 'GET /sales/order-bookers': { body: [{ id: 'u1', name: 'Cash Ier' }, { id: 'u2', name: 'Other Booker' }] }, 'POST /sales': () => posted(),
+    }, { heading: 'New Sale' })
+    await addLine('1')
+    await userEvent.selectOptions(await screen.findByLabelText('Order Booker'), 'u2')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].body.orderBookerId).toBe('u2')
+  })
+
+  it('offers the customer advance, asks before applying it, and sends applyAdvance only if accepted', async () => {
+    const handlers = { ...base, 'GET /sales/customer-advance/c1': { body: { advanceBalance: 100, canApply: true } }, 'POST /sales': () => posted() }
+    const { calls } = await openApp('/sales/new', SELL, handlers, { heading: 'New Sale' })
+    await userEvent.click(screen.getByRole('combobox', { name: 'Customer' }))
+    await userEvent.click(await screen.findByRole('option', { name: /Ali Traders/ }))
+    await addLine('2') // 24
+    expect(await screen.findByText(/has/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    expect(await screen.findByRole('dialog', { name: 'Apply customer advance?' })).toHaveTextContent('Apply 24.00 to this invoice?')
+    await userEvent.click(screen.getByRole('button', { name: 'No, keep unpaid' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].body.applyAdvance).toBeUndefined()
+    expect(calls[0].body.customerId).toBe('c1')
+  })
+
+  it('accepting the advance sends applyAdvance', async () => {
+    const { calls } = await openApp('/sales/new', SELL, { ...base, 'GET /sales/customer-advance/c1': { body: { advanceBalance: 100, canApply: true } }, 'POST /sales': () => posted() }, { heading: 'New Sale' })
+    await userEvent.click(screen.getByRole('combobox', { name: 'Customer' }))
+    await userEvent.click(await screen.findByRole('option', { name: /Ali Traders/ }))
+    await addLine('2')
+    await screen.findByText(/has/)
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Apply customer advance?' })).getByRole('button', { name: 'Apply advance' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].body.applyAdvance).toBe(true)
+  })
+})
+
+describe('New sale: offline', () => {
+  it('sells from saved stock offline: queued with a pending row, then sent once with the same clientOpId when back online', async () => {
+    const { calls, view } = await openApp('/sales/new', SELL, { ...base, 'POST /sales': () => posted() }, { heading: 'New Sale' })
+    await screen.findByRole('combobox', { name: 'Product' })
+    // let the background download of stock finish while online
+    await waitFor(async () => expect(await authStore.db()!.dexie.table('httpCache').count()).toBeGreaterThan(3))
+    view.unmount()
+    setOnline(false)
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sales/new'] })} />)
+    await screen.findByRole('heading', { name: 'New Sale' })
+    await addLine('2')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    expect(await screen.findByText(/Saved on this device/)).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+    const [op] = (await authStore.db()!.outbox.list()).filter((o) => o.type === 'sales.create')
+    const clientOpId = (op.payload as { request: { body: { clientOpId: string } } }).request.body.clientOpId
+    expect(op.status).toBe('pending')
+
+    setOnline(true)
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].body.clientOpId).toBe(clientOpId)
+    await waitFor(async () => expect((await authStore.db()!.outbox.counts()).applied).toBe(1))
+  })
+
+  it('a sale made for a customer created offline waits for that customer, then goes out with the real customer id', async () => {
+    const order: string[] = []
+    await openApp('/sales/new', SELL, {
+      ...base,
+      'POST /customers': (req: Req) => (order.push('customer'), { status: 201, body: { id: 'srv-77', ...req.body } }),
+      'POST /sales': (req: Req) => (order.push(`sale:${String(req.body.customerId)}`), posted()),
+    }, { heading: 'New Sale' })
+    await waitFor(async () => expect(await authStore.db()!.dexie.table('httpCache').count()).toBeGreaterThan(3))
+    setOnline(false)
+    // a customer added offline (queued, not on the server)
+    const db = authStore.db()!
+    const { newOp } = await import('@/sync/ids')
+    const custOp = newOp({ type: 'customers.create', entity: 'customers', clientId: 'tmp-cust', tenantId: 't1', ownerUserId: 'u1', deviceId: 'd', payload: { label: 'Add customer Zed', request: { method: 'POST', path: '/customers', body: { name: 'Zed Store', clientOpId: 'tmp-cust' }, idFrom: 'id' } } })
+    await act(async () => { await db.outbox.add(custOp) })
+    await userEvent.click(screen.getByRole('combobox', { name: 'Customer' }))
+    await userEvent.click(await screen.findByRole('option', { name: /Zed Store/ }))
+    await addLine('1')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    await screen.findByText(/Saved on this device/)
+    const saleOp = (await db.outbox.list()).find((o) => o.type === 'sales.create')!
+    expect(saleOp.dependsOn).toEqual([custOp.opId])
+
+    setOnline(true)
+    await waitFor(async () => expect((await db.outbox.counts()).applied).toBe(2))
+    expect(order).toEqual(['customer', 'sale:srv-77'])
+  })
+
+  it('a queued sale the server refuses stays visible with the reason and does not vanish', async () => {
+    const { view } = await openApp('/sales/new', SELL, { ...base, 'POST /sales': () => ({ status: 400, body: { message: 'Stock for batch "A-SOON" changed' } }) }, { heading: 'New Sale' })
+    await waitFor(async () => expect(await authStore.db()!.dexie.table('httpCache').count()).toBeGreaterThan(3))
+    view.unmount()
+    setOnline(false)
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sales/new'] })} />)
+    await screen.findByRole('heading', { name: 'New Sale' })
+    await addLine('2')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    await screen.findByText(/Saved on this device/)
+    setOnline(true)
+    await waitFor(async () => expect((await authStore.db()!.outbox.counts()).rejected).toBe(1))
+    const [op] = await authStore.db()!.outbox.list('rejected')
+    expect(op.lastError?.message).toMatch(/changed/)
+  })
+})
+
+describe('Sales list and detail', () => {
+  const sale = {
+    id: 's1', invoiceNumber: '0007', customerId: 'c1', customerName: 'Ali Traders', orderBookerId: 'u1', orderBookerName: 'Cash Ier', saleDate: iso(-1), status: 'CONFIRMED',
+    items: [{ productId: 'p1', productName: 'Panadol', quantity: 10, unitPrice: 12, lineTotal: 120, batchAllocations: [{ batchId: 'bA', batchNumber: 'A-SOON', expiryDate: iso(30), quantity: 10 }] }],
+    subtotal: 120, discountTotal: 0, taxTotal: 0, grandTotal: 120, paymentMethod: 'CASH', paymentStatus: 'PARTIAL', amountPaid: 50, returnedTotal: 20, refundedTotal: 0, returnStatus: 'PARTIAL', branchId: 'b1',
+  }
+  const list = (items = [sale], extra: object = {}) => ({ body: { items, total: items.length, page: 1, limit: 25, ...extra } })
+
+  it('shows invoices with gross, returned, net, paid and remaining (web formulas)', async () => {
+    await openApp('/sales', SELL, { ...base, 'GET /sales': list() }, { heading: 'Sales' })
+    const row = await screen.findByTestId('sale-s1')
+    expect(row).toHaveTextContent('Inv 0007 · Ali Traders')
+    expect(row).toHaveTextContent('Gross 120.00 · Returned 20.00 · Net 100.00 · Paid 50.00 · Remaining 50.00')
+    expect(row).toHaveTextContent('Partially returned')
+  })
+
+  it('sends the filters to the API and shows the summary the server returns', async () => {
+    const seen: URLSearchParams[] = []
+    await openApp('/sales', [...SELL, 'sales:view_all'], { ...base, 'GET /sales': (req: Req) => (seen.push(req.query), list([sale], { summary: { orders: 1, gross: 120, returned: 20, net: 100, paid: 50, remaining: 50 } })) }, { heading: 'Sales' })
+    await screen.findByTestId('sale-s1')
+    await userEvent.selectOptions(screen.getByLabelText('Payment status filter'), 'PARTIAL')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Customer filter' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Walk-in customers' }))
+    // (the background download also calls GET /sales, so look at the request that carries the filters)
+    await waitFor(() => expect(seen.some((q) => q.get('customerId') === 'walkin')).toBe(true))
+    const filtered = seen.filter((q) => q.get('customerId') === 'walkin').at(-1)!
+    expect(filtered.get('paymentStatus')).toBe('PARTIAL')
+    expect(filtered.get('limit')).toBe('25')
+    expect(screen.getByTestId('sales-summary')).toHaveTextContent('Remaining50.00')
+  })
+
+  it('an order booker without view-all never sees the booker filter', async () => {
+    await openApp('/sales', SELL, { ...base, 'GET /sales': list() }, { heading: 'Sales' })
+    await screen.findByTestId('sale-s1')
+    expect(screen.queryByLabelText('Order Booker filter')).not.toBeInTheDocument()
+  })
+
+  it('shows sales made offline as pending, above the server list', async () => {
+    const { view } = await openApp('/sales/new', SELL, { ...base, 'GET /sales': list(), 'POST /sales': () => posted() }, { heading: 'New Sale' })
+    await waitFor(async () => expect(await authStore.db()!.dexie.table('httpCache').count()).toBeGreaterThan(3))
+    view.unmount()
+    setOnline(false)
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sales/new'] })} />)
+    await screen.findByRole('heading', { name: 'New Sale' })
+    await addLine('2')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    await screen.findByText(/Saved on this device/)
+    await userEvent.click(screen.getByRole('link', { name: 'Back' }))
+    const pending = await screen.findByTestId(/pending-sale-/)
+    expect(pending).toHaveTextContent('Pending · not on server')
+    expect(pending).toHaveTextContent('Invoice number is given by the server')
+    expect(pending).toHaveTextContent('estimate 24.00')
+  })
+
+  it('detail: lines, payments and outstanding; records a payment as the cumulative total', async () => {
+    const { calls } = await openApp('/sales?open=s1', [...SELL, 'sales:record_payment'], {
+      ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale },
+      'GET /sales/s1/payments': { body: [{ id: 'pm1', paymentDate: iso(-1), amount: 50, method: 'CASH', isInitial: true }] },
+      'PATCH /sales/s1/payment': { body: {} },
+    }, { heading: 'Sales' })
+    const dlg = await screen.findByRole('dialog', { name: 'Invoice 0007' })
+    expect(await within(dlg).findByTestId('outstanding')).toHaveTextContent('50.00') // 120 − 20 returned − 50 paid
+    expect(within(dlg).getByText('Payments')).toBeInTheDocument()
+    expect(within(dlg).getAllByText(/CASH/).length).toBeGreaterThan(1) // the invoice header and the payment row
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Record payment' }))
+    await userEvent.type(within(dlg).getByLabelText('Amount'), '60')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save payment' }))
+    expect(await within(dlg).findByText('Amount cannot be more than the outstanding 50.00')).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Full amount' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save payment' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toMatchObject({ method: 'PATCH', path: '/sales/s1/payment', body: { paymentStatus: 'PAID', amountPaid: 100, method: 'CASH' } })
+  })
+
+  it('detail: no payment button without permission or when nothing is owed; a pending order explains itself', async () => {
+    await openApp('/sales?open=s1', SELL, { ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale }, 'GET /sales/s1/payments': { body: [] } }, { heading: 'Sales' })
+    const dlg = await screen.findByRole('dialog', { name: 'Invoice 0007' })
+    await within(dlg).findByTestId('outstanding')
+    expect(within(dlg).queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument()
+  })
+  it('detail of a pending order shows the order number and no invoice PDF', async () => {
+    const pend = { ...sale, id: 's2', status: 'PENDING', orderNumber: 'PO-MN-000001', invoiceNumber: undefined }
+    await openApp('/sales?open=s2', SELL, { ...base, 'GET /sales': list([pend as never]), 'GET /sales/s2': { body: pend }, 'GET /sales/s2/payments': { body: [] } }, { heading: 'Sales' })
+    const dlg = await screen.findByRole('dialog', { name: 'Order PO-MN-000001' })
+    expect(await within(dlg).findByText(/gets its invoice number when it is confirmed/)).toBeInTheDocument()
+    expect(within(dlg).queryByRole('button', { name: 'Invoice PDF' })).not.toBeInTheDocument()
+  })
+
+  it('admins can reassign the order booker (with a reason); others cannot', async () => {
+    const { calls } = await openApp('/sales?open=s1', ['sales:read', 'sales:create'], {
+      ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale }, 'GET /sales/s1/payments': { body: [] },
+      'GET /sales/order-bookers': { body: [{ id: 'u2', name: 'Other Booker' }] }, 'PATCH /sales/s1/order-booker': { body: {} },
+    }, { admin: true, heading: 'Sales' })
+    const dlg = await screen.findByRole('dialog', { name: 'Invoice 0007' })
+    await userEvent.click(await within(dlg).findByRole('button', { name: 'Reassign Order Booker' }))
+    await within(dlg).findByRole('option', { name: 'Other Booker' })
+    await userEvent.selectOptions(within(dlg).getByLabelText('Order Booker'), 'u2')
+    await userEvent.type(within(dlg).getByLabelText('Reason (optional)'), 'covering')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toMatchObject({ path: '/sales/s1/order-booker', body: { orderBookerId: 'u2', reason: 'covering' } })
+  })
+
+  it('opens the invoice PDF in a new tab (needs a connection)', async () => {
+    const tab = { location: { href: '' }, close: vi.fn() }
+    vi.stubGlobal('open', vi.fn(() => tab))
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    await openApp('/sales?open=s1', SELL, { ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale }, 'GET /sales/s1/payments': { body: [] }, 'GET /sales/s1/pdf': { body: 'PDFDATA' } }, { heading: 'Sales' })
+    const dlg = await screen.findByRole('dialog', { name: 'Invoice 0007' })
+    await userEvent.click(await within(dlg).findByRole('button', { name: 'Invoice PDF' }))
+    await waitFor(() => expect(tab.location.href).toBe('blob:x'))
+  })
+
+  it('lists from the saved copy offline', async () => {
+    const { view } = await openApp('/sales', SELL, { ...base, 'GET /sales': list() }, { heading: 'Sales' })
+    await screen.findByTestId('sale-s1')
+    view.unmount()
+    setOnline(false)
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/sales'] })} />)
+    expect(await screen.findByTestId('sale-s1')).toBeInTheDocument()
+    expect(screen.getByTestId('data-notice')).toHaveTextContent(/Offline/)
+  })
+})

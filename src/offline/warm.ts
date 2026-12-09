@@ -1,0 +1,77 @@
+import { apiFetch } from '@/api/client'
+import { authStore } from '@/auth/auth-store'
+import { can } from '@/auth/permissions'
+import type { UserDb } from '@/db'
+import { currentScope } from '@/sync/runtime'
+import { cacheKey, readCache, withQuery, writeCache } from './cache'
+
+/**
+ * GET endpoints downloaded in the background so their screens (and the forms that use them) work offline. Same paths and
+ * queries the screens use, so the screen finds exactly this copy. `anyOf` = the permission keys that allow the call
+ * (the server decides; this only avoids pointless 403s). Each module adds its own entries as it is built.
+ */
+export type WarmEntry = { path: string; params?: Record<string, string | number | boolean>; anyOf?: string[] }
+
+export const WARM_ENDPOINTS: WarmEntry[] = [
+  { path: '/branches', anyOf: ['branches:read', 'purchases:create', 'sales:create', 'inventory:adjust'] },
+  { path: '/customers', anyOf: ['customers:read', 'sales:create'] },
+  { path: '/locations/cities', anyOf: ['locations:read', 'customers:read'] },
+  { path: '/locations/territories', anyOf: ['locations:read', 'customers:read'] },
+  { path: '/manufacturers', anyOf: ['manufacturers:read'] },
+  { path: '/vendors', anyOf: ['vendors:read', 'purchases:create'] },
+  { path: '/products', anyOf: ['products:read', 'purchases:create', 'sales:create', 'inventory:adjust'] },
+  { path: '/categories', anyOf: ['products:read'] },
+  { path: '/vendor-products/summary', anyOf: ['vendors:read', 'purchases:create'] },
+  // Sales: every in-stock batch in one request (for offline selling), who can be the order booker, and the first page of invoices.
+  { path: '/inventory/expiring', params: { withinDays: 36500 }, anyOf: ['inventory:read'] },
+  { path: '/sales/order-bookers', anyOf: ['sales:read', 'sales:create'] },
+  { path: '/sales', params: { page: 1, limit: 25 }, anyOf: ['sales:read'] },
+]
+
+/** Refreshes the saved copies. Failures (offline, 403) are ignored: the old copy stays. */
+export async function warmCache(db: UserDb = authStore.db()!, entries: WarmEntry[] = WARM_ENDPOINTS): Promise<number> {
+  const record = authStore.get().record
+  if (!db || !record || globalThis.navigator?.onLine === false) return 0
+  const scope = currentScope()
+  let saved = 0
+  for (const e of entries) {
+    if (e.anyOf && !e.anyOf.some((k) => can(record, k))) continue
+    try {
+      const body = await apiFetch<unknown>(withQuery(e.path, e.params))
+      await writeCache(db, cacheKey(scope, e.path, e.params), body)
+      saved++
+    } catch {
+      /* keep what we have */
+    }
+  }
+  return saved
+}
+
+/**
+ * Users who can sell but may not read the whole inventory get each product's batches one by one (a few at a time, capped),
+ * so the same offline sale form works for them. Uses the products list that was just saved.
+ */
+export async function warmProductBatches(db: UserDb = authStore.db()!, cap = 400): Promise<number> {
+  const record = authStore.get().record
+  if (!db || !record || globalThis.navigator?.onLine === false) return 0
+  if (!can(record, 'sales:create') || can(record, 'inventory:read')) return 0
+  const scope = currentScope()
+  const products = await readCache<{ id: string }[]>(db, cacheKey(scope, '/products'))
+  const ids = (products?.body ?? []).slice(0, cap).map((p) => p.id)
+  let saved = 0
+  let next = 0
+  const worker = async () => {
+    while (next < ids.length) {
+      const id = ids[next++]
+      try {
+        const path = `/inventory/${id}/batches`
+        await writeCache(db, cacheKey(scope, path), await apiFetch<unknown>(path))
+        saved++
+      } catch {
+        /* keep what we have */
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()])
+  return saved
+}

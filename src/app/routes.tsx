@@ -1,0 +1,69 @@
+import type { ReactNode } from 'react'
+import { Navigate, type RouteObject } from 'react-router'
+import AuthGate from '@/auth/AuthGate'
+import { useAuth } from '@/auth/auth-store'
+import { can, hasAnyModule } from '@/auth/permissions'
+import RequirePermission from '@/auth/RequirePermission'
+import { EmptyState } from '@/components/ui/States'
+import BranchesPage from '@/features/branches/BranchesPage'
+import CustomersPage from '@/features/customers/CustomersPage'
+import LocationsPage from '@/features/locations/LocationsPage'
+import ManufacturersPage from '@/features/manufacturers/ManufacturersPage'
+import ProductsPage from '@/features/products/ProductsPage'
+import NewSalePage from '@/features/sales/NewSalePage'
+import SalesPage from '@/features/sales/SalesPage'
+import VendorProductsPage from '@/features/vendors/VendorProductsPage'
+import VendorsPage from '@/features/vendors/VendorsPage'
+import { MODULES } from './modules'
+import MorePage from '@/pages/MorePage'
+import NotFound from '@/pages/NotFound'
+import SyncCenterPage from '@/pages/SyncCenterPage'
+import { ModulePlaceholder } from '@/pages/Placeholder'
+import { primaryNav } from './nav-config'
+import Shell from './Shell'
+
+/** Home needs dashboard:read; otherwise send the user to the first screen they may open. */
+function HomeRoute() {
+  const { record } = useAuth()
+  if (can(record, 'dashboard:read')) return <ModulePlaceholder title="Home" />
+  const first = primaryNav.find((i) => i.requires && i.to !== '/' && can(record, i.requires))
+  if (first) return <Navigate to={first.to} replace />
+  if (!hasAnyModule(record)) {
+    return <EmptyState title="No modules assigned" hint="Ask an administrator to give your account access." />
+  }
+  return <ModulePlaceholder title="Home" />
+}
+
+const guarded = (keys: string[], el: ReactNode) => <RequirePermission keys={keys}>{el}</RequirePermission>
+
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    element: (
+      <AuthGate>
+        <Shell />
+      </AuthGate>
+    ),
+    children: [
+      { index: true, element: <HomeRoute /> },
+      { path: 'sales', element: guarded(['sales:read'], <SalesPage />) },
+      { path: 'sales/new', element: guarded(['sales:create'], <NewSalePage />) },
+      { path: 'inventory', element: guarded(['inventory:read'], <ModulePlaceholder title="Stock" />) },
+      { path: 'customers', element: guarded(['customers:read', 'sales:create'], <CustomersPage />) },
+      { path: 'more', element: <MorePage /> },
+      { path: 'manufacturers', element: guarded(['manufacturers:read'], <ManufacturersPage />) },
+      { path: 'vendors', element: guarded(['vendors:read'], <VendorsPage />) },
+      { path: 'vendors/products', element: guarded(['vendors:read'], <VendorProductsPage />) },
+      { path: 'products', element: guarded(['products:read'], <ProductsPage />) },
+      { path: 'administration/branches', element: guarded(['branches:read'], <BranchesPage />) },
+      { path: 'locations', element: guarded(['locations:read'], <LocationsPage />) },
+      // Screens of the web app that are not built yet open a clearly-labelled placeholder (same permission gate).
+      ...MODULES.filter((m) => !m.built && m.to !== '/' && !['/sales', '/inventory'].includes(m.to)).map((m) => ({
+        path: m.to.slice(1),
+        element: guarded(m.anyOf ?? [], <ModulePlaceholder title={m.label} />),
+      })),
+      { path: 'more/sync', element: <SyncCenterPage /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+]

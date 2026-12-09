@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import {
+  allocateAcrossBatches, eligibleBatches, EMPTY_DRAFT, lineTotal, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
+  type Batch, type SaleLine,
+} from './lines'
+
+const day = 86_400_000
+const b = (id: string, qty: number, offsetDays: number): Batch => ({ id, productId: 'p', batchNumber: id.toUpperCase(), quantity: qty, expiryDate: new Date(Date.now() + offsetDays * day).toISOString() })
+
+describe('sale line math (same as the web app)', () => {
+  it('line total = qty × price, less discount %, plus tax % on the discounted amount; bonus is not charged', () => {
+    expect(lineTotal({ quantity: 10, unitPrice: 20 })).toBe(200)
+    expect(lineTotal({ quantity: 10, unitPrice: 20, discountPercent: 10 })).toBe(180)
+    expect(lineTotal({ quantity: 10, unitPrice: 20, discountPercent: 10, taxPercent: 5 })).toBeCloseTo(189, 10)
+    expect(lineTotal({ quantity: 0, unitPrice: 20 })).toBe(0)
+  })
+  it('offers only in-stock, unexpired batches, nearest expiry first', () => {
+    const list = eligibleBatches([b('late', 5, 90), b('gone', 0, 10), b('expired', 5, -1), b('soon', 5, 10)])
+    expect(list.map((x) => x.id)).toEqual(['soon', 'late'])
+  })
+  it('a batch expiring today is still sellable', () => {
+    const now = new Date()
+    now.setHours(12, 0, 0, 0)
+    const today = new Date(now)
+    today.setHours(0, 0, 0, 0)
+    expect(eligibleBatches([{ ...b('t', 5, 0), expiryDate: today.toISOString() }], now)).toHaveLength(1)
+  })
+  const line = (batchId: string, quantity: number, bonus: number, groupId = 'g'): SaleLine => ({ key: `${groupId}${batchId}`, groupId, productId: 'p', productName: 'P', batchId, batchNumber: batchId, quantity, bonus, unitPrice: 1 })
+  it('held-back stock counts paid + bonus per batch and can ignore the group being edited', () => {
+    const lines = [line('a', 3, 1, 'g1'), line('a', 2, 0, 'g2'), line('b', 1, 0, 'g2')]
+    expect([...usedByBatch(lines)]).toEqual([['a', 6], ['b', 1]])
+    expect([...usedByBatch(lines, 'g2')]).toEqual([['a', 4]])
+    expect(withRemainingStock([b('a', 6, 5), b('b', 1, 5), b('c', 4, 5)], usedByBatch(lines)).map((x) => [x.id, x.quantity])).toEqual([['c', 4]])
+  })
+  it('allocates from the chosen batch, then later-expiry ones, then earlier ones, and reports what is unmet', () => {
+    const avail = [b('a', 3, 5), b('b', 4, 10), b('c', 5, 20)]
+    expect(allocateAcrossBatches(avail, 'b', 6).allocations.map((x) => [x.batch.id, x.quantity])).toEqual([['b', 4], ['c', 2]])
+    expect(allocateAcrossBatches(avail, 'c', 9).allocations.map((x) => [x.batch.id, x.quantity])).toEqual([['c', 5], ['a', 3], ['b', 1]])
+    expect(allocateAcrossBatches(avail, 'a', 20)).toMatchObject({ unmet: 8 })
+    expect(allocateAcrossBatches(avail, 'unknown', 2).allocations[0].batch.id).toBe('a') // unknown start = nearest expiry
+  })
+  it('splits "paid + bonus" so the first units are sold and the rest are free, one entry per batch', () => {
+    const { allocations } = allocateAcrossBatches([b('a', 3, 5), b('b', 4, 10)], 'a', 6)
+    expect(splitPaidAndBonus(allocations, 4).map((x) => [x.batch.id, x.quantity, x.bonus])).toEqual([['a', 3, 0], ['b', 1, 2]])
+    expect(splitPaidAndBonus(allocations, 0).map((x) => [x.quantity, x.bonus])).toEqual([[0, 3], [0, 3]])
+  })
+})
+
+describe('entry validation (web messages)', () => {
+  const avail = [b('a', 5, 10)]
+  const ctx = (over = {}) => ({ unitPrice: '10', cp: 5, hasProduct: true, available: avail, stockKnown: true, ...over })
+  const d = (over = {}) => ({ ...EMPTY_DRAFT, productId: 'p', quantity: '2', ...over })
+  it('accepts a good line', () => expect(validateEntry(d(), ctx())).toEqual({}))
+  it('needs a product and a quantity, but a bonus-only line is fine', () => {
+    expect(validateEntry({ ...EMPTY_DRAFT }, ctx())).toMatchObject({ product: 'Select a product', quantity: 'Qty must be greater than 0' })
+    expect(validateEntry(d({ quantity: '0' }), ctx()).quantity).toBe('Qty must be greater than 0')
+    expect(validateEntry(d({ quantity: '0', bonusQuantity: '2' }), ctx())).toEqual({})
+  })
+  it('refuses more than is in stock (qty + bonus) and says so', () => {
+    expect(validateEntry(d({ quantity: '6' }), ctx()).quantity).toBe('Only 5 in stock')
+    expect(validateEntry(d({ quantity: '4', bonusQuantity: '2' }), ctx()).quantity).toBe('Only 5 in stock (qty + bonus)')
+    expect(validateEntry(d(), ctx({ available: [] })).quantity).toBe('No stock available')
+    expect(validateEntry(d({ quantity: '600' }), ctx({ stockKnown: false })).quantity).toBeUndefined() // stock not loaded yet
+  })
+  it('never sells below cost after discount; exactly at cost is allowed', () => {
+    expect(validateEntry(d(), ctx({ unitPrice: '4.99' })).unitPrice).toMatch(/below the cost price 5.00/)
+    expect(validateEntry(d({ discountPercent: '50' }), ctx({ unitPrice: '10' }))).toEqual({})
+    expect(validateEntry(d({ discountPercent: '51' }), ctx({ unitPrice: '10' })).unitPrice).toMatch(/\(4.90\) is below/)
+    expect(validateEntry(d(), ctx({ unitPrice: '' })).unitPrice).toBe('Price must be 0 or more')
+  })
+  it('discount and tax are 0–100', () => {
+    expect(validateEntry(d({ discountPercent: '101' }), ctx()).discountPercent).toBe('Disc % must be 0-100')
+    expect(validateEntry(d({ taxPercent: '-1' }), ctx()).taxPercent).toBe('Tax % must be 0-100')
+  })
+})

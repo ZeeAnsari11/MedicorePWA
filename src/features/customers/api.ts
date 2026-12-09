@@ -1,0 +1,54 @@
+/** Response shapes of the existing endpoints (packages/shared-types `Customer`, `Branch`, location types). */
+export type CustomerRow = {
+  id: string
+  tenantId?: string
+  branchId?: string
+  name: string
+  phone?: string
+  address?: string
+  code?: string
+  territory?: string
+  city?: string
+  isDealer?: boolean
+  totalDue?: number
+  outstandingBalance?: number
+}
+export type BranchRow = { id: string; name: string; code: string; isMain?: boolean; isActive: boolean }
+export type CityRow = { id: string; name: string; isActive: boolean; branchId?: string }
+export type TerritoryRow = { id: string; name: string; cityId: string; isActive: boolean; branchId?: string }
+
+/** Create body of POST /customers (CreateCustomerDto). `clientOpId` makes a replay return the same customer. */
+export type CustomerCreateBody = {
+  name: string
+  branchId: string
+  phone?: string
+  address: string
+  code?: string
+  territory: string
+  city: string
+  isDealer: boolean
+  clientOpId: string
+}
+export type CustomerForm = Omit<CustomerCreateBody, 'clientOpId' | 'branchId'> & { branchId: string }
+
+/** Web app rules (customers page): name ≥2, address/city/territory required and non-blank, branch required on create. */
+export function validateCustomer(v: CustomerForm, creating: boolean): Record<string, string> {
+  const e: Record<string, string> = {}
+  if (v.name.trim().length < 2) e.name = 'Name must be at least 2 characters'
+  if (!v.address.trim()) e.address = 'Address is required'
+  if (!v.city.trim()) e.city = 'City is required'
+  if (!v.territory.trim()) e.territory = 'Territory is required'
+  if (creating && !v.branchId) e.branchId = 'Branch is required'
+  return e
+}
+
+/** Only the fields that changed (the web app also sends a partial PATCH). */
+export function changedFields(before: CustomerRow, after: CustomerForm): Partial<CustomerForm> {
+  const out: Record<string, unknown> = {}
+  for (const k of ['name', 'phone', 'address', 'code', 'territory', 'city', 'isDealer'] as const) {
+    const a = (before[k] ?? (k === 'isDealer' ? false : '')) as unknown
+    const b = after[k] as unknown
+    if (typeof a === 'string' || typeof b === 'string' ? String(a ?? '').trim() !== String(b ?? '').trim() : a !== b) out[k] = typeof b === 'string' ? b.trim() : b
+  }
+  return out as Partial<CustomerForm>
+}

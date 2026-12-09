@@ -12,6 +12,8 @@ import ManufacturersPage from '@/features/manufacturers/ManufacturersPage'
 import ProductsPage from '@/features/products/ProductsPage'
 import DeliveryChallansPage from '@/features/delivery-challans/DeliveryChallansPage'
 import ProcessOrdersPage from '@/features/process-orders/ProcessOrdersPage'
+import CashReceiptPage from '@/features/cash-receipt/CashReceiptPage'
+import CashReceiptTransactionsPage from '@/features/cash-receipt/CashReceiptTransactionsPage'
 import InventoryPage from '@/features/inventory/InventoryPage'
 import EditPurchasePage from '@/features/purchases/EditPurchasePage'
 import NewPurchasePage from '@/features/purchases/NewPurchasePage'
@@ -59,6 +61,8 @@ export const routes: RouteObject[] = [
       { path: 'purchases/:id/edit', element: guarded(['purchases:update'], <EditPurchasePage />) },
       { path: 'delivery-challans', element: guarded(['delivery_challan:read'], <DeliveryChallansPage />) },
       { path: 'sales/process-orders', element: guarded(['process_orders:read'], <ProcessOrdersPage />) },
+      { path: 'sales/cash-receipt', element: guarded(['cash_receipt:read', 'cash_payment:read'], <CashReceiptPage />) },
+      { path: 'sales/cash-receipt-transactions', element: guarded(['cash_receipt:read', 'cash_payment:read'], <CashReceiptTransactionsPage />) },
       { path: 'inventory', element: guarded(['inventory:read'], <InventoryPage />) },
       { path: 'customers', element: guarded(['customers:read', 'sales:create'], <CustomersPage />) },
       { path: 'more', element: <MorePage /> },

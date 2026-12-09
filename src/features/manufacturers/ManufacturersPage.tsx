@@ -14,6 +14,7 @@ export default function ManufacturersPage() {
     listPath: '/manufacturers', readKey: 'manufacturers:read', createKey: 'manufacturers:create', updateKey: 'manufacturers:update',
     searchText: (m) => m.name,
     matchesBranch: (m, b) => m.branchId === b, // a branch shows only its own; branch-less (legacy) ones appear under "All branches"
+    report: (rows) => rows.map((m) => ({ Name: m.name, Country: m.country ?? '', Phone: m.contactPhone ?? '', Website: m.website ?? '', Status: m.isActive ? 'Active' : 'Inactive' })),
     card: (m) => (
       <>
         <p className="font-medium">{m.name}</p>

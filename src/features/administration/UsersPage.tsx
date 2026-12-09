@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
@@ -34,7 +35,10 @@ export function UsersPage() {
     <section className="space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Users</h1><p className="text-sm text-neutral-500">Manage users and assign roles</p></div>
-        {can(record, 'users:create') && <button className={btnPrimary} onClick={() => setEditing('new')}>New User</button>}
+        <div className="flex gap-2">
+          <ReportButton title="Users" rows={users.map((u) => ({ Name: u.fullName, Username: u.username, Phone: u.phone ?? '', Role: u.role?.name ?? u.tenantRole, Territory: u.territory ?? '', City: u.city, Status: u.status }))} />
+          {can(record, 'users:create') && <button className={btnPrimary} onClick={() => setEditing('new')}>New User</button>}
+        </div>
       </div>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {!online && <p className="text-xs text-neutral-500">Changing users needs a connection.</p>}

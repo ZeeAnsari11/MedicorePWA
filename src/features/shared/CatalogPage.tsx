@@ -8,6 +8,8 @@ import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
+import { ReportButton } from '@/components/ui/ReportButton'
+import type { ReportRow } from '@/lib/report-export'
 import { useBranchScope } from './branch'
 import { FormDialog, type Field, type Values } from './FormDialog'
 
@@ -26,6 +28,8 @@ export type CatalogConfig<T extends Row> = {
   /** Web shows a branch's rows (and, for manufacturers, hides branch-less ones) when a branch is selected. */
   matchesBranch?: (r: T, branch: string) => boolean
   card: (r: T) => ReactNode
+  /** Download Report rows for what is on screen (the filtered list). */
+  report?: (rows: T[]) => ReportRow[]
   fields: (mode: 'create' | 'edit', row: T | undefined) => Field[]
   initial: (row: T | undefined, defaultBranchId: string) => Values
   createBody: (v: Values) => Record<string, unknown>
@@ -89,7 +93,10 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
           <h1 className="text-xl font-semibold">{cfg.title}</h1>
           <p className="text-sm text-neutral-500">{cfg.subtitle}</p>
         </div>
-        {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>New {cfg.noun}</button>}
+        <div className="flex gap-2">
+          {cfg.report && <ReportButton title={cfg.title} rows={cfg.report(rows)} />}
+          {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>New {cfg.noun}</button>}
+        </div>
       </div>
       <input className={inputCls} type="search" aria-label={`Search ${cfg.title.toLowerCase()}`} placeholder={`Search ${cfg.title.toLowerCase()}...`} value={search} onChange={(e) => setSearch(e.target.value)} />
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />

@@ -7,6 +7,7 @@ export default function BranchesPage() {
   const cfg = useMemo<CatalogConfig<Branch>>(() => ({
     title: 'Branches', subtitle: 'Locations that keep their own stock, customers and documents', noun: 'branch',
     listPath: '/branches', readKey: 'branches:read', createKey: 'branches:create', updateKey: 'branches:update', removeKey: 'branches:delete',
+    report: (rows) => rows.map((b) => ({ Name: b.name, Code: b.code, Address: b.address ?? '', Phone: b.phone ?? '', Main: b.isMain ? 'Yes' : '', Status: b.isActive ? 'Active' : 'Inactive' })),
     searchText: (b) => `${b.name} ${b.code}`,
     card: (b) => (
       <>

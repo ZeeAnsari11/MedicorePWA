@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
@@ -34,7 +35,11 @@ export function FixedAssetsPage() {
     <section className="space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Fixed Assets</h1><p className="text-sm text-neutral-500">What you own that lasts, kept at cost until it is sold or written off.</p></div>
-        {canCreate && <button className={btnPrimary} onClick={() => setAdding(true)}>Add Asset</button>}
+        <div className="flex gap-2">
+          <ReportButton title="Fixed Assets" summary={[['Assets', shown.filter((a) => a.status === 'ACTIVE').length], ['Total cost', money(totals.cost)]]} totalColumns={['Cost']}
+            rows={shown.map((a) => ({ 'Asset #': a.assetNumber ?? '', Asset: a.name, Purchased: new Date(a.purchaseDate).toLocaleDateString('en-CA'), Cost: money(a.cost), 'Gain / (loss) on sale': a.disposal ? money(a.disposal.gainLoss) : '', Status: a.status }))} />
+          {canCreate && <button className={btnPrimary} onClick={() => setAdding(true)}>Add Asset</button>}
+        </div>
       </div>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {q.error && !q.data ? <ErrorState title="Failed to load assets" detail={q.error.message} onRetry={() => void q.refresh()} />

@@ -16,6 +16,7 @@ export default function VendorsPage() {
     listPath: '/vendors', readKey: 'vendors:read', createKey: 'vendors:create', updateKey: 'vendors:update',
     searchText: (v) => v.company,
     matchesBranch: (v, b) => !v.branchId || v.branchId === b,
+    report: (rows) => rows.map((v) => ({ Company: v.company, Branch: bc.active.find((b) => b.id === v.branchId)?.name ?? '', Type: v.distributorType ?? '', Contact: [v.contactName, v.contactPhone].filter(Boolean).join(' · '), Address: v.address ?? '', Status: v.isActive ? 'Active' : 'Inactive' })),
     card: (v) => (
       <>
         <p className="font-medium">{v.company}{v.distributorType && <span className="ml-1 text-neutral-500">· {v.distributorType}</span>}</p>

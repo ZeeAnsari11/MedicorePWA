@@ -6,6 +6,7 @@ import { authStore, useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import type { OutboxOp } from '@/db'
 import { useOnline } from '@/hooks/useOnline'
@@ -99,7 +100,11 @@ export default function CustomersPage() {
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Customers</h1>
-        {canCreate && <button className={btnPrimary} onClick={() => setForm({ editing: null })}>Add customer</button>}
+        <div className="flex gap-2">
+          <ReportButton title="Customers" totalColumns={['Outstanding']}
+            rows={items.map(({ row: c }) => ({ Name: c.name, Code: c.code ?? '', Phone: c.phone ?? '', Territory: c.territory ?? '', City: c.city ?? '', Address: c.address ?? '', Type: c.isDealer ? 'Dealer' : 'Retail', Outstanding: Math.round(c.outstandingBalance ?? 0).toLocaleString('en-IN') }))} />
+          {canCreate && <button className={btnPrimary} onClick={() => setForm({ editing: null })}>Add customer</button>}
+        </div>
       </div>
       <input className={inputCls} type="search" aria-label="Search customers" placeholder="Search name, phone or code" value={search} onChange={(e) => setSearch(e.target.value)} />
       <DataNotice fromCache={customers.fromCache} cachedAt={customers.cachedAt} />

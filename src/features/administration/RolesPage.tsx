@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
@@ -34,7 +35,10 @@ export function RolesPage() {
     <section className="space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Roles</h1><p className="text-sm text-neutral-500">Create and manage roles with permissions</p></div>
-        {can(record, 'roles:create') && <button className={btnPrimary} onClick={() => setEditing('new')}>New Role</button>}
+        <div className="flex gap-2">
+          <ReportButton title="Roles" rows={roles.map((r) => ({ Name: r.name, Description: r.description ?? '', Modules: r.allowedModules.length, Status: r.isActive ? 'Active' : 'Inactive' }))} />
+          {can(record, 'roles:create') && <button className={btnPrimary} onClick={() => setEditing('new')}>New Role</button>}
+        </div>
       </div>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {!online && <p className="text-xs text-neutral-500">Changing roles needs a connection.</p>}

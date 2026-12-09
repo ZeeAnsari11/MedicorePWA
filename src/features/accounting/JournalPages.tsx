@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
+import { useDialogDraft } from '@/lib/form-draft'
+import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
@@ -120,6 +122,10 @@ function NewReceipt({ cashId, accounts, defaultBranchId, onClose }: { cashId: st
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const credit = direction === 'CREDIT'
+  const draft = useDialogDraft('receipt', true, { picked, direction, entryDate, amount, description },
+    (d) => { setPicked(d.picked); setDirection(d.direction); setEntryDate(d.entryDate); setAmount(d.amount); setDescription(d.description) },
+    (d) => !d.amount && !d.description.trim())
+  const discard = () => { draft.clear(); setPicked(defaultBranchId ?? ''); setDirection('CREDIT'); setEntryDate(todayIso()); setAmount(''); setDescription('') }
   const otherId = accounts.find((a) => a.systemKey === (credit ? 'OTHER_INCOME' : 'OTHER_EXPENSES'))?.id ?? ''
   const value = Number(amount) || 0
   const canSubmit = value > 0 && !!cashId && !!otherId && description.trim().length > 0 && !!branchId
@@ -128,11 +134,12 @@ function NewReceipt({ cashId, accounts, defaultBranchId, onClose }: { cashId: st
     setBusy(true); setError(null)
     try {
       await performWrite({ label: `Receipt ${credit ? 'in' : 'out'} ${money(value)} · ${description.trim()}`, type: 'journal-entries.create', entity: 'journal-entries', replaySafe: false, request: { method: 'POST', path: '/accounting/journal-entries', body: receiptBody({ credit, value, cashId, otherId, branchId, entryDate, description }) } })
-      invalidateApi(); onClose()
+      draft.clear(); invalidateApi(); onClose()
     } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
   return (
     <Modal title="New Receipt" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy || !online} onClick={() => void submit()}>{busy ? 'Saving...' : 'Save Receipt'}</button></>}>
+      {draft.resumed && <DraftNotice what="receipt" onDiscard={discard} />}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!online && <p className="text-xs text-neutral-500">Saving a receipt needs a connection.</p>}
       <label className="block text-sm">Branch

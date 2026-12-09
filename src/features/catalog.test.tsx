@@ -320,15 +320,14 @@ describe('Vendor products', () => {
 })
 
 describe('Menu and branch picker', () => {
-  it('the More menu lists only screens the user may open, marks unbuilt ones, and routes them to placeholders', async () => {
+  it('the slide-out menu lists only screens the user may open and routes unbuilt ones to placeholders', async () => {
     await openApp('/more', ['products:read', 'customers:read', 'sales:read', 'acc_payments:read'], {}, { heading: 'More' })
-    const menu = await screen.findByTestId('modules-menu')
-    expect(within(menu).getByRole('link', { name: 'Products' })).toHaveAttribute('href', '/products')
-    expect(within(menu).getByRole('link', { name: /Payments/ })).toHaveTextContent('soon')
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    const menu = await screen.findByRole('navigation', { name: 'All screens' })
+    expect(await within(menu).findByRole('link', { name: 'Products' })).toHaveAttribute('href', '/products')
     expect(within(menu).queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
     await userEvent.click(within(menu).getByRole('link', { name: /Payments/ }))
     expect(await screen.findByRole('heading', { name: 'Payments' })).toBeInTheDocument()
-    expect(screen.getByText(/not built yet/)).toBeInTheDocument()
   })
   it('admins with several branches get a branch picker that changes what is requested', async () => {
     const seen: (string | null)[] = []

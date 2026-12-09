@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { useDialogDraft } from '@/lib/form-draft'
+import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
@@ -37,6 +39,9 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [quick, setQuick] = useState<Quick>(null)
+  const blank: ProductValues = { branchId: bc.defaultBranchId, name: '', genericName: '', manufacturerId: '', vendorId: '', categoryId: '', barcode: '', unit: '', packing: '', cp: '', tp: '', rp: '', minStockLevel: '' }
+  // A new product still equal to its starting values (only the branch preset) is not worth keeping.
+  const draft = useDialogDraft<ProductValues>('product', creating, v, setV, (d) => (Object.keys(blank) as (keyof ProductValues)[]).every((k) => k === 'branchId' || !String(d[k] ?? '').trim()))
   const set = (k: keyof ProductValues, val: string) => setV((p) => ({ ...p, [k]: val }))
   // TP depends on CP and RP on TP, so changing a price re-checks its neighbours immediately (as the web form does).
   const setPrice = (k: 'cp' | 'tp' | 'rp', val: string) => {
@@ -74,6 +79,7 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
         const body = updateProductBody(v, product!, priceLocked)
         if (Object.keys(body).length) await performWrite({ label: `Edit product ${v.name.trim()}`, type: 'products.patch', entity: 'products', replaySafe: false, request: { method: 'PATCH', path: `/products/${product!.id}`, body } })
       }
+      draft.clear()
       invalidateApi()
       onClose()
     } catch (e) {
@@ -95,6 +101,7 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
   return (
     <>
       <Modal title={creating ? 'Create Product' : 'Edit Product'} onClose={onClose} wide footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy || !online} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></>}>
+        {draft.resumed && <DraftNotice what="product" onDiscard={() => { draft.clear(); setV(blank); setErrors({}) }} />}
         {!online && <p className="text-xs text-neutral-500">Saving products needs a connection.</p>}
         <label className="block text-sm">Branch
           <select className={inputCls} value={v.branchId} disabled={!creating || !bc.canChoose} onChange={(e) => setV((p) => ({ ...p, branchId: e.target.value, manufacturerId: '', vendorId: '' }))}>

@@ -10,7 +10,7 @@ export default function ManufacturersPage() {
   const { record } = useAuth()
   const bc = useBranchChoice()
   const cfg = useMemo<CatalogConfig<Manufacturer>>(() => ({
-    title: 'Manufacturers', subtitle: 'Companies that make the products you distribute', noun: 'manufacturer',
+    title: 'Manufacturers', draft: true, subtitle: 'Companies that make the products you distribute', noun: 'manufacturer',
     listPath: '/manufacturers', readKey: 'manufacturers:read', createKey: 'manufacturers:create', updateKey: 'manufacturers:update',
     searchText: (m) => m.name,
     matchesBranch: (m, b) => m.branchId === b, // a branch shows only its own; branch-less (legacy) ones appear under "All branches"

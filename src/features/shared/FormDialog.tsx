@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
+import { DraftNotice } from '@/components/ui/DraftNotice'
+import { useDialogDraft } from '@/lib/form-draft'
 
 export type FieldOption = { value: string; label: string }
 export type Field = {
@@ -20,7 +22,7 @@ export type Values = Record<string, string>
 
 /** Field-driven form in a dialog: required/extra validation, inline messages, server error shown above the buttons. */
 export function FormDialog({
-  title, fields, initial, submitLabel = 'Save', onSubmit, onClose, onChange, children,
+  title, fields, initial, submitLabel = 'Save', onSubmit, onClose, onChange, children, draft: draftName,
 }: {
   title: string
   fields: Field[]
@@ -31,11 +33,15 @@ export function FormDialog({
   /** Lets the caller react to a change (e.g. clear a dependent field). Return the values to store. */
   onChange?: (next: Values, changed: string) => Values
   children?: ReactNode
+  /** Keep an unfinished form as a draft under this name (create forms only; never for passwords). */
+  draft?: string
 }) {
   const [v, setV] = useState<Values>(initial)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // A form still equal to its starting values is not worth keeping.
+  const draft = useDialogDraft<Values>(draftName ?? '', !!draftName, v, setV, (d) => Object.keys(d).every((k) => (d[k] ?? '') === (initial[k] ?? '')))
   const set = (name: string, value: string) =>
     setV((p) => {
       const next = { ...p, [name]: value }
@@ -58,6 +64,7 @@ export function FormDialog({
     setFailure(null)
     try {
       await onSubmit(v)
+      draft.clear()
     } catch (e) {
       setFailure((e as Error).message)
       setBusy(false)
@@ -66,6 +73,7 @@ export function FormDialog({
 
   return (
     <Modal title={title} onClose={onClose} footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void submit()}>{busy ? 'Saving…' : submitLabel}</button></>}>
+      {draft.resumed && <DraftNotice what={draftName ?? ''} onDiscard={() => { draft.clear(); setV(initial); setErrors({}) }} />}
       {fields.filter((f) => !f.hidden).map((f) => (
         <div key={f.name}>
           <label className={f.type === 'checkbox' ? 'flex items-center gap-2 text-sm' : 'block text-sm'}>

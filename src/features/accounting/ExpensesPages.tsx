@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
+import { useDialogDraft } from '@/lib/form-draft'
+import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
@@ -182,6 +184,10 @@ function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId
   // One id per dialog: a retry or replay of this save can never record the expense twice.
   const [clientOpId] = useState(() => uuidv7())
   const canCreateCategory = can(record, 'acc_expense_categories:create')
+  const draft = useDialogDraft('expense', true, { picked, categoryId, subCategoryId, amount, expenseDate, method, paidFromPicked, description, reference },
+    (d) => { setPicked(d.picked); setCategoryId(d.categoryId); setSubCategoryId(d.subCategoryId); setAmount(d.amount); setExpenseDate(d.expenseDate); setMethod(d.method); setPaidFromPicked(d.paidFromPicked); setDescription(d.description); setReference(d.reference) },
+    (d) => !d.categoryId && !d.amount && !d.description.trim() && !d.reference.trim())
+  const discard = () => { draft.clear(); setPicked(defaultBranchId ?? ''); setCategoryId(''); setSubCategoryId(''); setAmount(''); setExpenseDate(todayIso()); setMethod('CASH'); setPaidFromPicked(null); setDescription(''); setReference('') }
 
   // Categories belong to a branch: the form offers only those of the branch the expense is recorded in.
   const mains = (cats.data ?? []).filter((c) => c.isActive && c.branchId === branchId)
@@ -200,6 +206,7 @@ function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId
         label: `Expense ${money(amountNum)} · ${description.trim()}`, type: 'expenses.create', entity: 'expenses', clientId: clientOpId, replaySafe: true,
         request: { method: 'POST', path: '/accounting/expenses', body: { clientOpId, branchId, categoryId, subCategoryId: subCategoryId || undefined, amount: amountNum, expenseDate, paymentMethod: method, paymentAccountId: paidFrom, description: description.trim(), reference: reference || undefined } },
       })
+      draft.clear()
       invalidateApi()
       if (r.status === 'queued') onQueued()
       onClose()
@@ -208,6 +215,7 @@ function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId
 
   return (
     <Modal title="Record an Expense" onClose={() => !busy && onClose()} wide footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy} onClick={() => void submit()}>{busy ? 'Saving...' : 'Record Expense'}</button></>}>
+      {draft.resumed && <DraftNotice what="expense" onDiscard={discard} />}
       <p className="text-sm text-neutral-500">What was it for, how much, and where the money came from.</p>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!online && <p className="text-xs text-neutral-500">You are offline. The expense is saved on this device and sent when you are back online.</p>}

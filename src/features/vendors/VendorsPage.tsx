@@ -12,7 +12,7 @@ export default function VendorsPage() {
   const { record } = useAuth()
   const bc = useBranchChoice()
   const cfg = useMemo<CatalogConfig<Vendor>>(() => ({
-    title: 'Vendors', subtitle: 'Distributors and suppliers you buy from', noun: 'vendor',
+    title: 'Vendors', draft: true, subtitle: 'Distributors and suppliers you buy from', noun: 'vendor',
     listPath: '/vendors', readKey: 'vendors:read', createKey: 'vendors:create', updateKey: 'vendors:update',
     searchText: (v) => v.company,
     matchesBranch: (v, b) => !v.branchId || v.branchId === b,

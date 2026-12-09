@@ -1,3 +1,5 @@
+import { useDialogDraft } from '@/lib/form-draft'
+import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
@@ -202,6 +204,9 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
   const [busy, setBusy] = useState(false)
   const [newPlace, setNewPlace] = useState<'city' | 'territory' | null>(null)
   const [newName, setNewName] = useState('')
+  const blank = (): CustomerForm => ({ name: '', phone: '', address: '', code: '', territory: '', city: '', isDealer: false, branchId: admin ? '' : (record?.branchId ?? '') })
+  const draft = useDialogDraft<CustomerForm>('customer', creating, v, setV,
+    (d) => !d.name.trim() && !d.phone?.trim() && !d.address.trim() && !d.code?.trim() && !d.city && !d.territory && !d.isDealer && (admin ? !d.branchId : true))
   const set = <K extends keyof CustomerForm>(k: K, val: CustomerForm[K]) => setV((p) => ({ ...p, [k]: val }))
 
   const activeBranches = (branches.data ?? []).filter((b) => b.isActive)
@@ -253,6 +258,7 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
           await performWrite({ label: `Edit customer ${v.name.trim()}`, type: 'customers.update', entity: 'customers', clientId: editing!.row.id, replaySafe: true, request: { method: 'PATCH', path: `/customers/${editing!.row.id}`, body: patch, branch: branchHeader() } })
         }
       }
+      draft.clear()
       onSaved()
     } catch (err) {
       setFailure(err instanceof ApiError || err instanceof OfflineWriteError ? err.message : (err as Error).message)
@@ -267,6 +273,7 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
       onClose={onClose}
       footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void save()}>Save</button></>}
     >
+      {draft.resumed && <DraftNotice what="customer" onDiscard={() => { draft.clear(); setV(blank()) }} />}
       {creating && (
         <label className="block text-sm">Branch
           <select className={inputCls} value={v.branchId} disabled={!admin} onChange={(e) => setV((p) => ({ ...p, branchId: e.target.value, city: '', territory: '' }))}>

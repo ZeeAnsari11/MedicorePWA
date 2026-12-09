@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
+import { useDialogDraft } from '@/lib/form-draft'
+import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
@@ -19,10 +21,6 @@ import { clampQty, inRange, returnBody, returnRows, returnTotals, settlementLabe
 
 const money = (n: number) => n.toFixed(0)
 const todayIso = () => new Date().toISOString().slice(0, 10)
-const DRAFT_KEY = 'medicore.return-draft'
-
-type Draft = { mode: ReturnKind; invoiceId: string; reason: string; returnDate: string; quantities: Record<string, number> }
-const loadDraft = (): Draft | null => { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'); return d && typeof d === 'object' ? d : null } catch { return null } }
 
 /** Sale and purchase returns: pick a document, enter quantities per batch, and browse the recorded returns. */
 export function ReturnsPage() {
@@ -30,26 +28,19 @@ export function ReturnsPage() {
   const online = useOnline()
   const scope = useBranchScope()
   const [params, setParams] = useSearchParams()
-  const saved = useMemo(loadDraft, [])
-  const [mode, setMode] = useState<ReturnKind>(params.get('mode') === 'purchase' ? 'purchase' : saved?.mode ?? 'sale')
-  const [invoiceId, setInvoiceId] = useState(saved?.invoiceId ?? '')
-  const [reason, setReason] = useState(saved?.reason ?? '')
-  const [returnDate, setReturnDate] = useState(saved?.returnDate ?? todayIso())
-  const [quantities, setQuantities] = useState<Record<string, number>>(saved?.quantities ?? {})
+  const [mode, setMode] = useState<ReturnKind>(params.get('mode') === 'purchase' ? 'purchase' : 'sale')
+  const [invoiceId, setInvoiceId] = useState('')
+  const [reason, setReason] = useState('')
+  const [returnDate, setReturnDate] = useState(todayIso())
+  const [quantities, setQuantities] = useState<Record<string, number>>({})
   const [range, setRange] = useState({ from: '', to: '' })
   const [detail, setDetail] = useState<ReturnRecord | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const resumed = !!saved && (!!saved.invoiceId || !!saved.reason.trim() || Object.values(saved.quantities).some((q) => q > 0))
-  const [showResumed, setShowResumed] = useState(resumed)
-
-  // An unfinished return is kept when you leave for another menu, and comes back when you return.
-  useEffect(() => {
-    try {
-      if (!invoiceId && !reason.trim() && !Object.values(quantities).some((q) => q > 0)) localStorage.removeItem(DRAFT_KEY)
-      else localStorage.setItem(DRAFT_KEY, JSON.stringify({ mode, invoiceId, reason, returnDate, quantities }))
-    } catch { /* storage unavailable: the form still works */ }
-  }, [mode, invoiceId, reason, returnDate, quantities])
+  // An unfinished return is kept when you leave for another menu, and comes back when you return (a ledger link's ?mode wins).
+  const draft = useDialogDraft('return', true, { mode, invoiceId, reason, returnDate, quantities },
+    (d) => { if (!params.get('mode')) setMode(d.mode); setInvoiceId(d.invoiceId); setReason(d.reason); setReturnDate(d.returnDate); setQuantities(d.quantities) },
+    (d) => !d.invoiceId && !d.reason.trim() && !Object.values(d.quantities).some((q) => q > 0))
 
   const history = useApiQuery<ReturnRecord[]>(`/accounting/returns/${mode}`)
   const sales = useApiQuery<Sale[]>(mode === 'sale' ? '/sales' : null, scope ? { branchId: scope } : undefined)
@@ -70,14 +61,14 @@ export function ReturnsPage() {
   }, [openId, list]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const reset = () => { setInvoiceId(''); setQuantities({}) }
-  const discard = () => { reset(); setReason(''); setReturnDate(todayIso()); setShowResumed(false) }
+  const discard = () => { draft.clear(); reset(); setReason(''); setReturnDate(todayIso()) }
   const switchMode = (m: ReturnKind) => { setMode(m); reset() }
 
   const submit = async () => {
     setBusy(true); setError(null)
     try {
       await performWrite({ label: `${mode === 'sale' ? 'Sale' : 'Purchase'} return`, type: `returns.${mode}`, entity: 'returns', replaySafe: false, request: { method: 'POST', path: `/accounting/returns/${mode}`, body: returnBody(mode, invoiceId, rows, quantities, reason, returnDate) } })
-      invalidateApi(); reset(); setReason(''); setShowResumed(false)
+      draft.clear(); invalidateApi(); reset(); setReason('')
     } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
 
@@ -89,7 +80,7 @@ export function ReturnsPage() {
           summary={[[mode === 'sale' ? 'Sale returns' : 'Purchase returns', totals.count], ['Total returned', Math.round(totals.returned)], ['Cancelled by void', Math.round(totals.cancelled)]]}
           rows={list.map((r) => ({ 'Return #': r.returnNumber ?? '', Date: new Date(r.returnDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), Invoice: (mode === 'sale' ? r.invoiceNumber : r.purchaseNumber) ?? '', [mode === 'sale' ? 'Customer' : 'Vendor']: (mode === 'sale' ? r.customerName : r.vendorName) ?? '', Total: Math.round(r.total ?? 0), Type: r.kind === 'CANCELLATION' ? 'Cancelled by void' : 'Return', Reason: r.reason ?? '' }))} />
       </div>
-      {showResumed && <p className="flex items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950">Your unfinished return was restored.<button className="underline" onClick={discard}>Discard</button></p>}
+      {draft.resumed && <DraftNotice what="return" onDiscard={discard} />}
       <div className="inline-flex rounded-lg border border-neutral-300 p-0.5 dark:border-neutral-700" role="group" aria-label="Return type">
         {(['sale', 'purchase'] as const).map((m) => <button key={m} aria-pressed={mode === m} className={`rounded-md px-4 py-1.5 text-sm ${mode === m ? 'bg-teal-700 text-white' : ''}`} onClick={() => switchMode(m)}>{m === 'sale' ? 'Sale Return' : 'Purchase Return'}</button>)}
       </div>

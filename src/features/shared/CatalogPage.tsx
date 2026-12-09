@@ -19,6 +19,8 @@ export type CatalogConfig<T extends Row> = {
   title: string
   subtitle: string
   noun: string
+  /** Keep an unfinished create form as a draft (the web does this for vendors and manufacturers). */
+  draft?: boolean
   listPath: string
   readKey: string
   createKey: string
@@ -141,6 +143,7 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
           title={dialog.row ? `Edit ${cfg.noun}` : `Create ${cfg.noun}`}
           fields={cfg.fields(dialog.row ? 'edit' : 'create', dialog.row)}
           initial={cfg.initial(dialog.row, cfg.defaultBranchId ?? '')}
+          draft={!dialog.row && cfg.draft ? cfg.noun : undefined}
           onChange={cfg.onFieldChange}
           onClose={() => setDialog(null)}
           onSubmit={async (v) => {

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
+import { useDialogDraft } from '@/lib/form-draft'
+import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
@@ -88,17 +90,22 @@ function NewAsset({ defaultBranchId, onClose }: { defaultBranchId: string | null
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const draft = useDialogDraft('asset', true, { picked, name, cost, purchaseDate, source, notes },
+    (d) => { setPicked(d.picked); setName(d.name); setCost(d.cost); setPurchaseDate(d.purchaseDate); setSource(d.source); setNotes(d.notes) },
+    (d) => !d.name.trim() && !d.cost && !d.notes.trim())
+  const discard = () => { draft.clear(); setPicked(defaultBranchId ?? ''); setName(''); setCost(''); setPurchaseDate(todayIso()); setSource('CASH'); setNotes('') }
   const canSave = !!branchId && name.trim() !== '' && Number(cost) > 0
 
   const save = async () => {
     setBusy(true); setError(null)
     try {
       await performWrite({ label: `Asset ${name.trim()}`, type: 'assets.create', entity: 'assets', replaySafe: false, request: { method: 'POST', path: '/accounting/assets', body: { branchId, name: name.trim(), cost: Number(cost), purchaseDate, source, notes: notes.trim() || undefined } } })
-      invalidateApi(); onClose()
+      draft.clear(); invalidateApi(); onClose()
     } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
   return (
     <Modal title="Add a Fixed Asset" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSave || busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Add Asset'}</button></>}>
+      {draft.resumed && <DraftNotice what="asset" onDiscard={discard} />}
       <p className="text-sm text-neutral-500">Something long-lived you own, such as a vehicle, a fridge or shop fittings.</p>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!online && <p className="text-xs text-neutral-500">Adding an asset needs a connection.</p>}

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
+import { useDialogDraft } from '@/lib/form-draft'
+import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
@@ -203,6 +205,10 @@ function RecordPayment({ partyType, defaultBranchId, onClose }: { partyType: Par
   const [sel, setSel] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const draft = useDialogDraft(isReceipt ? 'receipt-payment' : 'payment', true, { picked, partyId, amount, method, paymentDate, notes, sel },
+    (d) => { setPicked(d.picked); setPartyId(d.partyId); setAmount(d.amount); setMethod(d.method); setPaymentDate(d.paymentDate); setNotes(d.notes); setSel(d.sel) },
+    (d) => !d.partyId && !d.amount && !d.notes.trim())
+  const discard = () => { draft.clear(); setPicked(defaultBranchId ?? ''); setPartyId(''); setAmount(''); setMethod('CASH'); setPaymentDate(todayIso()); setNotes(''); setSel({}) }
 
   const sales = useApiQuery<Sale[]>(isReceipt && partyId ? '/sales' : null, { customerId: partyId, ...(branchId ? { branchId } : {}) }, bscope)
   const purchases = useApiQuery<Purchase[]>(!isReceipt && partyId ? '/purchases' : null, { vendorId: partyId, ...(branchId ? { branchId } : {}) }, bscope)
@@ -231,13 +237,14 @@ function RecordPayment({ partyType, defaultBranchId, onClose }: { partyType: Par
         // No branchId: a payment lands in the branch of the party it pays.
         request: { method: 'POST', path: '/accounting/payments', body: { partyType, partyId, amount: amountNum, method, accountId, paymentDate, notes: notes || undefined, allocations: allocations.length ? allocations : undefined } },
       })
-      invalidateApi(); onClose()
+      draft.clear(); invalidateApi(); onClose()
     } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
 
   const partyOptions = isReceipt ? (customers.data ?? []).map((c) => ({ value: c.id, label: c.territory ? `${c.name} (${c.territory})` : c.name })) : (vendors.data ?? []).map((v) => ({ value: v.id, label: v.company }))
   return (
     <Modal title={isReceipt ? 'Record a Sale Receipt' : 'Record a Payment'} onClose={() => !busy && onClose()} wide footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy || !online} onClick={() => void submit()}>{busy ? 'Saving...' : isReceipt ? 'Record Receipt' : 'Record Payment'}</button></>}>
+      {draft.resumed && <DraftNotice what={isReceipt ? 'receipt' : 'payment'} onDiscard={discard} />}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!online && <p className="text-xs text-neutral-500">Recording a {isReceipt ? 'receipt' : 'payment'} needs a connection.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

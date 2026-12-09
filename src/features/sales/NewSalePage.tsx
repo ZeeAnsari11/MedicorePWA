@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
+import { DraftNotice } from '@/components/ui/DraftNotice'
+import { useDialogDraft } from '@/lib/form-draft'
 import { BadgeSelect } from '@/components/ui/BadgeSelect'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
@@ -54,12 +56,18 @@ export default function NewSalePage() {
   const [status, setStatus] = useState<PaymentStatus>('UNPAID')
   const [partialAmount, setPartialAmount] = useState('')
   const [pickedBooker, setPickedBooker] = useState('')
+  const [notes, setNotes] = useState('')
   const [lines, setLines] = useState<SaleLine[]>([])
   const [editing, setEditing] = useState<{ groupId: string; serial: number; draft: EntryDraft } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const opId = useRef(uuidv7()) // one id per sale: pressing Complete twice, or a retry, cannot create two invoices
+  // An unfinished sale is kept as a draft: leave for another menu and come back to find it as it was (entry row excluded).
+  const draft = useDialogDraft('sale', true, { picked, pickedBooker, customerId, method, status, partialAmount, notes, lines },
+    (d) => { setPicked(d.picked); setPickedBooker(d.pickedBooker); setCustomerId(d.customerId); setMethod(d.method); setStatus(d.status); setPartialAmount(d.partialAmount); setNotes(d.notes); setLines(d.lines) },
+    (d) => d.lines.length === 0 && !d.customerId)
+  const discardDraft = () => { draft.clear(); setPicked(''); setPickedBooker(''); setCustomerId(''); setMethod('CASH'); setStatus('UNPAID'); setPartialAmount(''); setNotes(''); setLines([]); setEditing(null) }
 
   const ownId = record?.userId ?? ''
   const bookerId = pickedBooker && (bookers.data ?? []).some((o) => o.id === pickedBooker) ? pickedBooker : ownId
@@ -141,6 +149,7 @@ export default function NewSalePage() {
       paymentMethod: method, paymentStatus: status, amountPaid: Number(amountPaid) || 0,
       applyAdvance: (apply ?? advUsed > 0) && advOffered ? true : undefined,
       items,
+      notes: notes.trim() || undefined,
       clientOpId: opId.current,
     }
     try {
@@ -155,6 +164,7 @@ export default function NewSalePage() {
       setNotice(r.status === 'queued' ? 'Saved on this device. It is sent when you are online; the server then gives it its invoice number.' : 'Sale completed.')
       // Stay on the page for the next sale, on the same branch.
       opId.current = uuidv7()
+      draft.clear(); setNotes('')
       setLines([]); setEditing(null); setCustomerId(''); setStatus('UNPAID'); setPartialAmount(''); setChoice({ customer: '', apply: false, declined: false })
     } catch (e) {
       setError(e instanceof ApiError ? e.message : (e as Error).message)
@@ -180,6 +190,7 @@ export default function NewSalePage() {
       </div>
       {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">Offline: this sale is saved on the device and sent later. Stock shown is from the last time you were online.</p>}
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
+      {draft.resumed && <DraftNotice what="sale" onDiscard={discardDraft} />}
       {notice && <p role="status" className="rounded-lg bg-teal-50 p-2 text-sm text-teal-900 dark:bg-teal-900/30 dark:text-teal-100">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
@@ -256,6 +267,9 @@ export default function NewSalePage() {
           <label className="block text-sm">Amount paid
             <input className={inputCls} type="number" step="0.01" min={0} value={amountPaid} readOnly={status !== 'PARTIAL'} onChange={(e) => setPartialAmount(e.target.value)} />
           </label>
+          <label className="col-span-2 block text-sm">Remarks
+            <input className={inputCls} placeholder="Optional" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </label>
         </div>
         <div className="text-right">
           <p className="text-xs text-neutral-500">Grand total</p>
@@ -265,7 +279,7 @@ export default function NewSalePage() {
       </div>
 
       <div className="flex justify-end gap-2">
-        <button className={btn} onClick={() => nav('/sales')}>Cancel</button>
+        <button className={btn} onClick={() => { draft.clear(); nav('/sales') }}>Cancel</button>
         <button className={btnPrimary} disabled={saving || !branchId || lines.length === 0} onClick={complete}>{saving ? 'Selling…' : 'Complete Sale'}</button>
       </div>
 

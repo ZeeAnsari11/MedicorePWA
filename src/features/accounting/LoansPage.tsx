@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
+import { useDialogDraft } from '@/lib/form-draft'
+import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
@@ -98,6 +100,10 @@ function NewLoan({ defaultBranchId, onClose }: { defaultBranchId: string | null;
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const draft = useDialogDraft('loan', true, { picked, lender, principal, loanDate, method, notes },
+    (d) => { setPicked(d.picked); setLender(d.lender); setPrincipal(d.principal); setLoanDate(d.loanDate); setMethod(d.method); setNotes(d.notes) },
+    (d) => !d.lender.trim() && !d.principal && !d.notes.trim())
+  const discard = () => { draft.clear(); setPicked(defaultBranchId ?? ''); setLender(''); setPrincipal(''); setLoanDate(todayIso()); setMethod('CASH'); setNotes('') }
   // A lender belongs to one branch: only the chosen branch's lenders are offered.
   const branchLenders = (lenders.data ?? []).filter((l) => l.branchId === branchId)
   const canSave = !!branchId && lender.trim() !== '' && Number(principal) > 0
@@ -106,11 +112,12 @@ function NewLoan({ defaultBranchId, onClose }: { defaultBranchId: string | null;
     setBusy(true); setError(null)
     try {
       await performWrite({ label: `Loan ${money(Number(principal))} from ${lender.trim()}`, type: 'loans.create', entity: 'loans', replaySafe: false, request: { method: 'POST', path: '/accounting/loans', body: { branchId, lender: lender.trim(), principal: Number(principal), loanDate, method, notes: notes.trim() || undefined } } })
-      invalidateApi(); onClose()
+      draft.clear(); invalidateApi(); onClose()
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
   return (
     <Modal title="Record a Loan" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSave || busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Record Loan'}</button></>}>
+      {draft.resumed && <DraftNotice what="loan" onDiscard={discard} />}
       <p className="text-sm text-neutral-500">Money you borrowed. It goes into Cash or Bank and is owed as Loans Payable.</p>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!online && <p className="text-xs text-neutral-500">Recording a loan needs a connection.</p>}

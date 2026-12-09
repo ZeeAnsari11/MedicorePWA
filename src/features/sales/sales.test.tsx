@@ -158,6 +158,23 @@ describe('New sale: the web rules', () => {
     expect(calls[0].body.orderBookerId).toBeUndefined()
   })
 
+  it('resumes an unfinished sale like the web, and Discard draft throws it away', async () => {
+    localStorage.setItem('draft:sale:t1:u1', JSON.stringify({ savedAt: Date.now(), data: { picked: '', pickedBooker: '', customerId: 'c1', method: 'CASH', status: 'UNPAID', partialAmount: '', notes: 'later', lines: [] } }))
+    await openApp('/sales/new', SELL, base, { heading: 'New Sale' })
+    expect(await screen.findByText('Resumed your unfinished sale.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Remarks')).toHaveValue('later')
+    await userEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+    expect(screen.queryByText('Resumed your unfinished sale.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Remarks')).toHaveValue('')
+    expect(localStorage.getItem('draft:sale:t1:u1')).toBeNull()
+  })
+
+  it('does not resume a draft older than a week', async () => {
+    localStorage.setItem('draft:sale:t1:u1', JSON.stringify({ savedAt: Date.now() - 8 * 24 * 3600 * 1000, data: { picked: '', pickedBooker: '', customerId: 'c1', method: 'CASH', status: 'UNPAID', partialAmount: '', notes: '', lines: [] } }))
+    await openApp('/sales/new', SELL, base, { heading: 'New Sale' })
+    expect(screen.queryByText('Resumed your unfinished sale.')).not.toBeInTheDocument()
+  })
+
   it('offers the customer advance, asks before applying it, and sends applyAdvance only if accepted', async () => {
     const handlers = { ...base, 'GET /sales/customer-advance/c1': { body: { advanceBalance: 100, canApply: true } }, 'POST /sales': () => posted() }
     const { calls } = await openApp('/sales/new', SELL, handlers, { heading: 'New Sale' })

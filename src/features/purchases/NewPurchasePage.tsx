@@ -7,6 +7,8 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { useOnline } from '@/hooks/useOnline'
+import { DraftNotice } from '@/components/ui/DraftNotice'
+import { useDialogDraft } from '@/lib/form-draft'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
@@ -63,6 +65,11 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const opId = useRef(uuidv7()) // one id per purchase: a double tap or a retry cannot receive the stock twice
+  // An unfinished new purchase is kept as a draft: leave for another menu and come back to find it as it was (entry row excluded).
+  const savedDraft = useDialogDraft('purchase', !editPurchase, { picked, vendorId, invoiceNo, date, rateBasis, status, partialAmount, lines },
+    (d) => { setPicked(d.picked); setVendorId(d.vendorId); setInvoiceNo(d.invoiceNo); setDate(d.date); setRateBasis(d.rateBasis); setStatus(d.status); setPartialAmount(d.partialAmount); setLines(d.lines) },
+    (d) => d.lines.length === 0 && !d.vendorId && !d.invoiceNo.trim())
+  const discardDraft = () => { savedDraft.clear(); setPicked(''); setVendorId(''); setInvoiceNo(''); setDate(todayIso()); setRateBasis('TP'); setStatus('UNPAID'); setPartialAmount(''); setLines([]); clearEntry() }
 
   // Only products linked (and active) for the selected vendor can be received.
   const links = useApiQuery<VendorProductRow[]>(vendorId ? '/vendor-products' : null, { vendorId }, { branch: branchScope })
@@ -169,6 +176,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         },
       })
       invalidateApi()
+      savedDraft.clear()
       opId.current = uuidv7() // the next purchase is a new request
       const created = r.status === 'done' ? r.data : undefined
       const changes = created?.priceChanges ?? []
@@ -242,6 +250,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
       </div>
       {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{isEdit ? 'You are offline. Changing a purchase moves stock at once, so it needs a connection; you can still prepare the lines.' : 'You are offline. The purchase is saved on this device and received when you are back online.'}</p>}
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
+      {savedDraft.resumed && <DraftNotice what="purchase" onDiscard={discardDraft} />}
       {notice && <p role="status" className="rounded-lg bg-teal-50 p-2 text-sm text-teal-900 dark:bg-teal-900/30 dark:text-teal-100">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 

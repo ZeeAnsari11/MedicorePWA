@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import 'fake-indexeddb/auto'
 import { configure } from '@testing-library/react'
-import { vi } from 'vitest'
+import { afterEach, vi } from 'vitest'
 
 // UI tests wait for data that arrives asynchronously; a busy machine (all files run in parallel) needs more than 1s.
 configure({ asyncUtilTimeout: 5000 })
@@ -21,3 +21,6 @@ Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: tr
 
 // jsdom has no canvas; barcode drawing is not what these tests check.
 vi.mock('jsbarcode', () => ({ default: vi.fn() }))
+
+// Drafts of unfinished forms live in localStorage; one test's draft must not resume in the next.
+afterEach(() => { try { localStorage.clear() } catch { /* ignore */ } })

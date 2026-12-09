@@ -285,7 +285,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
             {err('batchNumber') && <span className="text-xs text-red-600">{errors.batchNumber}</span>}
           </label>
           <label className="block text-sm">Expiry
-            <input className={inputCls} type="date" value={draft.expiryDate} onChange={(e) => set({ expiryDate: e.target.value })} aria-invalid={!!err('expiryDate')} />
+            <input className={inputCls} type="date" min={todayIso()} value={draft.expiryDate} onChange={(e) => set({ expiryDate: e.target.value })} aria-invalid={!!err('expiryDate')} />
             {err('expiryDate') && <span className="text-xs text-red-600">{errors.expiryDate}</span>}
           </label>
           <label className="block text-sm">Qty

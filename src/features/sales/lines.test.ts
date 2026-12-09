@@ -48,7 +48,7 @@ describe('sale line math (same as the web app)', () => {
 
 describe('entry validation (web messages)', () => {
   const avail = [b('a', 5, 10)]
-  const ctx = (over = {}) => ({ unitPrice: '10', cp: 5, hasProduct: true, available: avail, stockKnown: true, ...over })
+  const ctx = (over = {}) => ({ unitPrice: '10', cp: 5, hasProduct: true, available: avail, stockKnown: true, isAdmin: true, canViewPrices: true, ...over })
   const d = (over = {}) => ({ ...EMPTY_DRAFT, productId: 'p', quantity: '2', ...over })
   it('accepts a good line', () => expect(validateEntry(d(), ctx())).toEqual({}))
   it('needs a product and a quantity, but a bonus-only line is fine', () => {
@@ -62,11 +62,17 @@ describe('entry validation (web messages)', () => {
     expect(validateEntry(d(), ctx({ available: [] })).quantity).toBe('No stock available')
     expect(validateEntry(d({ quantity: '600' }), ctx({ stockKnown: false })).quantity).toBeUndefined() // stock not loaded yet
   })
-  it('never sells below cost after discount; exactly at cost is allowed', () => {
-    expect(validateEntry(d(), ctx({ unitPrice: '4.99' })).unitPrice).toMatch(/below the cost price 5.00/)
+  it('an admin never sells below cost after discount; exactly at cost is allowed', () => {
+    expect(validateEntry(d(), ctx({ unitPrice: '4' })).unitPrice).toBe('Below cost (5)')
     expect(validateEntry(d({ discountPercent: '50' }), ctx({ unitPrice: '10' }))).toEqual({})
-    expect(validateEntry(d({ discountPercent: '51' }), ctx({ unitPrice: '10' })).unitPrice).toMatch(/\(4.90\) is below/)
+    expect(validateEntry(d({ discountPercent: '51' }), ctx({ unitPrice: '10' })).unitPrice).toBe('Below cost (5)')
     expect(validateEntry(d(), ctx({ unitPrice: '' })).unitPrice).toBe('Price must be 0 or more')
+  })
+  it('an order booker is told the dealer price (CP + 6%); an admin without price access sees no figure', () => {
+    expect(validateEntry(d(), ctx({ cp: 391, unitPrice: '40', isAdmin: false })).unitPrice).toBe('Below dealer price (414)')
+    expect(validateEntry(d(), ctx({ cp: 391, unitPrice: '414', isAdmin: false }))).toEqual({})
+    expect(validateEntry(d(), ctx({ cp: 391, unitPrice: '40', canViewPrices: false })).unitPrice).toBe('Below minimum price')
+    expect(validateEntry(d(), ctx({ cp: 391, unitPrice: '40' })).unitPrice).toBe('Below cost (391)')
   })
   it('discount and tax are 0–100', () => {
     expect(validateEntry(d({ discountPercent: '101' }), ctx()).discountPercent).toBe('Disc % must be 0-100')

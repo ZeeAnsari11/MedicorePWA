@@ -2,6 +2,9 @@
  * Sale line calculations, ported unchanged from the web app (apps/web .../sales/components/sale-line-utils.ts).
  * The server recomputes everything; these only drive what the form shows and which batches it offers.
  */
+import { wholeAmount } from '@/lib/money'
+import { dealerPriceFromCp } from '../purchases/lines'
+
 export type Batch = {
   id: string
   productId: string
@@ -91,13 +94,24 @@ export function splitPaidAndBonus(allocations: Allocation[], paid: number): { ba
 
 export const round2 = (n: number) => Math.round(n * 100) / 100
 
+/** The lowest price a line may be sold at: an order booker never below the dealer price (CP + 6%), an admin never below CP. */
+export const minPriceOf = (cp: number, isAdmin: boolean) => (isAdmin ? Math.round(cp) : dealerPriceFromCp(cp))
+/** The discounted price is what counts. */
+export function belowFloor(unitPrice: string, discountPercent: string, cp: number, isAdmin: boolean): boolean {
+  const net = (Number(unitPrice) || 0) * (1 - (Number(discountPercent) || 0) / 100)
+  return unitPrice !== '' && Math.round(net * 100) < Math.round(minPriceOf(cp, isAdmin) * 100)
+}
+/** An order booker is always told the dealer price (the limit they work to); CP is only named to someone who may see prices. */
+export const floorMessage = (cp: number, isAdmin: boolean, canViewPrices: boolean) =>
+  !isAdmin ? `Below dealer price (${wholeAmount(minPriceOf(cp, isAdmin))})` : canViewPrices ? `Below cost (${wholeAmount(minPriceOf(cp, isAdmin))})` : 'Below minimum price'
+
 /** Entry-row validation of the web app, as a pure function (messages are the web app's). */
 export type EntryDraft = { productId: string; batchId: string; quantity: string; bonusQuantity: string; unitPrice: string; discountPercent: string; taxPercent: string }
 export const EMPTY_DRAFT: EntryDraft = { productId: '', batchId: '', quantity: '', bonusQuantity: '', unitPrice: '', discountPercent: '', taxPercent: '' }
 
 export function validateEntry(
   draft: EntryDraft,
-  ctx: { unitPrice: string; cp: number; hasProduct: boolean; available: Batch[]; stockKnown: boolean },
+  ctx: { unitPrice: string; cp: number; hasProduct: boolean; available: Batch[]; stockKnown: boolean; isAdmin: boolean; canViewPrices: boolean },
 ): Record<string, string> {
   const e: Record<string, string> = {}
   const qty = Number(draft.quantity) || 0
@@ -112,10 +126,8 @@ export function validateEntry(
     else if (qty + bonus > totalAvailable) e.quantity = `Only ${totalAvailable} in stock${bonus ? ' (qty + bonus)' : ''}`
   }
   const price = Number(ctx.unitPrice)
-  const net = (Number(ctx.unitPrice) || 0) * (1 - (Number(draft.discountPercent) || 0) / 100)
   if (ctx.unitPrice === '' || !(price >= 0)) e.unitPrice = 'Price must be 0 or more'
-  // We never sell below CP; the discounted price is what counts.
-  else if (ctx.hasProduct && Math.round(net * 100) < Math.round(ctx.cp * 100)) e.unitPrice = `Price after discount (${net.toFixed(2)}) is below the cost price ${ctx.cp.toFixed(2)}`
+  else if (ctx.hasProduct && belowFloor(ctx.unitPrice, draft.discountPercent, ctx.cp, ctx.isAdmin)) e.unitPrice = floorMessage(ctx.cp, ctx.isAdmin, ctx.canViewPrices)
   for (const f of ['discountPercent', 'taxPercent'] as const) {
     const n = Number(draft[f])
     if (draft[f] !== '' && !(n >= 0 && n <= 100)) e[f] = `${f === 'discountPercent' ? 'Disc' : 'Tax'} % must be 0-100`

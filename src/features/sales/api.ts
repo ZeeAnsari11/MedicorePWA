@@ -43,7 +43,7 @@ export type Sale = {
 export type SalesSummary = { orders: number; gross: number; returned: number; net: number; paid: number; remaining: number }
 export type PaginatedSales = { items: Sale[]; total: number; page: number; limit: number; summary?: SalesSummary }
 export type OrderBooker = { id: string; name: string }
-export type LastPrice = { productId: string; price: number | null }
+export type LastPrice = { productId: string; price: number | null; date?: string | null }
 export type CustomerAdvance = { advanceBalance: number; canApply: boolean }
 export type SalePayment = { id: string; paymentDate: string; amount: number; method?: PaymentMethod; reference?: string; notes?: string; isInitial?: boolean; isAdvance?: boolean; isDifference?: boolean; isRefund?: boolean; expenseNumber?: number }
 

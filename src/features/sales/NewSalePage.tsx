@@ -2,23 +2,25 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
-import { can } from '@/auth/permissions'
+import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { useOnline } from '@/hooks/useOnline'
+import { formatRs, wholeAmount } from '@/lib/money'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import { useSyncEngine } from '@/sync/runtime'
 import { uuidv7 } from '@/sync/ids'
 import { useBranchChoice } from '../shared/branch'
+import { dealerPriceFromCp } from '../purchases/lines'
 import type { CustomerRow } from '../customers/api'
 import type { ProductRow } from '../products/api'
 import { PAYMENT_METHODS, type CustomerAdvance, type LastPrice, type OrderBooker, type PaymentMethod, type PaymentStatus } from './api'
 import { bodyOf, usePendingOps, useProductBatches } from './data'
 import {
-  allocateAcrossBatches, eligibleBatches, EMPTY_DRAFT, lineTotal, round2, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
+  allocateAcrossBatches, belowFloor, eligibleBatches, EMPTY_DRAFT, lineTotal, round2, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
   type EntryDraft, type SaleLine,
 } from './lines'
 
@@ -215,7 +217,7 @@ export default function NewSalePage() {
         <EntryRow
           key={`${editing?.groupId ?? 'new'}-${lines.length === 0 ? 'empty' : 'lines'}-${notice ?? ''}`}
           products={products.data ?? []} productsLoading={products.loading && !products.data} branchId={branchId} customerId={customerId && !pendingCustomerOp ? customerId : ''}
-          lines={lines} editing={editing} canViewPrices={canViewPrices} onCommit={onCommit} onCancelEdit={() => setEditing(null)}
+          lines={lines} editing={editing} canViewPrices={canViewPrices} admin={isAdmin(record)} onCommit={onCommit} onCancelEdit={() => setEditing(null)}
         />
         <ul className="space-y-1" aria-label="Sale lines">
           {lines.map((l, i) => (
@@ -277,11 +279,24 @@ export default function NewSalePage() {
   )
 }
 
+/** "Last sold to this customer: Rs. 425 (03/12/2026)" and how the price being typed compares (higher is good when selling). */
+function LastPriceHint({ last, current }: { last: LastPrice; current: number }) {
+  if (last.price === null) return null
+  const diff = current - last.price
+  const tone = diff === 0 ? 'text-neutral-500' : diff > 0 ? 'text-green-600' : 'text-red-600'
+  return (
+    <div className="mt-1 max-w-full text-[11px] leading-tight">
+      <p className="text-neutral-500">Last sold to this customer: {formatRs(last.price)}{last.date && ` (${new Date(last.date).toLocaleDateString()})`}</p>
+      <p className={`flex items-center gap-0.5 ${tone}`}>{diff > 0 && '↑ '}{diff < 0 && '↓ '}{diff === 0 ? 'Same price' : `${formatRs(Math.abs(diff))} ${diff > 0 ? 'higher' : 'lower'}`}</p>
+    </div>
+  )
+}
+
 function EntryRow({
-  products, productsLoading, branchId, customerId, lines, editing, canViewPrices, onCommit, onCancelEdit,
+  products, productsLoading, branchId, customerId, lines, editing, canViewPrices, admin, onCommit, onCancelEdit,
 }: {
   products: ProductRow[]; productsLoading: boolean; branchId: string; customerId: string; lines: SaleLine[]
-  editing: { groupId: string; serial: number; draft: EntryDraft } | null; canViewPrices: boolean
+  editing: { groupId: string; serial: number; draft: EntryDraft } | null; canViewPrices: boolean; admin: boolean
   onCommit: (lines: SaleLine[], replaceGroupId: string | null) => void; onCancelEdit: () => void
 }) {
   const [draft, setDraft] = useState<EntryDraft>(editing?.draft ?? EMPTY_DRAFT)
@@ -295,12 +310,14 @@ function EntryRow({
   )
   const batchId = available.some((b) => b.id === draft.batchId) ? draft.batchId : (available[0]?.id ?? '')
   const last = useApiQuery<LastPrice[]>(customerId && draft.productId ? '/sales/last-price' : null, { customerId, productIds: draft.productId, branchId })
-  const lastPrice = (last.data ?? []).find((r) => r.productId === draft.productId)?.price ?? null
-  const priceFor = () => (lastPrice != null ? lastPrice : (product?.tp ?? 0))
+  const lastRow = (last.data ?? []).find((r) => r.productId === draft.productId)
+  // The unit price always starts at TP. What the customer paid last time is shown under the field, never put in it.
+  const priceFor = () => product?.tp ?? 0
   const unitPrice = priceTouched || !draft.productId ? draft.unitPrice : String(priceFor())
   const stockKnown = !!draft.productId && !batches.loading && batches.data !== undefined
 
-  const errors = validateEntry(draft, { unitPrice, cp: product?.cp ?? 0, hasProduct: !!product, available, stockKnown })
+  const errors = validateEntry(draft, { unitPrice, cp: product?.cp ?? 0, hasProduct: !!product, available, stockKnown, isAdmin: admin, canViewPrices })
+  const floorError = !!product && belowFloor(unitPrice, draft.discountPercent, product.cp, admin) ? errors.unitPrice : undefined
   const set = (patch: Partial<EntryDraft>) => setDraft((d) => ({ ...d, ...patch }))
   const clear = () => { setDraft(EMPTY_DRAFT); setPriceTouched(false); setAttempted(false); if (editing) onCancelEdit() }
 
@@ -312,7 +329,7 @@ function EntryRow({
     if (unmet > 0 || allocations.length === 0) return
     const groupId = editing?.groupId ?? `group-${++seq}`
     const entered = Number(unitPrice)
-    const keepTyped = priceTouched || lastPrice != null
+    const keepTyped = priceTouched
     onCommit(
       splitPaidAndBonus(allocations, paid).map(({ batch, quantity, bonus }, i) => ({
         key: `${groupId}-${i}-${++seq}`, groupId, productId: draft.productId, productName: product?.name ?? '', batchId: batch.id, batchNumber: batch.batchNumber,
@@ -332,13 +349,16 @@ function EntryRow({
       <label className="block text-xs text-neutral-500">{label}
         <input className={inputCls} type="number" inputMode="decimal" min={0} step="any" value={value} onChange={(e) => (onChange ? onChange(e.target.value) : set({ [key]: e.target.value }))} {...extra} />
       </label>
-      {err(key === 'unitPrice' ? 'unitPrice' : key)}
+      {key === 'unitPrice' ? (floorError && <span role="alert" className="block text-xs text-red-600 dark:text-red-400">{floorError}</span>) : err(key)}
+      {key === 'quantity' && draft.productId && stockKnown && <p className="text-[11px] leading-tight text-neutral-500">In stock: {available.reduce((n, b) => n + b.quantity, 0)}</p>}
+      {key === 'bonusQuantity' && <p className="text-[11px] leading-tight text-neutral-500">Free units</p>}
+      {key === 'unitPrice' && customerId && lastRow && <LastPriceHint last={lastRow} current={Number(unitPrice) || 0} />}
     </div>
   )
 
   return (
     <div role="group" aria-label="New line item" className="space-y-2 rounded-lg border border-neutral-300 bg-neutral-50 p-3 dark:border-neutral-700 dark:bg-neutral-900/50" onKeyDown={(e) => { if (e.key === 'Escape') clear() }}>
-      {editing && <p className="text-xs text-teal-700 dark:text-teal-300">Editing line {editing.serial}. Update the line or cancel.</p>}
+      {editing && <p className="text-xs text-teal-700 dark:text-teal-300">Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.</p>}
       <div>
         <SearchSelect
           label="Product" value={draft.productId} placeholder={productsLoading ? 'Loading products…' : 'Search product or generic name'} disabled={!branchId}
@@ -346,7 +366,7 @@ function EntryRow({
           onChange={(id) => { set({ productId: id, batchId: '', unitPrice: '' }); setPriceTouched(false) }}
         />
         {err('product')}
-        {product && canViewPrices && <p className="mt-1 text-xs text-neutral-500">TP {product.tp.toFixed(2)} · CP {product.cp.toFixed(2)}{product.rp !== undefined ? ` · RP ${product.rp.toFixed(2)}` : ''}</p>}
+        {product && canViewPrices && <p className="mt-1 text-xs font-semibold leading-tight">TP {wholeAmount(product.tp)} · CP {wholeAmount(product.cp)} · DP {wholeAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${wholeAmount(product.rp)}` : ''}</p>}
       </div>
       <label className="block text-xs text-neutral-500">Batch #
         <select className={inputCls} value={batchId} disabled={!draft.productId || available.length === 0} onChange={(e) => set({ batchId: e.target.value })}>
@@ -361,7 +381,6 @@ function EntryRow({
         {num('Disc %', 'discountPercent')}
         {num('Tax %', 'taxPercent')}
       </div>
-      {lastPrice != null && customerId && <p className="text-xs text-neutral-500">Last sold to this customer at {lastPrice.toFixed(2)}</p>}
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm">Total <b className="tabular-nums" data-testid="line-preview">{money(preview)}</b></p>
         <div className="flex gap-2">

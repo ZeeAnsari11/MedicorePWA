@@ -5,7 +5,8 @@ export type ReportHeader = { business: string; period: string; branch: string; i
 export const esc = (v: Cell) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const toNumber = (v: Cell): number => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/,/g, '')) || 0)
-export const wholeAmount = (n: number) => (Math.sign(n) * Math.round(Math.abs(n)) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })
+import { wholeAmount } from './money'
+export { wholeAmount }
 
 /** The "Total" row for the chosen columns, formatted like the column it adds up. */
 export function totalsRow(rows: ReportRow[], columns: string[] | undefined): ReportRow | null {

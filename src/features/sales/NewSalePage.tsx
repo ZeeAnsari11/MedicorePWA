@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
+import { BadgeSelect } from '@/components/ui/BadgeSelect'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
@@ -371,18 +372,10 @@ function EntryRow({
       </div>
       <div className="grid grid-cols-2 gap-2">
         {/* One choice, two views: picking a batch picks its expiry and the other way round. */}
-        <label className="block text-xs text-neutral-500">Batch #
-          <select className={inputCls} value={batchId} disabled={!draft.productId || available.length === 0} onChange={(e) => set({ batchId: e.target.value })}>
-            {available.length === 0 && <option value="">{draft.productId ? 'No stock' : 'Auto (FEFO)'}</option>}
-            {available.map((b) => <option key={b.id} value={b.id}>{b.batchNumber} · {b.quantity}</option>)}
-          </select>
-        </label>
-        <label className="block text-xs text-neutral-500">Expiry
-          <select className={inputCls} value={batchId} disabled={!draft.productId || available.length === 0} onChange={(e) => set({ batchId: e.target.value })}>
-            {available.length === 0 && <option value="">Auto (FEFO)</option>}
-            {available.map((b) => <option key={b.id} value={b.id}>{new Date(b.expiryDate).toLocaleDateString('en-GB')}</option>)}
-          </select>
-        </label>
+        <BadgeSelect label="Batch #" value={batchId} disabled={!draft.productId || available.length === 0} placeholder={draft.productId ? 'No stock' : 'Auto (FEFO)'}
+          options={available.map((b) => ({ value: b.id, label: b.batchNumber, badge: b.quantity }))} onChange={(id) => set({ batchId: id })} />
+        <BadgeSelect label="Expiry" value={batchId} disabled={!draft.productId || available.length === 0} placeholder="Auto (FEFO)"
+          options={available.map((b) => ({ value: b.id, label: new Date(b.expiryDate).toLocaleDateString('en-GB') }))} onChange={(id) => set({ batchId: id })} />
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {num('Qty', 'quantity')}

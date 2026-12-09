@@ -50,7 +50,7 @@ async function setNum(label: string, v: string) {
 }
 async function addLine(qty: string, extra: Record<string, string> = {}) {
   await pickProduct()
-  await waitFor(() => expect(screen.getByRole('option', { name: /A-SOON/ })).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Batch #' })).toHaveTextContent('A-SOON'))
   await setNum('Qty', qty)
   for (const [k, v] of Object.entries(extra)) await setNum(k, v)
   await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
@@ -60,18 +60,19 @@ describe('New sale: the web rules', () => {
   it('offers only unexpired in-stock batches, nearest first, and splits a quantity across batches', async () => {
     await openApp('/sales/new', SELL, base, { heading: 'New Sale' })
     await pickProduct()
-    const batchSelect = await screen.findByLabelText('Batch #')
-    await waitFor(() => expect(within(batchSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'A-SOON · 5', 'B-LATE · 10',
-    ]))
-    // Batch # and Expiry are one choice: picking an expiry picks that batch.
-    const expirySelect = screen.getByLabelText('Expiry') as HTMLSelectElement
-    expect(within(expirySelect).getAllByRole('option')).toHaveLength(2)
-    expect((batchSelect as HTMLSelectElement).selectedIndex).toBe(0)
-    await userEvent.selectOptions(expirySelect, expirySelect.options[1])
-    expect((batchSelect as HTMLSelectElement).selectedIndex).toBe(1)
-    await userEvent.selectOptions(batchSelect, (batchSelect as HTMLSelectElement).options[0])
-    expect(expirySelect.selectedIndex).toBe(0)
+    const batchSelect = await screen.findByRole('combobox', { name: 'Batch #' })
+    await waitFor(() => expect(batchSelect).toHaveTextContent('A-SOON5')) // the default is the nearest batch, with its stock as a pill
+    await userEvent.click(batchSelect)
+    expect(within(screen.getByRole('listbox', { name: 'Batch #' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['✓A-SOON5', 'B-LATE10'])
+    await userEvent.click(within(screen.getByRole('listbox', { name: 'Batch #' })).getByRole('option', { name: /B-LATE/ }).querySelector('button')!)
+    // Batch # and Expiry are one choice: picking a batch picks its expiry and the other way round.
+    const expirySelect = screen.getByRole('combobox', { name: 'Expiry' })
+    expect(batchSelect).toHaveTextContent('B-LATE10')
+    await userEvent.click(expirySelect)
+    const expiryOptions = within(screen.getByRole('listbox', { name: 'Expiry' })).getAllByRole('option')
+    expect(expiryOptions).toHaveLength(2)
+    await userEvent.click(expiryOptions[0].querySelector('button')!)
+    expect(batchSelect).toHaveTextContent('A-SOON5')
     await setNum('Qty', '8')
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
     const lines = screen.getByRole('list', { name: 'Sale lines' })
@@ -84,7 +85,7 @@ describe('New sale: the web rules', () => {
   it('refuses more than is in stock, a price below cost, and bad percentages; allows bonus-only', async () => {
     await openApp('/sales/new', SELL, base, { heading: 'New Sale' })
     await pickProduct()
-    await waitFor(() => expect(screen.getByRole('option', { name: /A-SOON/ })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Batch #' })).toHaveTextContent('A-SOON'))
     await setNum('Qty', '16')
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
     expect(await screen.findByText('Only 15 in stock')).toBeInTheDocument()

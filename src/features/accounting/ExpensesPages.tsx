@@ -11,6 +11,7 @@ import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
+import { uuidv7 } from '@/sync/ids'
 import type { PaymentMethod } from '../sales/api'
 import { openPdf } from '../sales/openPdf'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
@@ -40,6 +41,7 @@ export function ExpensesPage() {
   const online = useOnline()
   const [params, setParams] = useSearchParams()
   const [recording, setRecording] = useState(false)
+  const [queuedNote, setQueuedNote] = useState(false)
   const [detail, setDetail] = useState<Expense | null>(null)
   const [f, setF] = useState({ from: '', to: '', categoryId: ALL, subCategoryId: ALL, method: ALL })
   const [search, setSearch] = useState('')
@@ -80,6 +82,7 @@ export function ExpensesPage() {
       </div>
       <ExpenseNav />
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
+      {queuedNote && <p role="status" className="text-sm text-green-700 dark:text-green-400">Expense saved on this device. It is sent when you are back online and then appears in the list.</p>}
       {q.error && !q.data ? <ErrorState title="Failed to load expenses" detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState />
         : expenses.length === 0 ? <EmptyState title="No expenses yet" hint="Record rent, utility bills, salaries and other spending. Organise them with categories and sub-categories." />
@@ -132,7 +135,7 @@ export function ExpensesPage() {
           </>
         )}
       {detail && <ExpenseDetail expense={detail} onClose={() => setDetail(null)} />}
-      {recording && <ExpenseDialog defaultBranchId={scope} onClose={() => setRecording(false)} />}
+      {recording && <ExpenseDialog defaultBranchId={scope} onClose={() => setRecording(false)} onQueued={() => setQueuedNote(true)} />}
     </section>
   )
 }
@@ -156,7 +159,7 @@ function ExpenseDetail({ expense, onClose }: { expense: Expense; onClose: () => 
 }
 
 /** Records one expense: where and when, what it was for (category, then optional sub-category), and how it was paid. */
-function ExpenseDialog({ defaultBranchId, onClose }: { defaultBranchId: string | null; onClose: () => void }) {
+function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId: string | null; onClose: () => void; onQueued: () => void }) {
   const { record } = useAuth()
   const online = useOnline()
   const bc = useBranchChoice()
@@ -176,6 +179,8 @@ function ExpenseDialog({ defaultBranchId, onClose }: { defaultBranchId: string |
   const [quick, setQuick] = useState<{ kind: 'main' | 'sub' } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // One id per dialog: a retry or replay of this save can never record the expense twice.
+  const [clientOpId] = useState(() => uuidv7())
   const canCreateCategory = can(record, 'acc_expense_categories:create')
 
   // Categories belong to a branch: the form offers only those of the branch the expense is recorded in.
@@ -191,19 +196,21 @@ function ExpenseDialog({ defaultBranchId, onClose }: { defaultBranchId: string |
   const submit = async () => {
     setBusy(true); setError(null)
     try {
-      await performWrite({
-        label: `Expense ${money(amountNum)} · ${description.trim()}`, type: 'expenses.create', entity: 'expenses', replaySafe: false,
-        request: { method: 'POST', path: '/accounting/expenses', body: { branchId, categoryId, subCategoryId: subCategoryId || undefined, amount: amountNum, expenseDate, paymentMethod: method, paymentAccountId: paidFrom, description: description.trim(), reference: reference || undefined } },
+      const r = await performWrite({
+        label: `Expense ${money(amountNum)} · ${description.trim()}`, type: 'expenses.create', entity: 'expenses', clientId: clientOpId, replaySafe: true,
+        request: { method: 'POST', path: '/accounting/expenses', body: { clientOpId, branchId, categoryId, subCategoryId: subCategoryId || undefined, amount: amountNum, expenseDate, paymentMethod: method, paymentAccountId: paidFrom, description: description.trim(), reference: reference || undefined } },
       })
-      invalidateApi(); onClose()
+      invalidateApi()
+      if (r.status === 'queued') onQueued()
+      onClose()
     } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
 
   return (
-    <Modal title="Record an Expense" onClose={() => !busy && onClose()} wide footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy || !online} onClick={() => void submit()}>{busy ? 'Saving...' : 'Record Expense'}</button></>}>
+    <Modal title="Record an Expense" onClose={() => !busy && onClose()} wide footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy} onClick={() => void submit()}>{busy ? 'Saving...' : 'Record Expense'}</button></>}>
       <p className="text-sm text-neutral-500">What was it for, how much, and where the money came from.</p>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {!online && <p className="text-xs text-neutral-500">Recording an expense needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. The expense is saved on this device and sent when you are back online.</p>}
       <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Where &amp; when</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">Branch

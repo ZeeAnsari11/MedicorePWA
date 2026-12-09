@@ -17,6 +17,7 @@ import { useBranchScope } from '../shared/branch'
 type Booker = { orderBookerId: string; orderBookerName: string; count: number }
 type OrderRow = { id: string; orderNumber: string; placedAt: string; customerName?: string; itemCount: number; grandTotal: number; advanceWouldCover?: number; customerAdvance?: number }
 
+import { wholeAmount } from '@/lib/money'
 const money = (n: number) => n.toFixed(0)
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the web. */
 const karachiToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
@@ -219,7 +220,7 @@ function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null;
     if (text === undefined || text.trim() === '' || cp === undefined) return
     const net = (Number(text) || 0) * (1 - (item.discountPercent ?? 0) / 100)
     const floor = admin ? Math.round(cp) : dealerPriceFromCp(cp)
-    if (Math.round(net) < floor) errors[index] = !admin ? `Below dealer price (${money(floor)})` : can(record, 'sales:view_prices') ? `Below cost (${money(floor)})` : 'Below minimum price'
+    if (Math.round(net) < floor) errors[index] = !admin ? `Below dealer price (${wholeAmount(floor)})` : can(record, 'sales:view_prices') ? `Below cost (${wholeAmount(floor)})` : 'Below minimum price'
   })
   const changed = sale ? sale.items.flatMap((item, index) => { const t = typed[index]; return t !== undefined && t.trim() !== '' && Number(t) !== item.unitPrice ? [{ index, unitPrice: Number(t) }] : [] }) : []
 

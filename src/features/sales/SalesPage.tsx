@@ -8,11 +8,13 @@ import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useApiQuery } from '@/offline/query'
 import type { OutboxOp } from '@/db'
+import { useBranchScope } from '../shared/branch'
 import type { CustomerRow } from '../customers/api'
 import { netOf, remainingOf, type OrderBooker, type PaginatedSales, type Sale } from './api'
 import { bodyOf, usePendingOps } from './data'
 import { lineTotal } from './lines'
 import { SaleDetailDialog } from './SaleDetailDialog'
+import { SupplyReportsDialog } from './SupplyReportsDialog'
 
 const PAGE = 25
 const money = (n: number) => n.toFixed(2)
@@ -27,6 +29,8 @@ export default function SalesPage() {
   const [page, setPage] = useState(1)
   const [f, setF] = useState({ customerId: '', orderBookerId: '', paymentStatus: '', returnStatus: '', startDate: '', endDate: '', search: '' })
   const [open, setOpen] = useState<string | null>(params.get('open'))
+  const [supplyOpen, setSupplyOpen] = useState(false)
+  const scope = useBranchScope()
   const canView = can(record, 'sales:view_all')
   const customers = useApiQuery<CustomerRow[]>('/customers')
   const bookers = useApiQuery<OrderBooker[]>(canView ? '/sales/order-bookers' : null)
@@ -62,7 +66,10 @@ export default function SalesPage() {
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Sales</h1>
-        {can(record, 'sales:create') && <Link className={btnPrimary} to="/sales/new">New Sale</Link>}
+        <div className="flex items-center gap-2">
+          {can(record, 'sales:read') && <button className={btn} onClick={() => setSupplyOpen(true)}>Supply reports</button>}
+          {can(record, 'sales:create') && <Link className={btnPrimary} to="/sales/new">New Sale</Link>}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -131,6 +138,7 @@ export default function SalesPage() {
           <button className={btn} disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</button>
         </div>
       )}
+      {supplyOpen && <SupplyReportsDialog pageBranchId={scope} canPickBookers={canView} onClose={() => setSupplyOpen(false)} />}
       {open && <SaleDetailDialog saleId={open} onClose={() => { setOpen(null); setParams({}, { replace: true }) }} />}
     </section>
   )

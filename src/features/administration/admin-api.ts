@@ -74,21 +74,3 @@ export function userUpdateBody(user: AdminUser, v: UserValues) {
   return dto
 }
 export const matches = (term: string, ...fields: (string | undefined)[]) => { const t = term.trim().toLowerCase(); return !t || fields.some((f) => (f ?? '').toLowerCase().includes(t)) }
-
-/* ---------- permissions catalog ---------- */
-export type CatalogPermission = { id: string; key: string; name: string; description?: string; module: string; isSystem: boolean; isActive: boolean }
-export type PermissionValues = { key: string; name: string; description: string; module: string }
-export function permissionProblems(v: PermissionValues, mode: 'create' | 'edit'): Partial<Record<keyof PermissionValues, string>> {
-  const e: Partial<Record<keyof PermissionValues, string>> = {}
-  if (mode === 'create') {
-    if (!v.key) e.key = 'Key is required'
-    else if (!/^[a-z][a-z0-9]*(:[a-z][a-z0-9-]+)+$/.test(v.key)) e.key = 'Key must be like "module:action"'
-  }
-  if (!v.name) e.name = 'Name is required'
-  else if (v.name.length < 2) e.name = 'Name must be at least 2 characters'
-  if (!v.module) e.module = 'Module is required'
-  else if (v.module.length < 2) e.module = 'Module must be at least 2 characters'
-  return e
-}
-/** Always sends every editable field: the API's partial update clears fields that are left out. */
-export const permissionUpdateBody = (v: PermissionValues) => ({ name: v.name, description: v.description, module: v.module })

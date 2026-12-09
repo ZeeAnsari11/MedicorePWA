@@ -39,7 +39,6 @@ export const MODULES: ModuleEntry[] = [
   { to: '/administration/branches', label: 'Branches', group: 'Administration', anyOf: ['branches:read'], built: true },
   { to: '/administration/roles', label: 'Roles', group: 'Administration', anyOf: ['roles:read'], built: true },
   { to: '/administration/users', label: 'Users', group: 'Administration', anyOf: ['users:read'], built: true },
-  { to: '/administration/permissions', label: 'Permissions', group: 'Administration', anyOf: ['permissions:read'], built: true },
   { to: '/configurations', label: 'Configurations', group: 'Administration', anyOf: ['configurations:read'], built: true },
   { to: '/locations', label: 'Cities & Territories', group: 'Catalog & Masters', anyOf: ['locations:read'], built: true },
 ]
@@ -54,5 +53,5 @@ export const ITEM_ORDER = [
   '/products', '/manufacturers', '/vendors', '/vendors/products', '/customers', '/locations',
   '/reports/ssr', '/reports/claim-bonus', '/reports/claim-discount',
   '/accounting/customer-ledger', '/accounting/vendor-ledger', '/accounting/receipts', '/accounting/payments', '/accounting/journal-entries', '/accounting/expenses', '/accounting/general-ledger', '/accounting/loans', '/accounting/assets', '/accounting/profit-loss', '/accounting/balance-sheet', '/accounting/cash-flow',
-  '/administration/branches', '/administration/roles', '/administration/users', '/administration/permissions', '/configurations',
+  '/administration/branches', '/administration/roles', '/administration/users', '/configurations',
 ]

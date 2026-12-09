@@ -27,7 +27,6 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { SsrPage } from '@/features/ssr/SsrPage'
 import { RolesPage } from '@/features/administration/RolesPage'
 import { UsersPage } from '@/features/administration/UsersPage'
-import { PermissionsPage } from '@/features/administration/PermissionsPage'
 import { ConfigurationsPage } from '@/features/configurations/ConfigurationsPage'
 import InventoryPage from '@/features/inventory/InventoryPage'
 import EditPurchasePage from '@/features/purchases/EditPurchasePage'
@@ -102,7 +101,6 @@ export const routes: RouteObject[] = [
       { path: 'reports/ssr', element: guarded(['ssr:read'], <SsrPage />) },
       { path: 'administration/roles', element: guarded(['roles:read'], <RolesPage />) },
       { path: 'administration/users', element: guarded(['users:read'], <UsersPage />) },
-      { path: 'administration/permissions', element: guarded(['permissions:read'], <PermissionsPage />) },
       { path: 'configurations', element: guarded(['configurations:read'], <ConfigurationsPage />) },
       { path: 'inventory', element: guarded(['inventory:read'], <InventoryPage />) },
       { path: 'customers', element: guarded(['customers:read', 'sales:create'], <CustomersPage />) },

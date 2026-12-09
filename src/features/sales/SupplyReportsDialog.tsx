@@ -5,7 +5,9 @@ import { MultiSelect } from '@/components/ui/MultiSelect'
 import { useOnline } from '@/hooks/useOnline'
 import { useApiQuery } from '@/offline/query'
 import type { CityRow, CustomerRow, TerritoryRow } from '../customers/api'
+import { can } from '@/auth/permissions'
 import { useBranchChoice } from '../shared/branch'
+import { LocationQuickCreate } from './LocationQuickCreate'
 import type { OrderBooker } from './api'
 import { openPdf } from './openPdf'
 import { NO_CITY_FILTER, NO_TERRITORY_FILTER, presetRange, supplyLedgerPath, supplyProblem, supplySummaryPath, territoriesOfCities, type Preset, type SupplyFilters, type SupplyQuery } from './supply'
@@ -31,6 +33,7 @@ export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: {
   const [picked, setPicked] = useState<string | null>(null)
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [creating, setCreating] = useState<'city' | 'territory' | null>(null)
 
   // The sheet is for one branch: what the user picked, else the Sales page's branch, else the main branch.
   const main = (record?.branches ?? []).find((b) => b.isMain && b.isActive) ?? bc.active[0]
@@ -53,6 +56,8 @@ export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: {
   const manufacturerValues = (filters.data?.manufacturers ?? []).map((m) => m.id)
   const manufacturers = manufacturerValues.filter((m) => !offManufacturers.includes(m))
   const byInvoice = !!(invoiceFrom || invoiceTo)
+  const canCreate = can(record, 'locations:create') && !!branchId
+  const tickedCity = cityActive.find((c) => cities.length === 1 && c.name.toLowerCase() === cities[0].toLowerCase())
   const customerOptions = useMemo(() => (customers.data ?? []).map((c) => ({ value: c.id, label: c.territory ? `${c.name} (${c.territory})` : c.name })), [customers.data])
 
   const problem = supplyProblem({ branchId, ready: !!filters.data, cities: cities.length, territories: territories.length, manufacturerCount: manufacturerValues.length, manufacturers: manufacturers.length, invoiceFrom, invoiceTo, range })
@@ -113,12 +118,16 @@ export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: {
         </div>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <MultiSelect label="City" allLabel="All cities" options={cityValues.map((v) => ({ value: v, label: v === NO_CITY_FILTER ? 'No city' : v }))} value={cities} onChange={(next) => setOffCities(cityValues.filter((c) => !next.includes(c)))} />
-        <MultiSelect label="Territory" allLabel="All territories" options={territoryValues.map((v) => ({ value: v, label: v === NO_TERRITORY_FILTER ? 'No territory' : v }))} value={territories} onChange={(next) => setOffTerritories(territoryValues.filter((t) => !next.includes(t)))} />
+        <MultiSelect label="City" allLabel="All cities" onCreateNew={canCreate && online ? () => setCreating('city') : undefined} createLabel="Create city" options={cityValues.map((v) => ({ value: v, label: v === NO_CITY_FILTER ? 'No city' : v }))} value={cities} onChange={(next) => setOffCities(cityValues.filter((c) => !next.includes(c)))} />
+        <MultiSelect label="Territory" allLabel="All territories" onCreateNew={canCreate && online ? () => setCreating('territory') : undefined} createLabel="Create territory" options={territoryValues.map((v) => ({ value: v, label: v === NO_TERRITORY_FILTER ? 'No territory' : v }))} value={territories} onChange={(next) => setOffTerritories(territoryValues.filter((t) => !next.includes(t)))} />
         {canPickBookers && <MultiSelect label="Order Booker" options={(bookers.data ?? []).map((b) => ({ value: b.id, label: b.name }))} value={bookerIds} onChange={setBookerIds} />}
         <MultiSelect label="Manufacturer" allLabel="All manufacturers" options={(filters.data?.manufacturers ?? []).map((m) => ({ value: m.id, label: m.name }))} value={manufacturers} onChange={(next) => setOffManufacturers(manufacturerValues.filter((m) => !next.includes(m)))} />
         <MultiSelect label="Customer" selectAll={false} options={customerOptions} value={customerIds} onChange={setCustomerIds} />
       </div>
+      {creating && (
+        <LocationQuickCreate kind={creating} branchId={branchId} cityChoices={cityActive} defaultCityId={tickedCity?.id} onClose={() => setCreating(null)}
+          onCreated={(n) => (creating === 'city' ? setOffCities((xs) => xs.filter((x) => x !== n)) : setOffTerritories((xs) => xs.filter((x) => x !== n)))} />
+      )}
       {(problem || error) && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error ?? problem}</p>}
     </Modal>
   )

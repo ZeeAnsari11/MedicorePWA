@@ -4,7 +4,7 @@ import { btn, inputCls } from './Modal'
 export type MultiOption = { value: string; label: string }
 
 /** A tick list in a collapsible panel: "All X" when everything is ticked, else the count (or the one name). */
-export function MultiSelect({ label, allLabel, options, value, onChange, selectAll = true }: { label: string; allLabel?: string; options: MultiOption[]; value: string[]; onChange: (next: string[]) => void; selectAll?: boolean }) {
+export function MultiSelect({ label, allLabel, options, value, onChange, selectAll = true, onCreateNew, createLabel }: { onCreateNew?: () => void; createLabel?: string; label: string; allLabel?: string; options: MultiOption[]; value: string[]; onChange: (next: string[]) => void; selectAll?: boolean }) {
   const [open, setOpen] = useState(false)
   const [term, setTerm] = useState('')
   const ticked = new Set(value)
@@ -22,6 +22,7 @@ export function MultiSelect({ label, allLabel, options, value, onChange, selectA
           <div className="flex gap-2">
             {selectAll && <button type="button" className={btn} onClick={() => onChange(options.map((o) => o.value))}>Select all</button>}
             <button type="button" className={btn} onClick={() => onChange([])}>Clear</button>
+            {onCreateNew && <button type="button" className={btn} onClick={onCreateNew}>+ {createLabel ?? 'Create new'}</button>}
           </div>
           <ul className="max-h-48 space-y-1 overflow-y-auto">
             {shown.map((o) => (

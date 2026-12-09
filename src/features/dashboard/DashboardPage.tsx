@@ -5,8 +5,10 @@ import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, cardCls, inputCls } from '@/components/ui/Modal'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
+import { useOnline } from '@/hooks/useOnline'
 import { useApiQuery, type ApiQuery } from '@/offline/query'
 import { useBranchScope } from '../shared/branch'
+import { useRealtime } from './useRealtime'
 import { AreaTrend, Bars, Donut } from './charts'
 import { canOpenHref, csv, dashboardAccess, dashboardPresets, isTodayPeriod, summaryRange, type DashboardSummary, type InventoryReport, type Overview, type SalesReport } from './dashboard-api'
 
@@ -48,10 +50,15 @@ export function DashboardPage() {
   const activePreset = presets.find((p) => p.from === range.from && p.to === range.to)?.key
   const showFilters = access.sales || access.inventory || access.accounting
   const branch = scope ?? undefined
+  const online = useOnline()
+  const { connected, lastEventAt } = useRealtime(scope)
 
   return (
     <section className="space-y-6">
-      <div><h1 className="text-xl font-semibold">Welcome back{record?.username ? `, ${record.username}` : ''}</h1><p className="text-sm text-neutral-500">Here's what's happening across your distribution business.</p></div>
+      <div className="flex items-start justify-between gap-2">
+        <div><h1 className="text-xl font-semibold">Welcome back{record?.username ? `, ${record.username}` : ''}</h1><p className="text-sm text-neutral-500">Here's what's happening across your distribution business.</p></div>
+        {online && <LiveIndicator connected={connected} lastEventAt={lastEventAt} />}
+      </div>
       {showFilters && (
         <div className="space-y-2">
           <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Period">
@@ -194,5 +201,16 @@ function InventorySection({ branchId, from, to, canExport }: { branchId?: string
         </div>
       )
     }}</Section>
+  )
+}
+
+function LiveIndicator({ connected, lastEventAt }: { connected: boolean; lastEventAt: Date | null }) {
+  return (
+    <span role="status" title={lastEventAt ? `Last change received ${lastEventAt.toLocaleTimeString()}` : undefined}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${connected ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300' : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'}`}>
+      <span className={`size-1.5 rounded-full ${connected ? 'animate-pulse bg-green-600' : 'bg-neutral-500'}`} />
+      {connected ? 'Live' : 'Reconnecting…'}
+      {connected && lastEventAt && <span className="font-normal opacity-80">· updated {lastEventAt.toLocaleTimeString()}</span>}
+    </span>
   )
 }

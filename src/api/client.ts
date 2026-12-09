@@ -98,6 +98,14 @@ export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> 
   return body as T
 }
 
+/** Opens a server-sent event stream with the bearer header (EventSource cannot send one). The caller reads `res.body`. */
+export async function apiStream(path: string, signal: AbortSignal): Promise<Response> {
+  const headers: Record<string, string> = { Accept: 'text/event-stream' }
+  const token = hooks.getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  return fetch(`${API_BASE}${path}`, { headers, signal })
+}
+
 /** GET a binary document (PDF, export). Online only; throws ApiError like apiFetch. */
 export async function apiBlob(path: string, opts: { signal?: AbortSignal } = {}): Promise<Blob> {
   const headers: Record<string, string> = {}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { effectiveRoleId, matches, moduleGroups, roleNameProblem, roleUpdate, setMenus, toggleKey, userCreateBody, userProblems, userUpdateBody, type AdminUser, type PermissionModule, type Role, type UserValues } from './admin-api'
+import { permissionProblems, permissionUpdateBody, effectiveRoleId, matches, moduleGroups, roleNameProblem, roleUpdate, setMenus, toggleKey, userCreateBody, userProblems, userUpdateBody, type AdminUser, type PermissionModule, type Role, type UserValues } from './admin-api'
 
 const sale: PermissionModule = { key: 'sales', label: 'Sales', group: 'Sales', actions: [{ key: 'read', label: 'Read' }, { key: 'create', label: 'Create' }, { key: 'view_cp', label: 'CP', menu: 'View CP' }] }
 const cust: PermissionModule = { key: 'customers', label: 'Customers', group: 'Parties', actions: [{ key: 'read', label: 'Read' }] }
@@ -46,5 +46,13 @@ describe('roles and users (same rules as the web app)', () => {
     expect(matches('ali', 'Ali Hamza', undefined)).toBe(true)
     expect(matches('zz', 'Ali')).toBe(false)
     expect(matches('', 'x')).toBe(true)
+  })
+  it('validates a permission and always sends every editable field', () => {
+    const p = { key: 'users:read', name: 'View users', description: '', module: 'Users' }
+    expect(permissionProblems(p, 'create')).toEqual({})
+    expect(permissionProblems({ ...p, key: 'Users' }, 'create').key).toBe('Key must be like "module:action"')
+    expect(permissionProblems({ ...p, key: '' }, 'edit')).toEqual({})
+    expect(permissionProblems({ ...p, name: 'a', module: '' }, 'edit')).toEqual({ name: 'Name must be at least 2 characters', module: 'Module is required' })
+    expect(permissionUpdateBody(p)).toEqual({ name: 'View users', description: '', module: 'Users' })
   })
 })

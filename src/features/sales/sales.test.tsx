@@ -111,12 +111,13 @@ describe('New sale: the web rules', () => {
   it('completes online with the exact request the web sends (plus clientOpId) and no order booker for a plain user', async () => {
     const { calls } = await openApp('/sales/new', SELL, { ...base, 'POST /sales': () => posted() }, { heading: 'New Sale' })
     await addLine('2')
-    await userEvent.selectOptions(screen.getByLabelText('Payment status'), 'PAID')
-    expect(field('Amount paid').value).toBe('24.00')
+    // a non-admin cannot record payment on the form (as on the web): no Payment status / Amount paid, the order is booked unpaid
+    expect(screen.queryByLabelText('Payment status')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Amount paid')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     const b = calls[0].body as { items: unknown; clientOpId: string; orderBookerId?: string; customerId?: string } & Record<string, unknown>
-    expect(b).toMatchObject({ branchId: 'b1', paymentMethod: 'CASH', paymentStatus: 'PAID', amountPaid: 24 })
+    expect(b).toMatchObject({ branchId: 'b1', paymentMethod: 'CASH', paymentStatus: 'UNPAID', amountPaid: 0 })
     expect(b.orderBookerId).toBeUndefined()
     expect(b.customerId).toBeUndefined() // walk-in
     expect(b.items).toEqual([{ productId: 'p1', manualAllocations: [{ batchId: 'bA', quantity: 2 }], quantity: 2, unitPrice: 12 }])

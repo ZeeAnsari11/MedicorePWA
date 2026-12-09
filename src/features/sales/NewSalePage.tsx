@@ -259,6 +259,8 @@ export default function NewSalePage() {
 
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-neutral-300 p-3 dark:border-neutral-700">
         <div className="grid grid-cols-2 gap-3">
+          {/* Payment status and Amount paid are for admins; everyone else books the order unpaid (as on the web). */}
+          {isAdmin(record) && <>
           <label className="block text-sm">Payment status
             <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
               <option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option>
@@ -267,6 +269,7 @@ export default function NewSalePage() {
           <label className="block text-sm">Amount paid
             <input className={inputCls} type="number" step="0.01" min={0} value={amountPaid} readOnly={status !== 'PARTIAL'} onChange={(e) => setPartialAmount(e.target.value)} />
           </label>
+          </>}
           <label className="col-span-2 block text-sm">Remarks
             <input className={inputCls} placeholder="Optional" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>

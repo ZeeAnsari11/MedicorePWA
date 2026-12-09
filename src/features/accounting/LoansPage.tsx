@@ -1,0 +1,220 @@
+import { useMemo, useState } from 'react'
+import { ApiError } from '@/api/client'
+import { useAuth } from '@/auth/auth-store'
+import { can } from '@/auth/permissions'
+import { DataNotice } from '@/components/ui/DataNotice'
+import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { SearchSelect } from '@/components/ui/SearchSelect'
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
+import { useOnline } from '@/hooks/useOnline'
+import { invalidateApi } from '@/offline/invalidate'
+import { useApiQuery } from '@/offline/query'
+import { performWrite } from '@/offline/write'
+import { useBranchChoice, useBranchScope } from '../shared/branch'
+import { dateWiseRows, FUNDS_LABEL, loanTotals, paymentProblem, type FundsAccount, type Lender } from './loans-api'
+
+const money = (n: number) => n.toFixed(0)
+const todayIso = () => new Date().toISOString().slice(0, 10)
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString()
+const errText = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error).message)
+
+function Funds({ label, value, onChange }: { label: string; value: FundsAccount; onChange: (v: FundsAccount) => void }) {
+  return <label className="block text-sm">{label}<select className={inputCls} value={value} onChange={(e) => onChange(e.target.value as FundsAccount)}><option value="CASH">Cash</option><option value="BANK">Bank</option></select></label>
+}
+
+export function LoansPage() {
+  const { record } = useAuth()
+  const scope = useBranchScope()
+  const canCreate = can(record, 'acc_loans:create')
+  const q = useApiQuery<Lender[]>('/accounting/lenders', scope ? { branchId: scope } : undefined)
+  const [search, setSearch] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [paying, setPaying] = useState<Lender | null>(null)
+  const [viewingKey, setViewingKey] = useState<string | null>(null)
+  const branchName = (id: string) => (record?.branches ?? []).find((b) => b.id === id)?.name ?? ''
+  const lenders = q.data ?? []
+  const shown = useMemo(() => { const t = search.trim().toLowerCase(); return lenders.filter((l) => !t || l.name.toLowerCase().includes(t) || branchName(l.branchId).toLowerCase().includes(t)) }, [lenders, search]) // eslint-disable-line react-hooks/exhaustive-deps
+  const t = loanTotals(shown)
+  const viewing = lenders.find((l) => l.key === viewingKey) ?? null
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-start justify-between gap-2">
+        <div><h1 className="text-xl font-semibold">Loans</h1><p className="text-sm text-neutral-500">Money you borrowed from each lender, what you have paid back, and what is left.</p></div>
+        {canCreate && <button className={btnPrimary} onClick={() => setAdding(true)}>Record Loan</button>}
+      </div>
+      <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
+      {q.error && !q.data ? <ErrorState title="Failed to load loans" detail={q.error.message} onRetry={() => void q.refresh()} />
+        : q.loading && !q.data ? <LoadingState />
+        : (
+          <>
+            <dl className="grid grid-cols-2 gap-2 xl:grid-cols-5">
+              {([['Lenders', String(t.lenders)], ['Total borrowed', money(t.borrowed)], ['Paid', money(t.paid)], ['Remaining', money(t.remaining), 'Owed (Loans Payable)'], ['Interest paid', money(t.interest), 'Shown in Profit & Loss']] as [string, string, string?][]).map(([k, v, h]) => <div key={k} className={cardCls}><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-lg font-semibold tabular-nums">{v}</dd>{h && <p className="text-xs text-neutral-500">{h}</p>}</div>)}
+            </dl>
+            <input className={inputCls} type="search" aria-label="Search lenders" placeholder="Search lenders..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            {shown.length === 0 ? <EmptyState title="No loans yet. Use Record Loan." /> : (
+              <ul className="space-y-2">
+                {shown.map((l) => (
+                  <li key={l.key} className={cardCls}>
+                    <button className="block w-full text-left" onClick={() => setViewingKey(l.key)}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0"><p className="font-medium">{l.name}</p><p className="text-neutral-500">{branchName(l.branchId)} · {l.loanCount} loan{l.loanCount === 1 ? '' : 's'}</p><p className="text-xs text-neutral-500">Borrowed {money(l.totalBorrowed)} · Paid {money(l.principalRepaid)} · Interest {money(l.interestPaid)}</p></div>
+                        <div className="text-right"><b className="tabular-nums">{money(l.outstanding)}</b><p className="text-xs text-neutral-500">{l.status}</p></div>
+                      </div>
+                    </button>
+                    {l.outstanding > 0.005 && <button className={`${btn} mt-2`} disabled={!canCreate} onClick={() => setPaying(l)}>Record payment</button>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      {adding && <NewLoan defaultBranchId={scope} onClose={() => setAdding(false)} />}
+      {viewing && <LenderDetail lender={viewing} branchName={branchName} canPay={canCreate} onClose={() => setViewingKey(null)} onPay={(l) => { setViewingKey(null); setPaying(l) }} />}
+      {paying && <Pay lender={paying} onClose={() => setPaying(null)} />}
+    </section>
+  )
+}
+
+function NewLoan({ defaultBranchId, onClose }: { defaultBranchId: string | null; onClose: () => void }) {
+  const { record } = useAuth()
+  const online = useOnline()
+  const bc = useBranchChoice()
+  const main = (record?.branches ?? []).find((b) => b.isMain && b.isActive) ?? bc.active[0]
+  const [picked, setPicked] = useState(defaultBranchId ?? '')
+  const branchId = bc.lockedBranchId ?? (picked || main?.id || '')
+  const lenders = useApiQuery<Lender[]>('/accounting/lenders')
+  const [lender, setLender] = useState('')
+  const [newLender, setNewLender] = useState<string | null>(null)
+  const [principal, setPrincipal] = useState('')
+  const [loanDate, setLoanDate] = useState(todayIso())
+  const [method, setMethod] = useState<FundsAccount>('CASH')
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // A lender belongs to one branch: only the chosen branch's lenders are offered.
+  const branchLenders = (lenders.data ?? []).filter((l) => l.branchId === branchId)
+  const canSave = !!branchId && lender.trim() !== '' && Number(principal) > 0
+
+  const save = async () => {
+    setBusy(true); setError(null)
+    try {
+      await performWrite({ label: `Loan ${money(Number(principal))} from ${lender.trim()}`, type: 'loans.create', entity: 'loans', replaySafe: false, request: { method: 'POST', path: '/accounting/loans', body: { branchId, lender: lender.trim(), principal: Number(principal), loanDate, method, notes: notes.trim() || undefined } } })
+      invalidateApi(); onClose()
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+  return (
+    <Modal title="Record a Loan" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSave || busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Record Loan'}</button></>}>
+      <p className="text-sm text-neutral-500">Money you borrowed. It goes into Cash or Bank and is owed as Loans Payable.</p>
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {!online && <p className="text-xs text-neutral-500">Recording a loan needs a connection.</p>}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="block text-sm">Branch
+          {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => { setPicked(e.target.value); setLender('') }}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</select>}
+        </label>
+        <div className="text-sm">Lender
+          <SearchSelect label="Lender" value={lender} options={branchLenders.map((l) => ({ value: l.name, label: l.name }))} onChange={setLender} disabled={!branchId} placeholder={branchLenders.length ? 'Select lender' : 'Add one with "New lender"'} />
+          <button type="button" className="mt-1 text-xs text-teal-700 underline dark:text-teal-300" onClick={() => setNewLender('')}>+ New lender</button>
+        </div>
+        <label className="block text-sm">Amount borrowed<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" value={principal} onChange={(e) => setPrincipal(e.target.value)} /></label>
+        <Funds label="Received in" value={method} onChange={setMethod} />
+        <label className="block text-sm">Date<input className={inputCls} type="date" value={loanDate} onChange={(e) => setLoanDate(e.target.value)} /></label>
+        <label className="block text-sm">Notes<input className={inputCls} placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+      </div>
+      {newLender !== null && <NewLender branchId={branchId} initialName={newLender} onClose={() => setNewLender(null)} onCreated={(name) => { setLender(name); setNewLender(null) }} />}
+    </Modal>
+  )
+}
+
+/** Quick-create over the Record Loan form. */
+function NewLender({ branchId, initialName, onClose, onCreated }: { branchId: string; initialName: string; onClose: () => void; onCreated: (name: string) => void }) {
+  const online = useOnline()
+  const [name, setName] = useState(initialName)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const save = async () => {
+    setBusy(true); setError(null)
+    try {
+      const r = await performWrite<{ name: string }>({ label: `Lender ${name.trim()}`, type: 'lenders.create', entity: 'lenders', replaySafe: false, request: { method: 'POST', path: '/accounting/lenders', body: { name: name.trim(), branchId } } })
+      invalidateApi(); onCreated(r.status === 'done' ? r.data.name : name.trim())
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+  return (
+    <Modal title="New lender" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={name.trim() === '' || busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Create lender'}</button></>}>
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      <label className="block text-sm">Name<input className={inputCls} autoFocus placeholder="Bank or person" value={name} onChange={(e) => setName(e.target.value)} /></label>
+    </Modal>
+  )
+}
+
+/** One lender: every loan taken, every payment made, what is left, and a statement for any dates. */
+function LenderDetail({ lender, branchName, canPay, onClose, onPay }: { lender: Lender; branchName: (id: string) => string; canPay: boolean; onClose: () => void; onPay: (l: Lender) => void }) {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [statement, setStatement] = useState(false)
+  const rows = dateWiseRows([lender], from || undefined, to || undefined)
+  return (
+    <Modal title={`${lender.name} · ${branchName(lender.branchId)}`} onClose={onClose} wide footer={<><button className={btn} onClick={onClose}>Close</button>{lender.outstanding > 0.005 && <button className={btnPrimary} disabled={!canPay} onClick={() => onPay(lender)}>Record payment</button>}</>}>
+      <dl className="grid grid-cols-2 gap-2">
+        {([['Total borrowed', lender.totalBorrowed, `${lender.loanCount} loan${lender.loanCount === 1 ? '' : 's'}`], ['Paid', lender.principalRepaid], ['Interest paid', lender.interestPaid], ['Remaining', lender.outstanding]] as [string, number, string?][]).map(([k, v, h]) => <div key={k} className={cardCls}><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-lg font-semibold tabular-nums">{money(v)}</dd>{h && <p className="text-xs text-neutral-500">{h}</p>}</div>)}
+      </dl>
+      <h3 className="text-sm font-semibold">Loans taken</h3>
+      <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-300 text-sm dark:divide-neutral-800 dark:border-neutral-700">
+        {lender.loans.length === 0 && <li className="px-3 py-2 text-neutral-500">No loans yet.</li>}
+        {lender.loans.map((l) => <li key={l.id} className="flex justify-between gap-2 px-3 py-2"><span>{fmtDate(l.loanDate)} · {FUNDS_LABEL[l.method]}{l.notes ? ` · ${l.notes}` : ''}</span><b className="tabular-nums">{money(l.principal)}</b></li>)}
+      </ul>
+      <h3 className="text-sm font-semibold">Payments made</h3>
+      <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-300 text-sm dark:divide-neutral-800 dark:border-neutral-700">
+        {lender.payments.length === 0 && <li className="px-3 py-2 text-neutral-500">No payments yet.</li>}
+        {lender.payments.map((p) => <li key={p.id} className="flex justify-between gap-2 px-3 py-2"><span>{fmtDate(p.date)} · {FUNDS_LABEL[p.method]}{p.interest > 0 ? ` · interest ${money(p.interest)}` : ''}{p.notes ? ` · ${p.notes}` : ''}</span><b className="tabular-nums">{money(p.principal)}</b></li>)}
+      </ul>
+      <button className={btn} onClick={() => setStatement((s) => !s)}>{statement ? 'Hide statement' : 'Statement by date'}</button>
+      {statement && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <input className={inputCls} type="date" aria-label="From date" max={to || undefined} value={from} onChange={(e) => setFrom(e.target.value)} />
+            <input className={inputCls} type="date" aria-label="To date" min={from || undefined} value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+          <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-300 text-sm dark:divide-neutral-800 dark:border-neutral-700">
+            {rows.length === 0 && <li className="px-3 py-2 text-neutral-500">Nothing in these dates.</li>}
+            {rows.map((r, i) => <li key={i} className="flex justify-between gap-2 px-3 py-2"><span>{r.date} · {r.type}{r.borrowed ? ` · borrowed ${money(r.borrowed)}` : ''}{r.paid ? ` · paid ${money(r.paid)}` : ''}{r.interest ? ` · interest ${money(r.interest)}` : ''}</span><b className="tabular-nums">{money(r.balance)}</b></li>)}
+          </ul>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+/** A payment to a lender; it clears their oldest loans first. */
+function Pay({ lender, onClose }: { lender: Lender; onClose: () => void }) {
+  const online = useOnline()
+  const [principal, setPrincipal] = useState('')
+  const [interest, setInterest] = useState('')
+  const [date, setDate] = useState(todayIso())
+  const [method, setMethod] = useState<FundsAccount>('CASH')
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const problem = paymentProblem(lender.outstanding, Number(principal) || 0, Number(interest) || 0)
+  const save = async () => {
+    setBusy(true); setError(null)
+    try {
+      await performWrite({ label: `Payment to ${lender.name}`, type: 'lenders.pay', entity: 'lenders', replaySafe: false, request: { method: 'POST', path: '/accounting/lenders/payments', body: { lender: lender.name, branchId: lender.branchId, date, principal: Number(principal) || 0, interest: Number(interest) || 0, method, notes: notes.trim() || undefined } } })
+      invalidateApi(); onClose()
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+  return (
+    <Modal title={`Record payment to ${lender.name}`} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={problem !== null || busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Record payment'}</button></>}>
+      <p className="text-sm text-neutral-500">Remaining: {money(lender.outstanding)}. The payment clears the oldest loans first; interest is an expense.</p>
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {!online && <p className="text-xs text-neutral-500">Recording a payment needs a connection.</p>}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="block text-sm">Amount paid<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" value={principal} onChange={(e) => setPrincipal(e.target.value)} />{problem === 'too-much' && <span className="text-xs text-red-600">More than is remaining.</span>}</label>
+        <label className="block text-sm">Interest paid<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" placeholder="0" value={interest} onChange={(e) => setInterest(e.target.value)} /></label>
+        <Funds label="Paid from" value={method} onChange={setMethod} />
+        <label className="block text-sm">Date<input className={inputCls} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="block text-sm sm:col-span-2">Notes<input className={inputCls} placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+      </div>
+    </Modal>
+  )
+}

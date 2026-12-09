@@ -21,6 +21,7 @@ import { AccountingOverviewPage, GeneralReceiptsPage } from '@/features/accounti
 import { ReturnsPage } from '@/features/accounting/ReturnsPage'
 import { BalanceSheetPage, CashFlowPage, ProfitLossPage } from '@/features/accounting/ReportsPages'
 import { FixedAssetsPage } from '@/features/accounting/AssetsPage'
+import { LoansPage } from '@/features/accounting/LoansPage'
 import InventoryPage from '@/features/inventory/InventoryPage'
 import EditPurchasePage from '@/features/purchases/EditPurchasePage'
 import NewPurchasePage from '@/features/purchases/NewPurchasePage'
@@ -84,6 +85,7 @@ export const routes: RouteObject[] = [
       { path: 'accounting/balance-sheet', element: guarded(['acc_balance_sheet:read'], <BalanceSheetPage />) },
       { path: 'accounting/profit-loss', element: guarded(['acc_profit_loss:read'], <ProfitLossPage />) },
       { path: 'accounting/assets', element: guarded(['acc_assets:read'], <FixedAssetsPage />) },
+      { path: 'accounting/loans', element: guarded(['acc_loans:read'], <LoansPage />) },
       { path: 'inventory', element: guarded(['inventory:read'], <InventoryPage />) },
       { path: 'customers', element: guarded(['customers:read', 'sales:create'], <CustomersPage />) },
       { path: 'more', element: <MorePage /> },

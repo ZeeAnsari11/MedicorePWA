@@ -32,16 +32,18 @@ export default function MorePage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-xl font-semibold">More</h1>
+      <div><h1 className="text-xl font-semibold">Settings</h1><p className="text-sm text-neutral-500">Your account and workspace details.</p></div>
 
       {record && (
         <div>
-          <h2 className="mb-2 text-sm font-medium text-neutral-500">Account</h2>
-          <div className={`${card} space-y-1`}>
-            <p className="font-medium">{record.fullName ?? record.username}</p>
-            <p className="text-neutral-500">
-              {record.username} · {admin ? 'Administrator' : 'User'}
-            </p>
+          <h2 className="mb-2 text-sm font-medium text-neutral-500">Profile</h2>
+          <div className={`${card} space-y-2`}>
+            {([['Username', record.username, false], ['Role', admin ? 'TENANT_SUPER_ADMIN' : 'TENANT_USER', false], ['Tenant ID', record.tenantId ?? '—', true]] as const).map(([label, value, mono]) => (
+              <div key={label} className="flex items-center justify-between border-b border-neutral-200 pb-2 last:border-0 last:pb-0 dark:border-neutral-800">
+                <span className="text-neutral-500">{label}</span>
+                <span className={mono ? 'break-all pl-4 font-mono text-xs' : 'font-medium'}>{value}</span>
+              </div>
+            ))}
           </div>
           {admin && activeBranches.length > 1 && (
             <label className="mt-3 block text-sm">
@@ -65,7 +67,7 @@ export default function MorePage() {
               Lock now
             </button>
             <button className="min-h-11 flex-1 rounded-lg bg-neutral-900 text-sm text-white dark:bg-neutral-100 dark:text-neutral-900" onClick={() => setSigningOut(true)}>
-              Sign out
+              Log out
             </button>
           </div>
         </div>

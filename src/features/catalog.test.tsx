@@ -321,7 +321,7 @@ describe('Vendor products', () => {
 
 describe('Menu and branch picker', () => {
   it('the slide-out menu lists only screens the user may open and routes unbuilt ones to placeholders', async () => {
-    await openApp('/more', ['products:read', 'customers:read', 'sales:read', 'acc_payments:read'], {}, { heading: 'More' })
+    await openApp('/more', ['products:read', 'customers:read', 'sales:read', 'acc_payments:read'], {}, { heading: 'Settings' })
     await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
     const menu = await screen.findByRole('navigation', { name: 'All screens' })
     expect(await within(menu).findByRole('link', { name: 'Products' })).toHaveAttribute('href', '/products')

@@ -137,7 +137,7 @@ describe('sign out never silently discards unsynced work', () => {
       for (let i = 0; i < 3; i++) await authStore.db()!.outbox.add(makeOp())
     })
 
-    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
     const dialog = await screen.findByRole('dialog', { name: 'Sign out' })
     expect(dialog).toHaveTextContent('3 change(s)')
     expect(within(dialog).queryByRole('button', { name: /remove local data/ })).not.toBeInTheDocument()
@@ -154,7 +154,7 @@ describe('sign out never silently discards unsynced work', () => {
     mount('/more')
     await signIn(user)
     await user.click(await screen.findByRole('button', { name: 'Skip for now' }))
-    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
     await user.click(await screen.findByRole('button', { name: /remove local data/ }))
     await vi.waitFor(() => expect(authStore.get().record).toBeNull())
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()

@@ -303,3 +303,13 @@ describe('outbox mirror and storage failures', () => {
     expect(readRegistry()?.dbName).toBe(name) // pointer kept so a later, updated build finds it
   })
 })
+
+describe('visibleBranches', () => {
+  const all = [{ id: 'a', name: 'Main', code: 'M', isMain: true, isActive: true }, { id: 'b', name: 'B2', code: 'B', isMain: false, isActive: true }]
+  it('an admin sees every branch, a branch user only their own', async () => {
+    const { visibleBranches } = await import('./auth-store')
+    expect(visibleBranches({ tenantRole: 'TENANT_SUPER_ADMIN', branchId: undefined }, all)).toHaveLength(2)
+    expect(visibleBranches({ tenantRole: 'TENANT_USER', branchId: 'a' }, all).map((b) => b.id)).toEqual(['a'])
+    expect(visibleBranches({ tenantRole: 'TENANT_USER', branchId: undefined }, all)).toEqual([])
+  })
+})

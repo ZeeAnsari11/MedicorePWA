@@ -100,6 +100,11 @@ async function fetchBranches(token: string): Promise<BranchLite[]> {
   }
 }
 
+/** Admins see every branch; a branch user sees only their own (so forms can name it and lock to it). */
+export function visibleBranches(me: Pick<MeResponse, 'branchId' | 'tenantRole' | 'systemRole'> & { permissions?: string[] }, all: BranchLite[]): BranchLite[] {
+  return isAdmin({ permissions: [], ...me }) ? all : all.filter((b) => b.id === me.branchId)
+}
+
 function defaultBranchSelection(branches: BranchLite[], previous: string | null): string | null {
   const active = branches.filter((b) => b.isActive)
   if (active.length === 1) return active[0].id // admin with one branch is pinned to it
@@ -231,7 +236,7 @@ export const authStore = {
     }
 
     if (!db) db = await openDb(nextName)
-    const branches = isAdmin(me) ? await fetchBranches(res.accessToken) : []
+    const branches = visibleBranches(me, await fetchBranches(res.accessToken))
     const record = toRecord(me, branches, sameUser ? prev : null)
     await persistRecord(record)
     writeRegistry({ dbName: nextName, tenantId: me.tenantId, userId: me.userId, username: me.username })
@@ -255,8 +260,8 @@ export const authStore = {
     if (!state.token || !state.record) return
     const me = await apiFetch<MeResponse>('/auth/me', { signal })
     // If the branch list can't be fetched, keep the cached one rather than dropping it.
-    const fetched = isAdmin(me) ? await fetchBranches(state.token) : []
-    const branches = fetched.length ? fetched : isAdmin(me) ? state.record.branches : []
+    const fetched = visibleBranches(me, await fetchBranches(state.token))
+    const branches = fetched.length ? fetched : state.record.branches
     const record = toRecord(me, branches, state.record)
     await persistRecord(record)
     commit({ record })

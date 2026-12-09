@@ -23,6 +23,7 @@ import { BalanceSheetPage, CashFlowPage, ProfitLossPage } from '@/features/accou
 import { FixedAssetsPage } from '@/features/accounting/AssetsPage'
 import { LoansPage } from '@/features/accounting/LoansPage'
 import { ClaimDetailPage, ClaimReportPage, ClaimsListPage } from '@/features/claims/ClaimsPages'
+import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import InventoryPage from '@/features/inventory/InventoryPage'
 import EditPurchasePage from '@/features/purchases/EditPurchasePage'
 import NewPurchasePage from '@/features/purchases/NewPurchasePage'
@@ -42,7 +43,7 @@ import Shell from './Shell'
 /** Home needs dashboard:read; otherwise send the user to the first screen they may open. */
 function HomeRoute() {
   const { record } = useAuth()
-  if (can(record, 'dashboard:read')) return <ModulePlaceholder title="Home" />
+  if (can(record, 'dashboard:read')) return <DashboardPage />
   const first = primaryNav.find((i) => i.requires && i.to !== '/' && can(record, i.requires))
   if (first) return <Navigate to={first.to} replace />
   if (!hasAnyModule(record)) {

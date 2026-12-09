@@ -6,7 +6,7 @@
 export type ModuleEntry = { to: string; label: string; group: string; anyOf?: string[]; built: boolean }
 
 export const MODULES: ModuleEntry[] = [
-  { to: '/', label: 'Dashboard', group: 'Overview', anyOf: ['dashboard:read'], built: false },
+  { to: '/', label: 'Dashboard', group: 'Overview', anyOf: ['dashboard:read'], built: true },
   { to: '/accounting', label: 'Accounting', group: 'Accounting', anyOf: ['acc_overview:read'], built: true },
   { to: '/accounting/customer-ledger', label: 'Customer Ledger', group: 'Accounting', anyOf: ['acc_customer_ledger:read'], built: true },
   { to: '/accounting/vendor-ledger', label: 'Vendor Ledger', group: 'Accounting', anyOf: ['acc_vendor_ledger:read'], built: true },

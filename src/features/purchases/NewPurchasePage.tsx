@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { DataNotice } from '@/components/ui/DataNotice'
@@ -15,7 +15,7 @@ import { useBranchChoice } from '../shared/branch'
 import type { Vendor } from '../vendors/VendorsPage'
 import type { Purchase } from './api'
 import {
-  branchCpPercent, buildPriceRows, cpPercentFor, EMPTY_DRAFT, lineTotal, mergeIdenticalLines, priceHint, todayIso, validateEntry,
+  branchCpPercent, buildPriceRows, cpPercentFor, editProblem, EMPTY_DRAFT, isBatchMove, linesFromPurchase, lineTotal, mergeIdenticalLines, priceHint, todayIso, validateEntry,
   type EntryDraft, type PriceChangeRow, type PurchaseLine,
 } from './lines'
 
@@ -25,28 +25,31 @@ type BranchCfg = { id: string; cpPercentEnabled?: boolean; cpPercent?: number }
 type PriceChange = { productName: string; oldPurchasePrice: number; newPurchasePrice: number }
 
 /** New Purchase: the web app's screen and rules. Receiving a purchase puts stock in at once, so it needs a connection. */
-export default function NewPurchasePage() {
+export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purchase } = {}) {
+  const nav = useNavigate()
+  const isEdit = !!editPurchase
   const { record } = useAuth()
   const online = useOnline()
   const bc = useBranchChoice()
 
   // The purchase's branch is the form's own field: locked for branch users, the main branch by default for admins.
-  const [picked, setPicked] = useState('')
+  const [picked, setPicked] = useState(editPurchase?.branchId ?? '')
   const main = (record?.branches ?? []).find((b) => b.isMain && b.isActive) ?? bc.active[0]
-  const branchId = bc.lockedBranchId ?? (picked || main?.id || '')
+  const branchId = editPurchase?.branchId ?? bc.lockedBranchId ?? (picked || main?.id || '')
   const branchScope = branchId || null
 
   const branches = useApiQuery<BranchCfg[]>('/branches')
   const vendors = useApiQuery<Vendor[]>('/vendors', undefined, { branch: branchScope })
   const products = useApiQuery<ProductRow[]>('/products', undefined, { branch: branchScope })
 
-  const [vendorId, setVendorId] = useState('')
-  const [invoiceNo, setInvoiceNo] = useState('')
-  const [date, setDate] = useState(todayIso())
-  const [rateBasis, setRateBasis] = useState<'TP' | 'CP'>('TP')
+  const [vendorId, setVendorId] = useState(editPurchase?.vendorId ?? '')
+  const [invoiceNo, setInvoiceNo] = useState(editPurchase?.vendorInvoiceNumber ?? '')
+  const [date, setDate] = useState((editPurchase?.purchaseDate ?? todayIso()).slice(0, 10))
+  const [rateBasis, setRateBasis] = useState<'TP' | 'CP'>(editPurchase?.rateBasis ?? 'TP')
   const [status, setStatus] = useState<PaymentStatus>('UNPAID')
   const [partialAmount, setPartialAmount] = useState('')
-  const [lines, setLines] = useState<PurchaseLine[]>([])
+  const [lines, setLines] = useState<PurchaseLine[]>(() => (editPurchase ? linesFromPurchase(editPurchase.items) : []))
+  const [pendingMove, setPendingMove] = useState(false)
   const [draft, setDraft] = useState<EntryDraft>(EMPTY_DRAFT)
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [attempted, setAttempted] = useState(false)
@@ -76,13 +79,13 @@ export default function NewPurchasePage() {
   const last = lastPrice.data?.find((r) => r.productId === draft.productId)?.price
 
   // An advance paid to this vendor can pay this bill; the user is always asked (online only; the server decides how much).
-  const advance = useApiQuery<{ advanceBalance: number }>(vendorId && branchId ? `/purchases/vendor-advance/${vendorId}` : null, { branchId }, { branch: branchScope })
+  const advance = useApiQuery<{ advanceBalance: number }>(!isEdit && vendorId && branchId ? `/purchases/vendor-advance/${vendorId}` : null, { branchId }, { branch: branchScope })
   const mine = choice.vendor === vendorId
   const applyAdvance = mine && choice.apply
   const advanceDeclined = mine && choice.declined
   const advBalance = advance.data?.advanceBalance ?? 0
   const advOffer = Math.min(advBalance, grandTotal)
-  const advOffered = online && advBalance > 0.005 && advOffer > 0.005
+  const advOffered = !isEdit && online && advBalance > 0.005 && advOffer > 0.005
 
   const set = (patch: Partial<EntryDraft>) => setDraft((d) => ({ ...d, ...patch }))
   const clearEntry = () => { setDraft(EMPTY_DRAFT); setAttempted(false); setEditingKey(null); setConfirmNoCp(false) }
@@ -122,7 +125,9 @@ export default function NewPurchasePage() {
       discountPercent: draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
       taxPercent: draft.taxPercent === '' ? undefined : Number(draft.taxPercent),
     }
-    const next = editingKey && lines.some((l) => l.key === editingKey) ? lines.map((l) => (l.key === editingKey ? line : l)) : [...lines, line]
+    // The edited line keeps what ties it to its current batch (unless the product itself changed).
+    const withSource = (old: PurchaseLine): PurchaseLine => (old.productId === line.productId ? { ...line, sourceBatchId: old.sourceBatchId, sourceBatchNumber: old.sourceBatchNumber, sourceQuantity: old.sourceQuantity, soldQuantity: old.soldQuantity } : line)
+    const next = editingKey && lines.some((l) => l.key === editingKey) ? lines.map((l) => (l.key === editingKey ? withSource(l) : l)) : [...lines, line]
     const merged = mergeIdenticalLines(next.map((l) => ({ ...l })))
     if (merged.length < next.length) setNotice('Added to the identical line already in the list')
     setLines(merged)
@@ -175,9 +180,46 @@ export default function NewPurchasePage() {
     }
   }
 
+  const saveEdit = async () => {
+    if (!editPurchase || saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      await performWrite({
+        label: `Edit purchase ${editPurchase.purchaseNumber}`, type: 'purchases.update', entity: 'purchases', replaySafe: false,
+        request: {
+          method: 'PATCH', path: `/purchases/${editPurchase.id}`,
+          body: {
+            rateBasis, vendorId, vendorInvoiceNumber: invoiceNo.trim() || undefined, purchaseDate: date,
+            items: lines.map((l) => ({
+              productId: l.productId, batchNumber: l.batchNumber, expiryDate: l.expiryDate, quantity: l.quantity, bonusQuantity: l.bonusQuantity,
+              purchasePrice: l.purchasePrice, sellingPrice: l.sellingPrice, discountPercent: l.discountPercent, taxPercent: l.taxPercent, sourceBatchId: l.sourceBatchId,
+            })),
+          },
+        },
+      })
+      invalidateApi()
+      nav('/purchases')
+    } catch (e) {
+      const msg = e instanceof ApiError ? e.message : (e as Error).message
+      setError(msg)
+      // A locked purchase (a payment landed meanwhile) goes back to the list; a batch conflict keeps the form so it can be fixed.
+      if (e instanceof ApiError && e.status === 409 && /locked/i.test(e.message)) nav('/purchases')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const complete = () => {
     if (!vendorId) return setError('Select a vendor before receiving this purchase.')
     setError(null)
+    if (isEdit) {
+      const problem = editProblem(lines)
+      if (problem) return setError(problem)
+      // Moving part of a batch needs the user's acknowledgement first.
+      if (lines.some(isBatchMove)) return setPendingMove(true)
+      return void saveEdit()
+    }
     const rows = buildPriceRows(lines, activeLinks, new Map(scoped.map((p) => [p.id, p.name])))
     if (rows.length > 0) return setPriceRows(rows)
     void submit()
@@ -190,19 +232,19 @@ export default function NewPurchasePage() {
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">New Purchase</h1>
-          <p className="text-sm text-neutral-500">{branchId ? `Receiving into ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Receiving stock'}</p>
+          <h1 className="text-xl font-semibold">{isEdit ? `Edit ${editPurchase!.purchaseNumber}` : 'New Purchase'}</h1>
+          <p className="text-sm text-neutral-500">{isEdit ? `${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} · unpaid purchases can be edited until a payment or return exists` : branchId ? `Receiving into ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Receiving stock'}</p>
         </div>
-        <Link className={btn} to="/purchases">Back</Link>
+        <Link className={btn} to="/purchases">{isEdit ? 'Cancel' : 'Back'}</Link>
       </div>
-      {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">You are offline. Receiving a purchase puts stock in at once, so it needs a connection; you can still prepare the lines.</p>}
+      {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">You are offline. Receiving or changing a purchase moves stock at once, so it needs a connection; you can still prepare the lines.</p>}
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
       {notice && <p role="status" className="rounded-lg bg-teal-50 p-2 text-sm text-teal-900 dark:bg-teal-900/30 dark:text-teal-100">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Branch *
-          {bc.lockedBranchId ? (
+          {bc.lockedBranchId || isEdit ? (
             <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} />
           ) : (
             <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => changeBranch(e.target.value)}>
@@ -221,7 +263,7 @@ export default function NewPurchasePage() {
           <input className={inputCls} type="date" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <label className="block text-sm">Rate is
-          <select className={inputCls} aria-label="Rate basis" value={rateBasis} onChange={(e) => setRateBasis(e.target.value as 'TP' | 'CP')} disabled={lines.length > 0}>
+          <select className={inputCls} aria-label="Rate basis" value={rateBasis} onChange={(e) => setRateBasis(e.target.value as 'TP' | 'CP')} disabled={lines.length > 0 && !isEdit}>
             <option value="TP">TP (trade price)</option><option value="CP">CP (cost price)</option>
           </select>
         </label>
@@ -294,7 +336,7 @@ export default function NewPurchasePage() {
       )}
 
       <div className={`${cardCls} space-y-2`}>
-        <div className="grid grid-cols-2 gap-2">
+        {!isEdit && <div className="grid grid-cols-2 gap-2">
           <label className="block text-sm">Payment status
             <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
               <option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option>
@@ -303,11 +345,11 @@ export default function NewPurchasePage() {
           <label className="block text-sm">Amount paid
             <input className={inputCls} type="number" inputMode="decimal" min={0} readOnly={status !== 'PARTIAL'} value={amountPaid} onChange={(e) => setPartialAmount(e.target.value)} />
           </label>
-        </div>
+        </div>}
         {advOffered && <p className="text-xs text-neutral-500">{vendorOptions.find((v) => v.value === vendorId)?.label} has an advance of {money(advBalance)}; you are asked about using it when you receive.</p>}
         <div className="flex items-center justify-between">
           <p className="text-sm">Grand total <b className="tabular-nums">{money(grandTotal)}</b></p>
-          <button className={btnPrimary} disabled={saving || !online || lines.length === 0 || !branchId} onClick={complete}>{saving ? 'Receiving…' : 'Receive purchase'}</button>
+          <button className={btnPrimary} disabled={saving || !online || lines.length === 0 || !branchId} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Receiving…') : isEdit ? 'Save changes' : 'Receive purchase'}</button>
         </div>
       </div>
 
@@ -337,6 +379,15 @@ export default function NewPurchasePage() {
               <p className="text-neutral-500">Vendor price: {r.oldPrice} → {r.newPrice}</p>
             </div>
           ))}
+        </Modal>
+      )}
+      {pendingMove && (
+        <Modal title="Batch change" onClose={() => setPendingMove(false)} footer={<><button className={btn} onClick={() => setPendingMove(false)}>Cancel</button><button className={btnPrimary} disabled={saving} onClick={() => { setPendingMove(false); void saveEdit() }}>I acknowledge, save</button></>}>
+          <div className="space-y-2 text-sm">
+            {lines.filter(isBatchMove).map((l) => (
+              <p key={l.key}><b>{l.productName}</b>: {l.soldQuantity} of {l.sourceQuantity} units of batch <b>{l.sourceBatchNumber}</b> are already sold, so they stay on that batch. Only the remaining {l.quantity + (l.bonusQuantity ?? 0) - (l.soldQuantity ?? 0)} move to batch <b>{l.batchNumber}</b>. The purchase will show two rows for this product.</p>
+            ))}
+          </div>
         </Modal>
       )}
       {advancePrompt && (

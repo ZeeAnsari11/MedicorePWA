@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { branchCpPercent, buildPriceRows, cpPercentFor, EMPTY_DRAFT, lineTotal, mergeIdenticalLines, priceHint, validateEntry, type PurchaseLine } from './lines'
+import { branchCpPercent, buildPriceRows, cpPercentFor, editProblem, EMPTY_DRAFT, isBatchMove, linesFromPurchase, lineTotal, mergeIdenticalLines, priceHint, validateEntry, type PurchaseLine } from './lines'
 
 const line = (over: Partial<PurchaseLine> = {}): PurchaseLine => ({
   key: 'a', productId: 'p1', productName: 'Panadol', batchNumber: 'B1', expiryDate: '2030-01-31', quantity: 10, purchasePrice: 100, sellingPrice: 100, ...over,
@@ -37,5 +37,19 @@ describe('purchase lines (same rules as the web app)', () => {
   it('lists only price decreases against the vendor link, by the highest rate entered', () => {
     const rows = buildPriceRows([line({ purchasePrice: 80 }), line({ key: 'z', purchasePrice: 95 }), line({ key: 'y', productId: 'p2', purchasePrice: 120 })], [{ productId: 'p1', purchasePrice: 100 }, { productId: 'p2', purchasePrice: 100 }], new Map([['p1', 'Panadol'], ['p2', 'Brufen']]))
     expect(rows).toEqual([{ productId: 'p1', name: 'Panadol', oldPrice: 100, newPrice: 95 }])
+  })
+
+  it('edit: quantity cannot drop below what is sold, and a fully sold batch cannot move', () => {
+    const sold = line({ sourceBatchId: 'b1', sourceBatchNumber: 'B1', sourceQuantity: 10, soldQuantity: 6, quantity: 5 })
+    expect(editProblem([sold])).toBe('Panadol: 6 units of batch "B1" are already sold, so the quantity cannot go below that.')
+    const moved = line({ sourceBatchId: 'b1', sourceBatchNumber: 'B1', sourceQuantity: 10, soldQuantity: 10, batchNumber: 'B2' })
+    expect(isBatchMove(moved)).toBe(true)
+    expect(editProblem([moved])).toBe('Panadol: all units of batch "B1" are already sold, so its batch cannot be changed.')
+    expect(editProblem([line({ sourceBatchId: 'b1', sourceBatchNumber: 'B1', sourceQuantity: 10, soldQuantity: 4, batchNumber: 'B2' })])).toBeNull()
+  })
+
+  it('edit: lines from a purchase remember their batch, paid plus bonus units, and sold units', () => {
+    const [l] = linesFromPurchase([{ productId: 'p1', productName: 'Panadol', batchNumber: 'B1', expiryDate: '2030-01-31T00:00:00.000Z', quantity: 10, bonusQuantity: 2, purchasePrice: 100, sellingPrice: 100, batchId: 'b1', soldQuantity: 3 }])
+    expect(l).toMatchObject({ expiryDate: '2030-01-31', sourceBatchId: 'b1', sourceQuantity: 12, soldQuantity: 3 })
   })
 })

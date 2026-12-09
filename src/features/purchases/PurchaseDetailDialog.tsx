@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
@@ -25,6 +26,7 @@ const paymentKind = (p: PurchasePayment) =>
 export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: string; onClose: () => void }) {
   const { record } = useAuth()
   const online = useOnline()
+  const nav = useNavigate()
   const purchase = useApiQuery<Purchase>(`/purchases/${purchaseId}`)
   const payments = useApiQuery<PurchasePayment[]>(`/purchases/${purchaseId}/payments`)
   const p = purchase.data
@@ -35,6 +37,8 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
   const outstanding = p ? outstandingOf(p) : 0
   const rows = payments.data ?? []
   const difference = Math.round(rows.filter((r) => r.isDifference).reduce((s, r) => s + r.amount, 0) * 100) / 100
+  // Editable only while no payment or return exists; the server decides and says why when it is not.
+  const canEdit = p?.isEditable === true && can(record, 'purchases:update')
   const canPay = !!p && p.status !== 'CANCELLED' && can(record, 'purchases:record_payment') && outstanding > 0.01
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -74,6 +78,7 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
 
   return (
     <Modal title={p ? p.purchaseNumber : 'Purchase'} onClose={onClose} wide footer={<>
+      {canEdit && p && <button className={btn} onClick={() => nav(`/purchases/${p.id}/edit`)}>Edit</button>}
       {p && <button className={btn} disabled={!online} onClick={() => void run(() => openPdf(`/purchases/${p.id}/pdf`))}>Purchase PDF</button>}
       <button className={btn} onClick={onClose}>Close</button>
     </>}>

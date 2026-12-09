@@ -15,6 +15,11 @@ export type PurchaseLine = {
   sellingPrice: number
   discountPercent?: number
   taxPercent?: number
+  /** Edit only: the batch this line sits on today, how many of its units are already sold or moved, and how many it had. */
+  sourceBatchId?: string
+  sourceBatchNumber?: string
+  sourceQuantity?: number
+  soldQuantity?: number
 }
 
 export type EntryDraft = {
@@ -54,6 +59,8 @@ export function mergeIdenticalLines(lines: PurchaseLine[]): PurchaseLine[] {
     }
     twin.quantity += line.quantity
     if (line.bonusQuantity) twin.bonusQuantity = (twin.bonusQuantity ?? 0) + line.bonusQuantity
+    if (line.sourceQuantity !== undefined) twin.sourceQuantity = (twin.sourceQuantity ?? 0) + line.sourceQuantity
+    if (line.soldQuantity !== undefined) twin.soldQuantity = (twin.soldQuantity ?? 0) + line.soldQuantity
   }
   return merged
 }
@@ -125,4 +132,32 @@ export function buildPriceRows(
     rows.push({ productId, name, oldPrice: link.purchasePrice, newPrice })
   }
   return rows
+}
+
+/** A line whose batch number was changed although some of its units are already sold: only the rest moves. */
+export const isBatchMove = (l: PurchaseLine) => !!l.sourceBatchId && (l.soldQuantity ?? 0) > 0 && l.batchNumber !== l.sourceBatchNumber
+
+/** The edit screen's checks before saving (the server checks again); null when the lines are fine. */
+export function editProblem(lines: PurchaseLine[]): string | null {
+  for (const l of lines.filter((x) => x.sourceBatchId && (x.soldQuantity ?? 0) > 0)) {
+    if (l.quantity + (l.bonusQuantity ?? 0) < (l.soldQuantity ?? 0)) {
+      return `${l.productName}: ${l.soldQuantity} units of batch "${l.sourceBatchNumber}" are already sold, so the quantity cannot go below that.`
+    }
+    if (isBatchMove(l) && (l.soldQuantity ?? 0) >= (l.sourceQuantity ?? 0)) {
+      return `${l.productName}: all units of batch "${l.sourceBatchNumber}" are already sold, so its batch cannot be changed.`
+    }
+  }
+  return null
+}
+
+/** Lines of an existing purchase, one per item. */
+export function linesFromPurchase(items: { productId: string; productName?: string; batchNumber: string; expiryDate: string; quantity: number; bonusQuantity?: number; purchasePrice: number; sellingPrice: number; discountPercent?: number; taxPercent?: number; batchId?: string; soldQuantity?: number }[]): PurchaseLine[] {
+  return items.map((item, index) => ({
+    key: `existing-${index}`, productId: item.productId, productName: item.productName ?? '', batchNumber: item.batchNumber, expiryDate: item.expiryDate.slice(0, 10),
+    quantity: item.quantity, bonusQuantity: item.bonusQuantity, purchasePrice: item.purchasePrice, sellingPrice: item.sellingPrice,
+    discountPercent: item.discountPercent, taxPercent: item.taxPercent,
+    sourceBatchId: item.batchId, sourceBatchNumber: item.batchNumber,
+    // Units the batch got from this line: paid plus the vendor's bonus.
+    sourceQuantity: item.quantity + (item.bonusQuantity ?? 0), soldQuantity: item.soldQuantity ?? 0,
+  }))
 }

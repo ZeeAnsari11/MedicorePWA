@@ -16,6 +16,8 @@ export type PurchaseItem = {
   taxPercent?: number
   lineTotal: number
   batchId?: string
+  soldQuantity?: number
+  inStockQuantity?: number
   productDescription?: string
   packing?: string
 }

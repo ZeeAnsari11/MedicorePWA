@@ -6,6 +6,7 @@ import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
@@ -176,7 +177,11 @@ export function ClaimsListPage({ kind }: { kind: ClaimKind }) {
   const withValues = claims.some((c) => c.valueCp !== undefined)
   return (
     <section className="space-y-4">
-      <div><Link className="text-sm text-teal-700 hover:underline dark:text-teal-300" to={base}>← Back to {t.title}</Link><h1 className="text-xl font-semibold">{t.title}s</h1><p className="text-sm text-neutral-500">Every claim made against a manufacturer. Open one to see its lines.</p></div>
+      <div className="flex items-start justify-between gap-2">
+        <div><Link className="text-sm text-teal-700 hover:underline dark:text-teal-300" to={base}>← Back to {t.title}</Link><h1 className="text-xl font-semibold">{t.title}s</h1><p className="text-sm text-neutral-500">Every claim made against a manufacturer. Open one to see its lines.</p></div>
+        <ReportButton title={`${t.title}s`} subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'}
+          rows={claims.map((c) => ({ 'Claim #': c.claimNumber, Date: day(c), Manufacturer: c.manufacturerName, Lines: c.lines, [`${t.title.replace(' Claim', '')} qty`]: c.quantity, ...(withValues ? { 'Value at CP': Math.round(c.valueCp ?? 0), 'Value at TP': Math.round(c.valueTp ?? 0) } : {}), Note: c.note ?? '' }))} />
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
         <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />

@@ -10,6 +10,7 @@ import CustomersPage from '@/features/customers/CustomersPage'
 import LocationsPage from '@/features/locations/LocationsPage'
 import ManufacturersPage from '@/features/manufacturers/ManufacturersPage'
 import ProductsPage from '@/features/products/ProductsPage'
+import InventoryPage from '@/features/inventory/InventoryPage'
 import EditPurchasePage from '@/features/purchases/EditPurchasePage'
 import NewPurchasePage from '@/features/purchases/NewPurchasePage'
 import PurchasesPage from '@/features/purchases/PurchasesPage'
@@ -54,7 +55,7 @@ export const routes: RouteObject[] = [
       { path: 'purchases', element: guarded(['purchases:read'], <PurchasesPage />) },
       { path: 'purchases/new', element: guarded(['purchases:create'], <NewPurchasePage />) },
       { path: 'purchases/:id/edit', element: guarded(['purchases:update'], <EditPurchasePage />) },
-      { path: 'inventory', element: guarded(['inventory:read'], <ModulePlaceholder title="Stock" />) },
+      { path: 'inventory', element: guarded(['inventory:read'], <InventoryPage />) },
       { path: 'customers', element: guarded(['customers:read', 'sales:create'], <CustomersPage />) },
       { path: 'more', element: <MorePage /> },
       { path: 'manufacturers', element: guarded(['manufacturers:read'], <ManufacturersPage />) },

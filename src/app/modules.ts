@@ -26,7 +26,7 @@ export const MODULES: ModuleEntry[] = [
   { to: '/vendors/products', label: 'Vendor products', group: 'Catalog', anyOf: ['vendors:read'], built: true },
   { to: '/products', label: 'Products', group: 'Catalog', anyOf: ['products:read'], built: true },
   { to: '/purchases', label: 'Purchases', group: 'Operations', anyOf: ['purchases:read'], built: true },
-  { to: '/inventory', label: 'Inventory', group: 'Operations', anyOf: ['inventory:read'], built: false },
+  { to: '/inventory', label: 'Inventory', group: 'Operations', anyOf: ['inventory:read'], built: true },
   { to: '/sales', label: 'Sales', group: 'Operations', anyOf: ['sales:read'], built: true },
   { to: '/sales/process-orders', label: 'Process Orders', group: 'Operations', anyOf: ['process_orders:read'], built: false },
   { to: '/delivery-challans', label: 'Delivery Challan', group: 'Operations', anyOf: ['delivery_challan:read'], built: false },

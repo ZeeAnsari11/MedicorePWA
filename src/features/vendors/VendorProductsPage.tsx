@@ -1,3 +1,4 @@
+import { wholeAmount } from '@/lib/money'
 import { useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
@@ -62,7 +63,7 @@ export default function VendorProductsPage() {
                     <button className={btnPrimary} disabled={!online} onClick={async () => { if (!valid(edit.price)) return setMessage('Enter a valid price'); if (await send('Edit vendor price', 'PATCH', `/vendor-products/${l.id}`, { purchasePrice: Number(edit.price) })) setEdit(null) }}>Save</button>
                   </div>
                 ) : (
-                  <p className="text-neutral-500">Purchase price {l.purchasePrice.toFixed(2)}{l.vendorSku ? ` · SKU ${l.vendorSku}` : ''}</p>
+                  <p className="text-neutral-500">Purchase price Rs. {wholeAmount(l.purchasePrice)}{l.vendorSku ? ` · SKU ${l.vendorSku}` : ''}</p>
                 )}
                 {canEdit && (
                   <div className="mt-2 flex flex-wrap gap-2 text-sm">

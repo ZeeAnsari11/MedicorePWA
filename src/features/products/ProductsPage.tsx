@@ -1,3 +1,4 @@
+import { wholeAmount } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
@@ -14,7 +15,7 @@ import type { ManufacturerRow, ProductRow, ProductVendorSummary } from './api'
 import { BarcodeDialog } from './BarcodeDialog'
 import { ProductFormDialog } from './ProductFormDialog'
 
-const money = (n?: number) => (typeof n === 'number' ? n.toFixed(2) : '—')
+const money = (n?: number) => (typeof n === 'number' ? wholeAmount(n) : '—')
 
 export default function ProductsPage() {
   const { record } = useAuth()

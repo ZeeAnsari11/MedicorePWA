@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
-import { GROUP_ORDER, MODULES, type ModuleEntry } from './modules'
+import { GROUP_ORDER, ITEM_ORDER, MODULES, type ModuleEntry } from './modules'
 
 /** The sections of the sidebar the signed-in user may open (same permissions and order as the web sidebar). */
 export function visibleSections(has: (k: string) => boolean, modules: ModuleEntry[] = MODULES): { group: string; items: ModuleEntry[] }[] {
-  return GROUP_ORDER.map((group) => ({ group, items: modules.filter((m) => m.group === group && (!m.anyOf || m.anyOf.some(has))) })).filter((s) => s.items.length > 0)
+  const rank = (m: ModuleEntry) => { const i = ITEM_ORDER.indexOf(m.to); return i < 0 ? ITEM_ORDER.length : i }
+  return GROUP_ORDER.map((group) => ({ group, items: modules.filter((m) => m.group === group && (!m.anyOf || m.anyOf.some(has))).sort((a, b) => rank(a) - rank(b)) })).filter((s) => s.items.length > 0)
 }
 
 /** Slide-out menu with every screen, grouped like the web sidebar. */
@@ -32,12 +33,12 @@ export function NavDrawer({ open, onClose }: { open: boolean; onClose: () => voi
         </div>
         <nav aria-label="All screens" className="flex-1 overflow-y-auto px-2 pb-4">
           {sections.map(({ group, items }) => {
-            const isOpen = !collapsed[group]
+            const isOpen = group === 'Overview' || !collapsed[group]
             return (
               <div key={group} className="border-t border-neutral-200 py-1 first:border-t-0 dark:border-neutral-800">
-                <button className="flex min-h-11 w-full items-center justify-between px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500" aria-expanded={isOpen} onClick={() => setCollapsed((c) => ({ ...c, [group]: isOpen }))}>
+                {group !== 'Overview' && <button className="flex min-h-11 w-full items-center justify-between px-2 text-xs font-semibold uppercase tracking-wide text-neutral-500" aria-expanded={isOpen} onClick={() => setCollapsed((c) => ({ ...c, [group]: isOpen }))}>
                   {group}<span aria-hidden>{isOpen ? '⌃' : '⌄'}</span>
-                </button>
+                </button>}
                 {isOpen && (
                   <ul>
                     {items.map((m) => (

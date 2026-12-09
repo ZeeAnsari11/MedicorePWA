@@ -12,4 +12,10 @@ describe('menu sections', () => {
   it('an empty permission set shows no section', () => {
     expect(visibleSections(() => false)).toEqual([])
   })
+  it('orders the screens like the web sidebar', () => {
+    const s = visibleSections(() => true)
+    expect(s.find((x) => x.group === 'Operations')!.items.map((i) => i.label)).toEqual(['Sales', 'Process Orders', 'Delivery Challan', 'Purchases', 'Inventory', 'Returns', 'Cash Receipt', 'Cash Receipt Transactions'])
+    expect(s.find((x) => x.group === 'Catalog & Masters')!.items.slice(0, 3).map((i) => i.label)).toEqual(['Products', 'Manufacturers', 'Vendors'])
+    expect(s.find((x) => x.group === 'Overview')!.items.map((i) => i.label)).toEqual(['Overview', 'Dashboard'])
+  })
 })

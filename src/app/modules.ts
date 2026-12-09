@@ -46,3 +46,13 @@ export const MODULES: ModuleEntry[] = [
 
 /** Sidebar section order (same as the web sidebar). */
 export const GROUP_ORDER = ['Overview', 'Operations', 'Catalog & Masters', 'Reports & Insights', 'Finance & Accounting', 'Administration']
+
+/** Order of the screens inside the sidebar (same as the web sidebar); screens not listed follow, in module order. */
+export const ITEM_ORDER = [
+  '/', '/accounting',
+  '/sales', '/sales/process-orders', '/delivery-challans', '/purchases', '/inventory', '/accounting/returns', '/sales/cash-receipt', '/sales/cash-receipt-transactions',
+  '/products', '/manufacturers', '/vendors', '/vendors/products', '/customers', '/locations',
+  '/reports/ssr', '/reports/claim-bonus', '/reports/claim-discount',
+  '/accounting/customer-ledger', '/accounting/vendor-ledger', '/accounting/receipts', '/accounting/payments', '/accounting/journal-entries', '/accounting/expenses', '/accounting/general-ledger', '/accounting/loans', '/accounting/assets', '/accounting/profit-loss', '/accounting/balance-sheet', '/accounting/cash-flow',
+  '/administration/branches', '/administration/roles', '/administration/users', '/administration/permissions', '/configurations',
+]

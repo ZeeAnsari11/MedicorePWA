@@ -196,6 +196,7 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
   const e0 = editing?.row
   const [v, setV] = useState<CustomerForm>({
     name: e0?.name ?? '', phone: e0?.phone ?? '', address: e0?.address ?? '', code: e0?.code ?? '',
+    ntn: e0?.ntn ?? '', licenseNumber: e0?.licenseNumber ?? '', licenseExpiry: e0?.licenseExpiry ? e0.licenseExpiry.slice(0, 10) : '', showOutstandingOnInvoice: e0?.showOutstandingOnInvoice,
     territory: e0?.territory ?? '', city: e0?.city ?? '', isDealer: !!e0?.isDealer,
     branchId: e0?.branchId ?? (admin ? '' : (record?.branchId ?? '')),
   })
@@ -204,12 +205,15 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
   const [busy, setBusy] = useState(false)
   const [newPlace, setNewPlace] = useState<'city' | 'territory' | null>(null)
   const [newName, setNewName] = useState('')
-  const blank = (): CustomerForm => ({ name: '', phone: '', address: '', code: '', territory: '', city: '', isDealer: false, branchId: admin ? '' : (record?.branchId ?? '') })
+  const blank = (): CustomerForm => ({ name: '', phone: '', address: '', code: '', ntn: '', licenseNumber: '', licenseExpiry: '', territory: '', city: '', isDealer: false, branchId: admin ? '' : (record?.branchId ?? '') })
   const draft = useDialogDraft<CustomerForm>('customer', creating, v, setV,
-    (d) => !d.name.trim() && !d.phone?.trim() && !d.address.trim() && !d.code?.trim() && !d.city && !d.territory && !d.isDealer && (admin ? !d.branchId : true))
+    (d) => !d.name.trim() && !d.phone?.trim() && !d.address.trim() && !d.code?.trim() && !d.ntn?.trim() && !d.licenseNumber?.trim() && !d.licenseExpiry && !d.city && !d.territory && !d.isDealer && (admin ? !d.branchId : true))
   const set = <K extends keyof CustomerForm>(k: K, val: CustomerForm[K]) => setV((p) => ({ ...p, [k]: val }))
 
   const activeBranches = (branches.data ?? []).filter((b) => b.isActive)
+  // A new customer starts with the branch's "Show previous balance on customer invoice" switch (on unless it was turned off).
+  const branchShows = (id?: string) => (branches.data ?? []).find((b) => b.id === id)?.showPreviousBalance ?? true
+  const showOnInvoice = v.showOutstandingOnInvoice ?? branchShows(v.branchId || e0?.branchId)
   const branchCities = (cities.data ?? []).filter((c) => c.isActive && (!c.branchId || c.branchId === v.branchId))
   const cityRow = branchCities.find((c) => c.name === v.city)
   const cityTerritories = (territories.data ?? []).filter((t) => t.isActive && cityRow && t.cityId === cityRow.id)
@@ -244,13 +248,13 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
     setFailure(null)
     try {
       if (creating) {
-        const body: CustomerCreateBody = { name: v.name.trim(), branchId: v.branchId, phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer, clientOpId: opId.current }
+        const body: CustomerCreateBody = { name: v.name.trim(), branchId: v.branchId, phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, ntn: v.ntn?.trim() || undefined, licenseNumber: v.licenseNumber?.trim() || undefined, licenseExpiry: v.licenseExpiry || undefined, showOutstandingOnInvoice: showOnInvoice, territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer, clientOpId: opId.current }
         await performWrite({ label: `Add customer ${body.name}`, type: 'customers.create', entity: 'customers', clientId: opId.current, replaySafe: true, request: { method: 'POST', path: '/customers', body, idFrom: 'id' } })
       } else if (editing!.pending?.kind === 'create') {
         // Not on the server yet: change the queued request itself (the "edit an unsynced change" rule).
         const op = (await authStore.db()!.outbox.get(editing!.pending.opId))!
         const p = op.payload as QueuedPayload
-        const body = { ...(p.request.body as object), name: v.name.trim(), phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer }
+        const body = { ...(p.request.body as object), name: v.name.trim(), phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, ntn: v.ntn?.trim() || undefined, licenseNumber: v.licenseNumber?.trim() || undefined, licenseExpiry: v.licenseExpiry || undefined, showOutstandingOnInvoice: showOnInvoice, territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer }
         await engine!.editOp(op.opId, { payload: { ...p, label: `Add customer ${v.name.trim()}`, request: { ...p.request, body } } })
       } else {
         const patch = changedFields(editing!.row, v)
@@ -286,7 +290,10 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
       <div><label className="block text-sm">Name<input className={inputCls} value={v.name} onChange={(e) => set('name', e.target.value)} /></label>{err('name')}</div>
       <label className="block text-sm">Phone<input className={inputCls} inputMode="tel" value={v.phone ?? ''} onChange={(e) => set('phone', e.target.value)} /></label>
       <div><label className="block text-sm">Address<input className={inputCls} value={v.address} onChange={(e) => set('address', e.target.value)} /></label>{err('address')}</div>
-      <label className="block text-sm">Code<input className={inputCls} value={v.code ?? ''} onChange={(e) => set('code', e.target.value)} /></label>
+      <label className="block text-sm">Code<input className={inputCls} placeholder="Optional" value={v.code ?? ''} onChange={(e) => set('code', e.target.value)} /></label>
+      <label className="block text-sm">NTN<input className={inputCls} placeholder="Optional" value={v.ntn ?? ''} onChange={(e) => set('ntn', e.target.value)} /></label>
+      <label className="block text-sm">License #<input className={inputCls} placeholder="Optional" maxLength={60} value={v.licenseNumber ?? ''} onChange={(e) => set('licenseNumber', e.target.value)} /></label>
+      <label className="block text-sm">License Exp<input className={inputCls} type="date" value={v.licenseExpiry ?? ''} onChange={(e) => set('licenseExpiry', e.target.value)} /></label>
       <label className="block text-sm">City
         <select className={inputCls} value={v.city} onChange={(e) => setV((p) => ({ ...p, city: e.target.value, territory: '' }))}>
           <option value="">Select city</option>
@@ -320,7 +327,9 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
           )}
         </div>
       )}
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.isDealer} onChange={(e) => set('isDealer', e.target.checked)} /> Dealer (gets wholesale pricing)</label>
+      {/* Not asked for when a customer is created (a new customer is retail); an existing customer can still be marked a dealer. */}
+      {!creating && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.isDealer} onChange={(e) => set('isDealer', e.target.checked)} /> Dealer (gets wholesale pricing)</label>}
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showOnInvoice} onChange={(e) => set('showOutstandingOnInvoice', e.target.checked)} /> Show outstanding balance on invoice</label>
       {failure && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{failure}</p>}
     </Modal>
   )

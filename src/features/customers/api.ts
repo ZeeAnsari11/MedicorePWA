@@ -10,10 +10,14 @@ export type CustomerRow = {
   territory?: string
   city?: string
   isDealer?: boolean
+  ntn?: string
+  licenseNumber?: string
+  licenseExpiry?: string
+  showOutstandingOnInvoice?: boolean
   totalDue?: number
   outstandingBalance?: number
 }
-export type BranchRow = { id: string; name: string; code: string; isMain?: boolean; isActive: boolean }
+export type BranchRow = { id: string; name: string; code: string; isMain?: boolean; isActive: boolean; showPreviousBalance?: boolean }
 export type CityRow = { id: string; name: string; isActive: boolean; branchId?: string }
 export type TerritoryRow = { id: string; name: string; cityId: string; isActive: boolean; branchId?: string }
 
@@ -27,6 +31,10 @@ export type CustomerCreateBody = {
   territory: string
   city: string
   isDealer: boolean
+  ntn?: string
+  licenseNumber?: string
+  licenseExpiry?: string
+  showOutstandingOnInvoice?: boolean
   clientOpId: string
 }
 export type CustomerForm = Omit<CustomerCreateBody, 'clientOpId' | 'branchId'> & { branchId: string }
@@ -45,10 +53,14 @@ export function validateCustomer(v: CustomerForm, creating: boolean): Record<str
 /** Only the fields that changed (the web app also sends a partial PATCH). */
 export function changedFields(before: CustomerRow, after: CustomerForm): Partial<CustomerForm> {
   const out: Record<string, unknown> = {}
-  for (const k of ['name', 'phone', 'address', 'code', 'territory', 'city', 'isDealer'] as const) {
-    const a = (before[k] ?? (k === 'isDealer' ? false : '')) as unknown
+  for (const k of ['name', 'phone', 'address', 'code', 'ntn', 'licenseNumber', 'licenseExpiry', 'territory', 'city', 'isDealer', 'showOutstandingOnInvoice'] as const) {
+    if (k === 'showOutstandingOnInvoice' && after[k] === undefined) continue // untouched: keeps what the customer has
+    const a = (before[k] ?? (k === 'isDealer' || k === 'showOutstandingOnInvoice' ? false : '')) as unknown
     const b = after[k] as unknown
-    if (typeof a === 'string' || typeof b === 'string' ? String(a ?? '').trim() !== String(b ?? '').trim() : a !== b) out[k] = typeof b === 'string' ? b.trim() : b
+    if (typeof a === 'string' || typeof b === 'string' ? String(a ?? '').trim() !== String(b ?? '').trim() : a !== b) {
+      // An emptied licence date is sent as "clear", like the web form.
+      out[k] = k === 'licenseExpiry' && !String(b ?? '').trim() ? null : typeof b === 'string' ? b.trim() : b
+    }
   }
   return out as Partial<CustomerForm>
 }

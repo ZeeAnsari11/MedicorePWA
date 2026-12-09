@@ -4,6 +4,7 @@ import { accountDbName, UserDb } from '@/db'
 import { clearRegistry, readRegistry, writeRegistry } from '@/db/registry'
 import { requestPersistence } from '@/db/storage'
 import { syncStatusStore } from '@/stores/sync-status'
+import { loadToken, saveToken } from './token-session'
 import { hasPin, setPin, verifyPin, type VerifyResult } from './pin'
 import { isAdmin } from './permissions'
 import type { BranchLite, LoginResponse, MeResponse, SessionRecord } from './types'
@@ -16,7 +17,7 @@ type State = {
   /** The device database cannot be used (blocked storage, or newer than this build). Data is left untouched. */
   fatalError: string | null
   record: SessionRecord | null
-  /** Access token lives in memory only — it is never written to storage. */
+  /** Access token lives in memory; a copy in sessionStorage (this tab only) lets a refresh keep the sign-in. Never in the device database. */
   token: string | null
   locked: boolean
   pinConfigured: boolean
@@ -66,6 +67,7 @@ let db: UserDb | null = null
 const listeners = new Set<() => void>()
 
 function commit(patch: Partial<State>) {
+  if ('token' in patch) saveToken(patch.token ?? null)
   state = { ...state, ...patch }
   snapshot = { ...state, phase: derivePhase(state) }
   listeners.forEach((l) => l())
@@ -161,6 +163,7 @@ export const authStore = {
   async init(): Promise<void> {
     commit({ booting: true, fatalError: null })
     closeDb()
+    const savedToken = loadToken() // set when this tab was refreshed while signed in
     const reg = readRegistry()
     if (!reg) {
       mirrorCounts({ pending: 0, needsAttention: 0 })
@@ -183,6 +186,9 @@ export const authStore = {
         ...signedOutState(),
         booting: false,
         record,
+        // A refreshed tab keeps its sign-in; the server still rejects the token if it was revoked (then: sign in again).
+        token: savedToken,
+        pinSetupDeferred: !!savedToken && !pinConfigured,
         pinConfigured,
         locked: pinConfigured, // a restart always starts locked when a PIN exists
       })

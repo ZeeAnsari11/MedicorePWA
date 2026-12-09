@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { Icon } from '@/components/ui/Icon'
 import { authStore, useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { primaryNav } from './nav-config'
 import { BranchPicker } from './BranchPicker'
+import { NavDrawer } from './NavDrawer'
 import { ConnectionChip, SyncChip } from './StatusChips'
 import { PwaPrompts } from './PwaPrompts'
 import { useSyncRuntime } from '@/sync/runtime'
@@ -27,6 +29,7 @@ function SessionBanner() {
 export default function Shell() {
   const { record } = useAuth()
   useSyncRuntime()
+  const [menuOpen, setMenuOpen] = useState(false)
   const items = primaryNav.filter((i) => !i.requires || can(record, i.requires))
 
   return (
@@ -35,7 +38,10 @@ export default function Shell() {
         className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-neutral-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/90"
         style={{ paddingTop: 'calc(0.75rem + var(--safe-top))' }}
       >
-        <span className="text-lg font-semibold text-teal-700 dark:text-teal-400">Medicore</span>
+        <div className="flex items-center gap-2">
+          <button aria-label="Open menu" className="min-h-11 min-w-11 rounded-lg border border-neutral-300 text-lg dark:border-neutral-700" onClick={() => setMenuOpen(true)}>☰</button>
+          <span className="text-lg font-semibold text-teal-700 dark:text-teal-400">Medicore</span>
+        </div>
         <div className="flex items-center gap-2">
           <BranchPicker />
           <SyncChip />
@@ -50,6 +56,7 @@ export default function Shell() {
         </div>
       </header>
       <SessionBanner />
+      <NavDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-4">
         <Outlet />

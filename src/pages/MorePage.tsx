@@ -7,8 +7,6 @@ import { useOnline } from '@/hooks/useOnline'
 import { formatBytes, useStorageInfo } from '@/db/storage'
 import { useTheme, type ThemePref } from '@/hooks/useTheme'
 import { useSyncStatus } from '@/stores/sync-status'
-import { MODULES } from '@/app/modules'
-import { can } from '@/auth/permissions'
 import { checkApiHealth, type ApiHealth } from '@/lib/api-health'
 
 const themes: ThemePref[] = ['system', 'light', 'dark']
@@ -93,29 +91,6 @@ export default function MorePage() {
           ))}
         </div>
       </div>
-
-      {record && (
-        <div data-testid="modules-menu" className="space-y-3">
-          {[...new Set(MODULES.map((m) => m.group))].map((g) => {
-            const items = MODULES.filter((m) => m.group === g && (!m.anyOf || m.anyOf.some((k) => can(record, k))))
-            return items.length === 0 ? null : (
-              <div key={g}>
-                <h2 className="mb-2 text-sm font-medium text-neutral-500">{g}</h2>
-                <ul className="grid grid-cols-2 gap-2">
-                  {items.map((m) => (
-                    <li key={m.to}>
-                      <Link to={m.to} className={`block ${card} ${m.built ? '' : 'text-neutral-500'}`}>
-                        {m.label}
-                        {!m.built && <span className="ml-1 text-xs">· soon</span>}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          })}
-        </div>
-      )}
 
       <div>
         <h2 className="mb-2 text-sm font-medium text-neutral-500">Sync</h2>

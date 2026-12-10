@@ -182,7 +182,7 @@ export default function NewSalePage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">New Sale</h1>
           <p className="text-sm text-neutral-500">{branchId ? `Selling from ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Selling'}</p>
@@ -406,7 +406,7 @@ function EntryRow({
         {num('Disc %', 'discountPercent')}
         {num('Tax %', 'taxPercent')}
       </div>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm">Total <b className="tabular-nums" data-testid="line-preview">{wholeAmount(preview)}</b></p>
         <div className="flex gap-2">
           {(editing || draft.productId) && <button className={btn} onClick={clear}>{editing ? 'Cancel edit' : 'Clear'}</button>}

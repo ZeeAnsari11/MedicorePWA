@@ -75,7 +75,7 @@ export default function SalesPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Sales</h1><p className="text-sm text-neutral-500">Invoices sold to customers</p></div>
         <div className="relative flex items-center gap-2">
           <button className={btn} aria-expanded={reportMenu} onClick={() => setReportMenu((o) => !o)}>Download Report</button>

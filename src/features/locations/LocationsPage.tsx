@@ -46,7 +46,7 @@ export default function LocationsPage() {
 
   const row = (kind: 'city' | 'territory', r: City | Territory, active: boolean) => (
     <li key={r.id} className={`${cardCls} ${r.isActive ? '' : 'opacity-60'} ${active ? 'border-teal-600' : ''}`} data-testid={`${kind}-${r.id}`}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {kind === 'city' ? (
           <button className="min-w-0 flex-1 text-left" onClick={() => setCityId(r.id)}>
             <span className="font-medium">{r.name}</span>

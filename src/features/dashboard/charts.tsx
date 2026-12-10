@@ -68,7 +68,7 @@ export function Donut({ data, label, format = money }: { data: { name: string; v
           })}
       </svg>
       <figcaption className="min-w-0 flex-1 space-y-1 text-xs">
-        {data.map((d, i) => <p key={d.name} className="flex items-center justify-between gap-2"><span className="inline-flex min-w-0 items-center gap-1.5"><i className="size-2 shrink-0 rounded-sm" style={{ background: COLORS[i % COLORS.length] }} /><span className="truncate">{d.name}</span></span><span className="tabular-nums text-neutral-500">{format(d.value)}{total > 0 ? ` · ${((d.value / total) * 100).toFixed(0)}%` : ''}</span></p>)}
+        {data.map((d, i) => <p key={d.name} className="flex flex-wrap items-center justify-between gap-2"><span className="inline-flex min-w-0 items-center gap-1.5"><i className="size-2 shrink-0 rounded-sm" style={{ background: COLORS[i % COLORS.length] }} /><span className="truncate">{d.name}</span></span><span className="tabular-nums text-neutral-500">{format(d.value)}{total > 0 ? ` · ${((d.value / total) * 100).toFixed(0)}%` : ''}</span></p>)}
       </figcaption>
     </figure>
   )

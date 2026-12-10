@@ -373,7 +373,7 @@ export function ExpenseCategoriesPage() {
                   <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-300 dark:divide-neutral-800 dark:border-neutral-700">
                     {subs.map((s) => (
                       <li key={s.id} className={`space-y-2 px-3 py-3 ${!s.isActive ? 'opacity-60' : ''}`}>
-                        <div className="flex items-center justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-medium">{s.name}</p><p className="text-xs text-neutral-500">{plural(s.expenseCount, 'expense')} · {money(s.totalAmount)}</p></div>{!s.isActive && <span className="text-xs text-neutral-500">Inactive</span>}</div>
+                        <div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-medium">{s.name}</p><p className="text-xs text-neutral-500">{plural(s.expenseCount, 'expense')} · {money(s.totalAmount)}</p></div>{!s.isActive && <span className="text-xs text-neutral-500">Inactive</span>}</div>
                         <div className="flex flex-wrap gap-1"><button className={btn} disabled={busy || !online} aria-label={`Expense sheet of ${s.name}`} onClick={() => void sheet(selected.id, s.id)}>Expense Sheet</button><RowActions c={s} system={s.isSystem} /></div>
                       </li>
                     ))}

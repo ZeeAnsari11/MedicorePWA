@@ -100,7 +100,7 @@ export default function CustomersPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Customers</h1><p className="text-sm text-neutral-500">Customer records and outstanding balances</p></div>
         <div className="flex gap-2">
           <ReportButton title="Customers" totalColumns={['Outstanding']}

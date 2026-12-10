@@ -242,7 +242,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{isEdit ? `Edit ${editPurchase!.purchaseNumber}` : 'New Purchase'}</h1>
           <p className="text-sm text-neutral-500">{isEdit ? `${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} · unpaid purchases can be edited until a payment or return exists` : branchId ? `Receiving into ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Receiving stock'}</p>

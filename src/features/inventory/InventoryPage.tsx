@@ -105,7 +105,7 @@ export default function InventoryPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">Inventory</h1>
           <p className="text-sm text-neutral-500">Batch-level stock on hand, by branch</p>

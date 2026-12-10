@@ -32,7 +32,7 @@ function saveCsv(filename: string, rows: Record<string, string | number>[]) {
 function Section<T>({ title, q, what, action, children }: { title: string; q: ApiQuery<T>; what: string; action?: React.ReactNode; children: (d: T) => React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">{title}</h2>{action}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{title}</h2>{action}</div>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {q.error && !q.data ? <ErrorState title={`Failed to load ${what}`} detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.data ? children(q.data) : <LoadingState />}

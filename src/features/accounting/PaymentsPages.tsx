@@ -266,7 +266,7 @@ function RecordPayment({ partyType, defaultBranchId, onClose }: { partyType: Par
       {isAdvance && <p className="rounded-lg border border-teal-600/40 bg-teal-50 p-3 text-sm dark:bg-teal-900/20"><b className="tabular-nums">{money(remainder)}</b> {isReceipt ? 'will be held as an advance from' : 'will be held as an advance with'} this {isReceipt ? 'customer' : 'vendor'}. It is saved as &ldquo;{notes.trim() || adv}&rdquo;{isReceipt ? ', and offered on their next sale.' : ', and offered on your next purchase from them.'}</p>}
       {partyId && (
         <div className="space-y-2 rounded-lg border border-neutral-300 p-3 dark:border-neutral-700">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-medium">Allocate to open invoices (optional)</h4>
             <span className={`rounded-full border px-2 py-0.5 text-xs ${remainder < -0.01 ? 'border-red-600 text-red-600' : 'border-neutral-300 dark:border-neutral-600'}`}>{remainder >= 0 ? `Remainder → advance: ${money(remainder)}` : `Over-allocated by ${money(Math.abs(remainder))}`}</span>
           </div>

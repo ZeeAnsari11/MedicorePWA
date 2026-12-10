@@ -9,7 +9,7 @@ export function BranchPicker() {
   return (
     <select
       aria-label="Viewing branch"
-      className="max-w-[8.5rem] rounded-full border border-neutral-300 bg-white px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-900"
+      className="min-w-0 max-w-[7rem] truncate rounded-full border border-neutral-300 bg-white px-2 py-1 text-xs dark:border-neutral-700 dark:bg-neutral-900"
       value={record.selectedBranch ?? 'all'}
       onChange={(e) => authStore.setBranch(e.target.value)}
     >

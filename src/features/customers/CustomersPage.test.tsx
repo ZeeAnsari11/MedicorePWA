@@ -84,17 +84,26 @@ describe('Customers: same data and rules as the web app', () => {
     expect(screen.getByText('Zed Store')).toBeInTheDocument()
   })
 
+  it('filters by city and territory from the filter button, like the web', async () => {
+    await open(ALL, fakeServer([ali, { ...ali, id: 'c2', name: 'Zed Store', city: 'Lahore', territory: 'South' }]))
+    await screen.findByText('Zed Store')
+    await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'City' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Lahore' }))
+    expect(screen.queryByText('Ali Traders')).not.toBeInTheDocument()
+    expect(screen.getByText('Zed Store')).toBeInTheDocument()
+  })
   it('hides create/edit/delete without the permission', async () => {
     await open(['customers:read'])
     await screen.findByText('Ali Traders')
-    expect(screen.queryByRole('button', { name: 'Add customer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New Customer' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
   it('applies the web validations and sends nothing when the form is invalid', async () => {
     const { srv } = await open()
-    await userEvent.click(await screen.findByRole('button', { name: 'Add customer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'New Customer' }))
     await fill({ Name: 'A' })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Name must be at least 2 characters')).toBeInTheDocument()
@@ -105,7 +114,7 @@ describe('Customers: same data and rules as the web app', () => {
 
   it('creates online with exactly the API\'s fields (plus clientOpId)', async () => {
     const { srv } = await open()
-    await userEvent.click(await screen.findByRole('button', { name: 'Add customer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'New Customer' }))
     await fill(goodForm)
     expect(screen.queryByLabelText(/Dealer/)).not.toBeInTheDocument() // a new customer is retail; Dealer is only on edit
     await userEvent.type(screen.getByLabelText('NTN'), '1234567-8')
@@ -121,7 +130,7 @@ describe('Customers: same data and rules as the web app', () => {
 
   it('shows the server\'s refusal in the form and keeps nothing queued', async () => {
     const { srv } = await open(ALL, fakeServer([{ ...ali, code: 'C-1' }]))
-    await userEvent.click(await screen.findByRole('button', { name: 'Add customer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'New Customer' }))
     await fill({ ...goodForm, Code: 'C-1' })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Another customer already uses this code')).toBeInTheDocument()
@@ -138,6 +147,7 @@ describe('Customers: same data and rules as the web app', () => {
     }
     await open(ALL, srv)
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    await screen.findByRole('option', { name: 'South' }) // the places load after the dialog opens
     await fill({ Territory: 'South' })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(patches).toHaveLength(1))
@@ -161,7 +171,7 @@ describe('Customers: offline', () => {
     const { srv } = await open()
     await screen.findByText('Ali Traders')
     setOnline(false)
-    await userEvent.click(screen.getByRole('button', { name: 'Add customer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'New Customer' }))
     await fill(goodForm)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -193,7 +203,7 @@ describe('Customers: offline', () => {
       }
       return res
     }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add customer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'New Customer' }))
     await fill(goodForm)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(async () => expect((await authStore.db()!.outbox.counts()).applied).toBe(1))
@@ -206,7 +216,7 @@ describe('Customers: offline', () => {
     const { srv } = await open(ALL, fakeServer([{ ...ali, code: 'C-1' }]))
     await screen.findByText('Ali Traders')
     setOnline(false)
-    await userEvent.click(screen.getByRole('button', { name: 'Add customer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'New Customer' }))
     await fill({ ...goodForm, Code: 'C-1' })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByText('Bilal Store')
@@ -222,7 +232,7 @@ describe('Customers: offline', () => {
     const { srv } = await open()
     await screen.findByText('Ali Traders')
     setOnline(false)
-    await userEvent.click(screen.getByRole('button', { name: 'Add customer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'New Customer' }))
     await fill(goodForm)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const row = (await screen.findByText('Bilal Store')).closest('li')!
@@ -265,7 +275,7 @@ describe('Customers: offline', () => {
     const { srv } = await open()
     await screen.findByText('Ali Traders')
     setOnline(false)
-    await userEvent.click(screen.getByRole('button', { name: 'Add customer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'New Customer' }))
     await fill(goodForm)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const row = (await screen.findByText('Bilal Store')).closest('li')!
@@ -281,7 +291,7 @@ describe('Customers: offline', () => {
     await open(['customers:read', 'customers:create', 'locations:create'])
     await screen.findByText('Ali Traders')
     setOnline(false)
-    await userEvent.click(screen.getByRole('button', { name: 'Add customer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'New Customer' }))
     expect(screen.getByRole('button', { name: '+ New city' })).toBeDisabled()
     expect(screen.getByText(/needs a connection/)).toBeInTheDocument()
   })

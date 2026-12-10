@@ -8,6 +8,8 @@ import { authStore, useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
+import { MultiSelect } from '@/components/ui/MultiSelect'
 import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import type { OutboxOp } from '@/db'
@@ -37,6 +39,10 @@ export default function CustomersPage() {
   const db = authStore.db()
   const customers = useApiQuery<CustomerRow[]>('/customers')
   const [search, setSearch] = useState('')
+  const [cityFilter, setCityFilter] = useState<string[]>([])
+  const [territoryFilter, setTerritoryFilter] = useState<string[]>([])
+  const locCities = useApiQuery<CityRow[]>('/locations/cities')
+  const locTerritories = useApiQuery<TerritoryRow[]>('/locations/territories')
   const [form, setForm] = useState<{ editing: Item | null } | null>(null)
   const [deleting, setDeleting] = useState<Item | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -66,9 +72,16 @@ export default function CustomersPage() {
     }
     const q = search.trim().toLowerCase()
     return [...out.values()]
+      .filter((i) => (cityFilter.length === 0 || cityFilter.includes(i.row.city?.trim() ?? '')) && (territoryFilter.length === 0 || territoryFilter.includes(i.row.territory?.trim() ?? '')))
       .filter((i) => !q || i.row.name.toLowerCase().includes(q) || (i.row.phone ?? '').toLowerCase().includes(q) || (i.row.code ?? '').toLowerCase().includes(q))
       .sort((a, b) => a.row.name.localeCompare(b.row.name))
-  }, [customers.data, ops, search])
+  }, [customers.data, ops, search, cityFilter, territoryFilter])
+
+  // Same options as the web: the configured places plus any a customer already uses.
+  const placeOptions = (listed: string[], used: (c: CustomerRow) => string | undefined) =>
+    [...new Set([...listed, ...(customers.data ?? []).map((c) => used(c)?.trim() ?? '').filter(Boolean)])].sort((a, b) => a.localeCompare(b)).map((v) => ({ value: v, label: v }))
+  const cityOptions = useMemo(() => placeOptions((locCities.data ?? []).filter((c) => c.isActive !== false).map((c) => c.name), (c) => c.city), [customers.data, locCities.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  const territoryOptions = useMemo(() => placeOptions((locTerritories.data ?? []).filter((t) => t.isActive !== false).map((t) => t.name), (c) => c.territory), [customers.data, locTerritories.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!db || !record) return <ErrorState title="No account is open" />
   const canCreate = can(record, 'customers:create')
@@ -105,10 +118,16 @@ export default function CustomersPage() {
         <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="Customers" totalColumns={['Outstanding']}
             rows={items.map(({ row: c }) => ({ Name: c.name, Code: c.code ?? '', Phone: c.phone ?? '', Territory: c.territory ?? '', City: c.city ?? '', Address: c.address ?? '', Type: c.isDealer ? 'Dealer' : 'Retail', Outstanding: Math.round(c.outstandingBalance ?? 0).toLocaleString('en-IN') }))} />
-          {canCreate && <button className={btnPrimary} onClick={() => setForm({ editing: null })}>Add customer</button>}
+          {canCreate && <button className={btnPrimary} onClick={() => setForm({ editing: null })}>New Customer</button>}
+          <FilterToggle />
         </div>
       </div>
-      <input className={inputCls} type="search" aria-label="Search customers" placeholder="Search name, phone or code" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input className={inputCls} type="search" aria-label="Search customers" placeholder="Search customers..." value={search} onChange={(e) => setSearch(e.target.value)} />
+      <FilterPanel activeCount={(cityFilter.length > 0 ? 1 : 0) + (territoryFilter.length > 0 ? 1 : 0)}>
+        <MultiSelect label="City" allLabel="All cities" selectAll={false} options={cityOptions} value={cityFilter} onChange={setCityFilter} />
+        <MultiSelect label="Territory" allLabel="All territories" selectAll={false} options={territoryOptions} value={territoryFilter} onChange={setTerritoryFilter} />
+        <button className={btn} disabled={cityFilter.length === 0 && territoryFilter.length === 0} onClick={() => { setCityFilter([]); setTerritoryFilter([]) }}>Clear filters</button>
+      </FilterPanel>
       <DataNotice fromCache={customers.fromCache} cachedAt={customers.cachedAt} />
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
 

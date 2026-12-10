@@ -145,7 +145,7 @@ describe('Branches', () => {
   })
   it('creates with name/code ≥ 2 chars', async () => {
     const { calls } = await openApp('/administration/branches', perms, { 'GET /branches': { body: list }, 'POST /branches': { status: 201, body: { id: 'b4' } } }, { heading: 'Branches' })
-    await userEvent.click(await screen.findByRole('button', { name: 'New branch' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'New Branch' }))
     await type('Name', 'Fourth')
     await type('Code', 'F')
     await save()

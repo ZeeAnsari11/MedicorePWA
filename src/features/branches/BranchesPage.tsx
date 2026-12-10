@@ -5,7 +5,7 @@ export type Branch = { id: string; name: string; code: string; address?: string;
 
 export default function BranchesPage() {
   const cfg = useMemo<CatalogConfig<Branch>>(() => ({
-    title: 'Branches', subtitle: 'Locations that keep their own stock, customers and documents', noun: 'branch',
+    title: 'Branches', subtitle: "Manage your organization's branches and warehouses", noun: 'branch', newLabel: 'New Branch',
     listPath: '/branches', readKey: 'branches:read', createKey: 'branches:create', updateKey: 'branches:update', removeKey: 'branches:delete',
     report: (rows) => rows.map((b) => ({ Name: b.name, Code: b.code, Address: b.address ?? '', Phone: b.phone ?? '', Main: b.isMain ? 'Yes' : '', Status: b.isActive ? 'Active' : 'Inactive' })),
     searchText: (b) => `${b.name} ${b.code}`,
@@ -27,7 +27,7 @@ export default function BranchesPage() {
     updateBody: (v, b) => ({ ...diff(v, b, ['name', 'code', 'address', 'phone']), ...((v.isMain === 'true') !== b.isMain ? { isMain: v.isMain === 'true' } : {}) }),
     paths: { create: '/branches', item: (id) => `/branches/${id}`, status: (id) => `/branches/${id}/status`, remove: (id) => `/branches/${id}` },
     locked: (b) => b.isMain, // the main branch cannot be deactivated or deleted
-    empty: { none: 'No branches yet', hint: 'Create your first branch' },
+    empty: { none: 'No branches yet', hint: 'Create your first branch to start tracking branch-level inventory' },
   }), [])
   return <CatalogPage cfg={cfg} />
 }

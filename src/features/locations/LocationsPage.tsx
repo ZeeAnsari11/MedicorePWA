@@ -68,7 +68,7 @@ export default function LocationsPage() {
 
   return (
     <section className="space-y-5">
-      <h1 className="text-xl font-semibold">Cities &amp; Territories</h1>
+      <div><h1 className="text-xl font-semibold">Cities &amp; Territories</h1><p className="text-sm text-neutral-500">The lists customers are placed in; they appear as dropdowns on the customer form</p></div>
       <DataNotice fromCache={cities.fromCache} cachedAt={cities.cachedAt} />
       {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">Changes here need a connection.</p>}
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
@@ -83,21 +83,21 @@ export default function LocationsPage() {
               <h2 className="text-sm font-medium text-neutral-500">Cities</h2>
               {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDlg({ kind: 'city' })}>Add city</button>}
             </div>
-            {(cities.data ?? []).length === 0 ? <EmptyState title="No cities yet" hint="Add a city, then its territories" /> : <ul className="space-y-2">{(cities.data ?? []).map((c) => row('city', c, c.id === cityId))}</ul>}
+            {(cities.data ?? []).length === 0 ? <EmptyState title="No cities yet" hint="Add a city, then the territories inside it" /> : <ul className="space-y-2">{(cities.data ?? []).map((c) => row('city', c, c.id === cityId))}</ul>}
           </div>
           <div>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-sm font-medium text-neutral-500">Territories{city ? ` of ${city.name}` : ''}</h2>
               {canCreate && city && <button className={btnPrimary} disabled={!online} onClick={() => setDlg({ kind: 'territory' })}>Add territory</button>}
             </div>
-            {!city ? <p className="text-sm text-neutral-500">Select a city to see its territories.</p> : places.length === 0 ? <EmptyState title="No territories yet" /> : <ul className="space-y-2">{places.map((t) => row('territory', t, false))}</ul>}
+            {!city ? <p className="text-sm text-neutral-500">Select a city to see its territories.</p> : places.length === 0 ? <p className="text-sm text-neutral-500">No territories in this city yet.</p> : <ul className="space-y-2">{places.map((t) => row('territory', t, false))}</ul>}
           </div>
         </>
       )}
 
       {dlg && (
         <FormDialog
-          title={`${dlg.row ? 'Rename' : 'Add'} ${dlg.kind}`}
+          title={`${dlg.row ? 'Rename' : 'Add'} ${dlg.kind === 'city' ? 'City' : 'Territory'}`}
           fields={[
             { name: 'name', label: 'Name', required: 'Name is required' },
             { name: 'branchId', label: 'Branch', type: 'select', required: 'Branch is required', disabled: !bc.canChoose, hidden: !!dlg.row || dlg.kind === 'territory', options: bc.active.map((b) => ({ value: b.id, label: b.name })) },

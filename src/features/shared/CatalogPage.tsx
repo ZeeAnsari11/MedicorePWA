@@ -19,6 +19,8 @@ export type CatalogConfig<T extends Row> = {
   title: string
   subtitle: string
   noun: string
+  /** Text of the create button when it is not `New <noun>`. */
+  newLabel?: string
   /** Keep an unfinished create form as a draft (the web does this for vendors and manufacturers). */
   draft?: boolean
   listPath: string
@@ -97,7 +99,7 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           {cfg.report && <ReportButton title={cfg.title} rows={cfg.report(rows)} />}
-          {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>New {cfg.noun}</button>}
+          {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>{cfg.newLabel ?? `New ${cfg.noun}`}</button>}
         </div>
       </div>
       <input className={inputCls} type="search" aria-label={`Search ${cfg.title.toLowerCase()}`} placeholder={`Search ${cfg.title.toLowerCase()}...`} value={search} onChange={(e) => setSearch(e.target.value)} />

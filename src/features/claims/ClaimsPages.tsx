@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError, apiBlob } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
@@ -101,9 +102,11 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
         </div>
       </div>
 
+      <FilterPanel activeCount={filtered ? 1 : 0}>
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Period">
         {presets.map((p) => <button key={p.key} aria-pressed={activePreset === p.key} className={`shrink-0 rounded-full border px-3 py-1 text-sm ${activePreset === p.key ? 'border-teal-700 bg-teal-700 text-white' : 'border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400'}`} onClick={() => { setFrom(p.from); setTo(p.to) }}>{p.label}</button>)}
       </div>
+      </FilterPanel>
       <div className="grid grid-cols-2 gap-2">
         <input className={inputCls} type="date" aria-label="From date" value={from} max={to} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value) }} />
         <input className={inputCls} type="date" aria-label="To date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />

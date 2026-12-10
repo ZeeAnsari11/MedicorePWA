@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
@@ -95,6 +96,7 @@ export function ExpensesPage() {
                 <div key={k} className={cardCls}><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="truncate text-xl font-semibold tabular-nums">{v}</dd>{h && <p className="truncate text-xs text-neutral-500">{h}</p>}</div>
               ))}
             </dl>
+            <FilterPanel activeCount={(filtersActive ? 1 : 0)}>
             <div className="flex flex-wrap gap-2">
               {presets.map((p) => <button key={p.key} aria-pressed={activePreset === p.key} className={`rounded-full border px-3 py-1 text-sm ${activePreset === p.key ? 'border-teal-700 bg-teal-700 text-white' : 'border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400'}`} onClick={() => setF({ ...f, from: p.from, to: p.to })}>{p.label}</button>)}
             </div>
@@ -114,6 +116,7 @@ export function ExpensesPage() {
               <button className={btn} disabled={!filtersActive} onClick={() => setF({ from: '', to: '', categoryId: ALL, subCategoryId: ALL, method: ALL })}>Clear filters</button>
               <button className={`${btn} col-span-2`} disabled={!online || filtered.length === 0} onClick={() => void sheet()}>Expense Sheet</button>
             </div>
+            </FilterPanel>
             {pdfError && <p role="alert" className="text-sm text-red-600">{pdfError}</p>}
             <ul className="space-y-2">
               {filtered.map((e) => (

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
@@ -90,8 +91,9 @@ export default function SalesPage() {
         </div>
       </div>
 
+      <input className={inputCls} type="search" aria-label="Search invoices" placeholder="Search invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
+      <FilterPanel activeCount={Object.values(f).filter(Boolean).length - (f.search ? 1 : 0)}>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input className={inputCls} type="search" aria-label="Search invoices" placeholder="Search invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
         <SearchSelect label="Customer filter" value={f.customerId} options={customerOptions} onChange={(v) => set({ customerId: v })} emptyLabel="All customers" />
         {/* Fixed to the signed-in user when they cannot see everyone's sales: the server only returns their own anyway. */}
         {!canView && <input className={inputCls} value={record?.fullName ?? record?.username ?? ''} disabled readOnly aria-label="Order Booker" />}
@@ -120,6 +122,7 @@ export default function SalesPage() {
           <select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</select>
         </label>
       </div>
+      </FilterPanel>
       {reportError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{reportError}</p>}
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
 

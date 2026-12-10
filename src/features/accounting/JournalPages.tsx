@@ -5,6 +5,7 @@ import { useDialogDraft } from '@/lib/form-draft'
 import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { ReportButton } from '@/components/ui/ReportButton'
@@ -52,12 +53,14 @@ export function GeneralReceiptsPage() {
           {can(record, 'acc_journal_entries:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>New Receipt</button>}
         </div>
       </div>
+      <FilterPanel activeCount={(range.from || range.to ? 1 : 0) + (kind !== 'ALL' ? 1 : 0)}>
       <div className="grid grid-cols-2 gap-2">
         <input className={`${inputCls} col-span-2`} type="search" aria-label="Search entries" placeholder="Search entries..." value={search} onChange={(e) => setSearch(e.target.value)} />
         <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
         <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />
         <select className={`${inputCls} col-span-2`} aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value as ReceiptKind)}><option value="ALL">All types</option><option value="CREDIT">Credit (Cash In)</option><option value="DEBIT">Debit (Cash Out)</option></select>
       </div>
+      </FilterPanel>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {q.error && !q.data ? <ErrorState title="Failed to load journal entries" detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState />

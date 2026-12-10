@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
@@ -122,8 +123,9 @@ export default function InventoryPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input className={inputCls} type="search" aria-label="Search inventory" placeholder="Search inventory..." value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input className={inputCls} type="search" aria-label="Search inventory" placeholder="Search inventory..." value={search} onChange={(e) => setSearch(e.target.value)} />
+      <FilterPanel activeCount={(active !== 'all' ? 1 : 0) + (dated ? 1 : 0)}>
+      <div className="grid grid-cols-1 gap-2">
         <select className={inputCls} aria-label="Stock status" value={active} onChange={(e) => setStockFilter(e.target.value as StockFilter)}>
           {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
@@ -133,6 +135,7 @@ export default function InventoryPage() {
           <button className={btn} disabled={!dated && active === 'all' && !search} onClick={() => { setRange({ from: '', to: '' }); setStockFilter('all'); setSearch('') }}>Clear</button>
         </div>
       </div>
+      </FilterPanel>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
 
       {rollup.length > 0 && (

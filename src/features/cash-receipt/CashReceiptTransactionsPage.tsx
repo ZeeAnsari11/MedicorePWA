@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { ReportButton } from '@/components/ui/ReportButton'
@@ -55,12 +56,14 @@ export default function CashReceiptTransactionsPage() {
           <button key={k} type="button" aria-pressed={kind === k} className={`rounded-md px-3 py-1.5 text-sm disabled:opacity-50 ${kind === k ? 'bg-teal-700 text-white' : ''}`} disabled={!can(record, `${RECEIPT_KIND[k].permission}:read`)} onClick={() => setKind(k)}>{k === 'sale' ? 'Sales' : 'Purchase'}</button>
         ))}
       </div>
+      <FilterPanel activeCount={(startDate || endDate ? 1 : 0)}>
       <div className="grid grid-cols-2 gap-2">
         <input className={`${inputCls} col-span-2`} type="search" aria-label="Search transactions" placeholder={`Search by ${RECEIPT_KIND[kind].prefix}0001, ${text.party.toLowerCase()} or invoice #...`} value={input} onChange={(e) => setInput(e.target.value)} />
         <input className={inputCls} type="date" aria-label="From date" value={startDate} max={endDate || undefined} onChange={(e) => { setStartDate(e.target.value); if (endDate && e.target.value > endDate) setEndDate(e.target.value) }} />
         <input className={inputCls} type="date" aria-label="To date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
         <button className={`${btn} col-span-2`} disabled={!filtered} onClick={() => { setStartDate(''); setEndDate(''); setInput('') }}>Clear filters</button>
       </div>
+      </FilterPanel>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {q.error && !q.data ? <ErrorState title="Failed to load transactions" detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState />

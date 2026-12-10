@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { ReportButton } from '@/components/ui/ReportButton'
 import { dealerPriceFromCp } from '../purchases/lines'
@@ -62,13 +63,13 @@ export default function ProductsPage() {
           {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>New product</button>}
         </div>
       </div>
-      <div className="flex gap-2">
-        <input className={inputCls} type="search" aria-label="Search products" placeholder="Search name, generic name or barcode" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select className={`${inputCls} max-w-[11rem]`} aria-label="Manufacturer" value={mfr} onChange={(e) => setMfr(e.target.value)}>
+      <input className={inputCls} type="search" aria-label="Search products" placeholder="Search name, generic name or barcode" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <FilterPanel activeCount={mfr ? 1 : 0}>
+        <select className={`${inputCls} w-full`} aria-label="Manufacturer" value={mfr} onChange={(e) => setMfr(e.target.value)}>
           <option value="">All manufacturers</option>
           {(manufacturers.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
-      </div>
+      </FilterPanel>
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
       {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">Changes here need a connection.</p>}
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}

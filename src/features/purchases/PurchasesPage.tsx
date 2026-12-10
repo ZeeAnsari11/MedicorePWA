@@ -6,6 +6,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
@@ -68,8 +69,9 @@ export default function PurchasesPage() {
         </div>
       </div>
 
+      <input className={inputCls} type="search" aria-label="Search purchases" placeholder="Search PO or vendor invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
+      <FilterPanel activeCount={Object.values(f).filter(Boolean).length - (f.search ? 1 : 0)}>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input className={inputCls} type="search" aria-label="Search purchases" placeholder="Search PO or vendor invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
         <SearchSelect label="Vendor filter" value={f.vendorId} options={vendorOptions} onChange={(v) => set({ vendorId: v })} emptyLabel="All vendors" />
         <select className={inputCls} aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
           <option value="">All payments</option><option value="PAID">PAID</option><option value="PARTIAL">PARTIAL</option><option value="UNPAID">UNPAID</option>
@@ -91,6 +93,7 @@ export default function PurchasesPage() {
           <select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</select>
         </label>
       </div>
+      </FilterPanel>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
 
       {paged?.summary && (

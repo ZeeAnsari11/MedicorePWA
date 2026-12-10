@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { apiBlob } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { MultiSelect } from '@/components/ui/MultiSelect'
@@ -71,9 +72,11 @@ export function SsrPage() {
       </div>
       {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}
 
+      <FilterPanel activeCount={filtered ? 1 : 0}>
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Period">
         {presets.map((p) => <button key={p.key} aria-pressed={activePreset === p.key} className={`shrink-0 rounded-full border px-3 py-1 text-sm ${activePreset === p.key ? 'border-teal-700 bg-teal-700 text-white' : 'border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400'}`} onClick={() => { setFrom(p.from); setTo(p.to); setPage(1) }}>{p.label}</button>)}
       </div>
+      </FilterPanel>
       <div className="grid grid-cols-2 gap-2">
         <input className={inputCls} type="date" aria-label="From date" value={from} max={to} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value); setPage(1) }} />
         <input className={inputCls} type="date" aria-label="To date" value={to} min={from} onChange={(e) => { setTo(e.target.value); setPage(1) }} />

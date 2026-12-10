@@ -5,6 +5,7 @@ import { useDialogDraft } from '@/lib/form-draft'
 import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
@@ -87,12 +88,14 @@ function PartyPayments({ partyType }: { partyType: PartyType }) {
           {can(record, 'acc_payments:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>{isReceipts ? 'Record Receipt' : 'Record Payment'}</button>}
         </div>
       </div>
+      <FilterPanel activeCount={(range.from || range.to ? 1 : 0)}>
       <div className="grid grid-cols-2 gap-2">
         <input className={`${inputCls} col-span-2`} type="search" aria-label={`Search ${noun}s`} placeholder={`Search ${noun}s...`} value={search} onChange={(e) => setSearch(e.target.value)} />
         <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
         <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />
         <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={showVoided} onChange={(e) => setShowVoided(e.target.checked)} /> Show voided</label>
       </div>
+      </FilterPanel>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {q.error && !q.data ? <ErrorState title={`Failed to load ${isReceipts ? 'sale receipts' : 'payments'}`} detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState />

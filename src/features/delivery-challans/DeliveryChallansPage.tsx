@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
@@ -47,12 +48,12 @@ export default function DeliveryChallansPage() {
         </div>
         {can(record, 'sales:create') && <Link className={btnPrimary} to="/sales/new">New Sale</Link>}
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input className={inputCls} type="search" aria-label="Search challans" placeholder="Search challan number..." value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input className={inputCls} type="search" aria-label="Search challans" placeholder="Search challan number..." value={search} onChange={(e) => setSearch(e.target.value)} />
+      <FilterPanel activeCount={status ? 1 : 0}>
         <select className={inputCls} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as Status | 'ALL')}>
           <option value="OPEN">Open</option><option value="INVOICED">Invoiced</option><option value="CANCELLED">Cancelled</option><option value="ALL">All</option>
         </select>
-      </div>
+      </FilterPanel>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {q.error && !q.data ? <ErrorState title="Could not load delivery challans" detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState label="Loading delivery challans…" />

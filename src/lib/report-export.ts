@@ -37,7 +37,7 @@ const numeric = (v: Cell) => typeof v === 'number' || (typeof v === 'string' && 
 /** A print-ready page: the browser's Print dialog offers "Save as PDF". */
 export function reportHtml(title: string, header: ReportHeader, summary: Array<[string, Cell]> | undefined, rows: ReportRow[], total: ReportRow | null, now = new Date()): string {
   const heads = Object.keys(rows[0] ?? {})
-  const show = (v: Cell) => esc(typeof v === 'number' && Number.isInteger(v) ? v.toLocaleString('en-IN') : v)
+  const show = (v: Cell) => esc(typeof v === 'number' && Number.isInteger(v) ? v.toLocaleString('en-US') : v)
   const numCols = new Set(heads.filter((h) => {
     if (total && numeric(total[h])) return true
     const filled = rows.map((r) => r[h]).filter((v) => v !== '' && v != null)

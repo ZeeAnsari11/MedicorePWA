@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, cardCls, inputCls } from '@/components/ui/Modal'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
@@ -57,9 +58,13 @@ export function DashboardPage() {
     <section className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Welcome back{record?.username ? `, ${record.username}` : ''}</h1><p className="text-sm text-neutral-500">Here's what's happening across your distribution business.</p></div>
-        {online && <LiveIndicator connected={connected} lastEventAt={lastEventAt} />}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {online && <LiveIndicator connected={connected} lastEventAt={lastEventAt} />}
+          {showFilters && <FilterToggle />}
+        </div>
       </div>
       {showFilters && (
+        <FilterPanel activeCount={range.from !== presets[1].from || range.to !== presets[1].to ? 1 : 0}>
         <div className="space-y-2">
           <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Period">
             {presets.map((p) => <button key={p.key} aria-pressed={activePreset === p.key} className={`shrink-0 rounded-full border px-3 py-1 text-sm ${activePreset === p.key ? 'border-teal-700 bg-teal-700 text-white' : 'border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400'}`} onClick={() => setRange({ from: p.from, to: p.to })}>{p.label}</button>)}
@@ -69,6 +74,7 @@ export function DashboardPage() {
             <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from} onChange={(e) => setRange({ ...range, to: e.target.value })} />
           </div>
         </div>
+        </FilterPanel>
       )}
       {access.summary && <OverviewSection branchId={branch} from={range.from} to={range.to} has={has} />}
       {access.accounting && <FinanceKpis branchId={branch} />}

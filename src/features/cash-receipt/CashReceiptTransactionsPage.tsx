@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
-import { FilterPanel } from '@/components/ui/FilterPanel'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { ReportButton } from '@/components/ui/ReportButton'
@@ -49,6 +49,7 @@ export default function CashReceiptTransactionsPage() {
           <ReportButton title={kind === 'purchase' ? 'Bulk Purchase Receipt Transactions' : 'Cash Receipt Transactions'} subtitle={`Page ${page}${filtered ? ' · filtered' : ''}`}
             rows={items.map((t) => ({ [kind === 'purchase' ? 'CP Transaction #' : 'CR Transaction #']: t.transactionNumber, Date: new Date(t.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), [kind === 'purchase' ? 'Vendors' : 'Customers']: t.customers.join(', '), Entries: t.count, Total: Math.round(t.total) }))} />
           <Link className={btnPrimary} to="/sales/cash-receipt">{text.newLabel}</Link>
+          <FilterToggle />
         </div>
       </div>
       <div className="inline-flex rounded-lg border border-neutral-300 p-0.5 dark:border-neutral-700" role="group" aria-label="Transaction type">

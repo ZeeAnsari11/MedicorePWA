@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { apiBlob } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
-import { FilterPanel } from '@/components/ui/FilterPanel'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { MultiSelect } from '@/components/ui/MultiSelect'
@@ -64,11 +64,14 @@ export function SsrPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">SSR</h1><p className="text-sm text-neutral-500">Secondary Sales Report: what was sold, by manufacturer, vendor and product.</p></div>
+        <div className="flex flex-wrap items-center gap-2">
+        <FilterToggle />
         {can(record, 'ssr:export') && (
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             {(['xlsx', 'csv', 'pdf'] as const).map((f) => <button key={f} className={btn} disabled={!report || invalid || !online} onClick={() => exp(f)}>{f === 'xlsx' ? 'Excel (.xlsx)' : f.toUpperCase()}</button>)}
-          </div>
+          </>
         )}
+        </div>
       </div>
       {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}
 

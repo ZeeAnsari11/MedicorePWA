@@ -4,7 +4,7 @@ import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
-import { FilterPanel } from '@/components/ui/FilterPanel'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
@@ -46,7 +46,10 @@ export default function DeliveryChallansPage() {
           <h1 className="text-xl font-semibold">Delivery Challan</h1>
           <p className="text-sm text-neutral-500">Goods handed to customers before a sale is placed. They go into the customer&apos;s next sale.</p>
         </div>
-        {can(record, 'sales:create') && <Link className={btnPrimary} to="/sales/new">New Sale</Link>}
+        <div className="flex gap-2">
+          {can(record, 'sales:create') && <Link className={btnPrimary} to="/sales/new">New Sale</Link>}
+          <FilterToggle />
+        </div>
       </div>
       <input className={inputCls} type="search" aria-label="Search challans" placeholder="Search challan number..." value={search} onChange={(e) => setSearch(e.target.value)} />
       <FilterPanel activeCount={status ? 1 : 0}>

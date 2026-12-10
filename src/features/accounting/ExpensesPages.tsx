@@ -7,7 +7,7 @@ import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
-import { FilterPanel } from '@/components/ui/FilterPanel'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
@@ -81,7 +81,10 @@ export function ExpensesPage() {
     <section className="space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Expenses</h1><p className="text-sm text-neutral-500">Everything you spend, by category and sub-category.</p></div>
-        {can(record, 'acc_expenses:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>Record Expense</button>}
+        <div className="flex gap-2">
+          {can(record, 'acc_expenses:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>Record Expense</button>}
+          <FilterToggle />
+        </div>
       </div>
       <ExpenseNav />
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />

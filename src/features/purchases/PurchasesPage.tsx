@@ -6,7 +6,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
-import { FilterPanel } from '@/components/ui/FilterPanel'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
@@ -66,6 +66,7 @@ export default function PurchasesPage() {
               return [['Purchases', printed.length], ['Total purchased', wholeAmount(billed)], ['Total paid', wholeAmount(paid)], ['Purchase returns', wholeAmount(returned)], ['Outstanding', wholeAmount(billed - returned - paid)]]
             }} />
           {can(record, 'purchases:create') && <Link className={btnPrimary} to="/purchases/new">New Purchase</Link>}
+          <FilterToggle />
         </div>
       </div>
 

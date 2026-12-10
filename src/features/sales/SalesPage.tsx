@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
-import { FilterPanel } from '@/components/ui/FilterPanel'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
@@ -88,6 +88,7 @@ export default function SalesPage() {
             </div>
           )}
           {can(record, 'sales:create') && <Link className={btnPrimary} to="/sales/new">New Sale</Link>}
+          <FilterToggle />
         </div>
       </div>
 

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
-import { FilterPanel } from '@/components/ui/FilterPanel'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { ReportButton } from '@/components/ui/ReportButton'
 import { dealerPriceFromCp } from '../purchases/lines'
@@ -61,6 +61,7 @@ export default function ProductsPage() {
           <ReportButton title="Products"
             rows={rows.map((p) => ({ Name: p.name, 'Generic name': p.genericName ?? '', Manufacturer: p.manufacturer?.name ?? '', Category: p.category?.name ?? '', Barcode: p.barcode ?? '', Unit: p.unit, TP: Math.round(p.tp), CP: Math.round(p.cp), DP: dealerPriceFromCp(p.cp), RP: Math.round(p.rp ?? 0), 'Min stock': p.minStockLevel ?? '', Status: p.status }))} />
           {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>New product</button>}
+          <FilterToggle />
         </div>
       </div>
       <input className={inputCls} type="search" aria-label="Search products" placeholder="Search name, generic name or barcode" value={search} onChange={(e) => setSearch(e.target.value)} />

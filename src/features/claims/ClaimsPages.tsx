@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError, apiBlob } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
-import { FilterPanel } from '@/components/ui/FilterPanel'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
@@ -98,6 +98,7 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
         <div><h1 className="text-xl font-semibold">{t.title}</h1><p className="text-sm text-neutral-500">{t.description}</p></div>
         <div className="flex flex-wrap items-center gap-2">
           <Link className={btn} to={`${base}/claims`}>Claims</Link>
+          <FilterToggle />
           {can(record, `${t.permission}:export`) && <ExportButtons disabled={!report || invalid} pdfPath={`${base}/export?${qs({ ...query, format: 'pdf' })}`} xlsxPath={`${base}/export?${qs({ ...query, format: 'xlsx' })}`} filename={`claim-${kind}-${from}-to-${to}`} />}
         </div>
       </div>

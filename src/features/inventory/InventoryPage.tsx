@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
-import { FilterPanel } from '@/components/ui/FilterPanel'
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
@@ -120,6 +120,7 @@ export default function InventoryPage() {
               ...(!dated ? { 'Expired units': r.expiredQuantity ?? 0, 'Nearest expiry': r.nearestExpiryDate ? new Date(r.nearestExpiryDate).toLocaleDateString('en-CA') : '' } : {}),
             }))} />
           {can(record, 'inventory:adjust') && <button className={btnPrimary} onClick={() => setAdjusting(true)}>Adjust Stock</button>}
+          <FilterToggle />
         </div>
       </div>
 

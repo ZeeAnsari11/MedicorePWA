@@ -365,11 +365,11 @@ export default function CashReceiptPage() {
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <label className="block text-sm">Date<input className={inputCls} readOnly tabIndex={-1} value={selected ? fmtDate(selected.saleDate) : ''} /></label>
                 <label className="block text-sm">Amount
-                  <span className="flex gap-1"><input className={inputCls} type="number" inputMode="decimal" min={0} step="0.01" aria-label="Amount" value={amountInput} disabled={!selected || !selected.payable} placeholder={selected && !selected.payable ? 'Already paid' : undefined} onChange={(e) => { setAmountInput(e.target.value); setFormError(null) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addRow() } }} />
+                  <span className="flex gap-1"><input className={inputCls} type="number" inputMode="decimal" min={0} step="1" aria-label="Amount" value={amountInput} disabled={!selected || !selected.payable} placeholder={selected && !selected.payable ? 'Already paid' : undefined} onChange={(e) => { setAmountInput(e.target.value); setFormError(null) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addRow() } }} />
                     <button type="button" className={btn} title="Fill full balance (F2)" disabled={!selected || !selected.payable} onClick={() => selected && setAmountInput(String(selected.balance))}>Full</button></span>
                 </label>
                 <label className="block text-sm">Difference
-                  <span className="flex gap-1"><input className={inputCls} type="number" inputMode="decimal" min={0} step="0.01" aria-label="Difference" value={differenceInput} disabled={!selected || !selected.payable} onChange={(e) => { setDifferenceInput(e.target.value); setFormError(null) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addRow() } }} />
+                  <span className="flex gap-1"><input className={inputCls} type="number" inputMode="decimal" min={0} step="1" aria-label="Difference" value={differenceInput} disabled={!selected || !selected.payable} onChange={(e) => { setDifferenceInput(e.target.value); setFormError(null) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addRow() } }} />
                     <button title="Write off what is left after the amount" type="button" className={btn} disabled={!selected || !selected.payable || num(amountInput) <= 0} onClick={() => selected && setDifferenceInput(String(Math.max(round2(selected.balance - num(amountInput)), 0)))}>Settle</button></span>
                 </label>
               </div>
@@ -407,10 +407,10 @@ export default function CashReceiptPage() {
               </div>
               <div className="mt-2 grid grid-cols-3 items-end gap-2">
                 <label className="text-xs text-neutral-500">Amount
-                  {readOnly ? <p className="text-sm tabular-nums text-inherit">{money(Number(r.amount))}</p> : <input className={`${inputCls} text-right`} type="number" inputMode="decimal" min={0} step="0.01" aria-label={`Amount for ${r.invoiceNumber}`} aria-invalid={!!err} value={r.amount} disabled={r.locked} title={r.locked ? 'Fully paid: remove this entry to change it' : undefined} onChange={(e) => updateRow(r.key, { amount: e.target.value })} />}
+                  {readOnly ? <p className="text-sm tabular-nums text-inherit">{money(Number(r.amount))}</p> : <input className={`${inputCls} text-right`} type="number" inputMode="decimal" min={0} step="1" aria-label={`Amount for ${r.invoiceNumber}`} aria-invalid={!!err} value={r.amount} disabled={r.locked} title={r.locked ? 'Fully paid: remove this entry to change it' : undefined} onChange={(e) => updateRow(r.key, { amount: e.target.value })} />}
                 </label>
                 <label className="text-xs text-neutral-500">Difference
-                  {readOnly || r.locked ? <p className="text-sm tabular-nums text-inherit">{num(r.difference) > 0 ? money(num(r.difference)) : '-'}</p> : <input className={`${inputCls} text-right`} type="number" inputMode="decimal" min={0} step="0.01" aria-label="Row difference" value={r.difference} onChange={(e) => updateRow(r.key, { difference: e.target.value })} />}
+                  {readOnly || r.locked ? <p className="text-sm tabular-nums text-inherit">{num(r.difference) > 0 ? money(num(r.difference)) : '-'}</p> : <input className={`${inputCls} text-right`} type="number" inputMode="decimal" min={0} step="1" aria-label="Row difference" value={r.difference} onChange={(e) => updateRow(r.key, { difference: e.target.value })} />}
                 </label>
                 <p className="text-xs text-neutral-500">Final Bal.<span className="block text-sm font-semibold tabular-nums text-inherit">{money(computed[i].finalBal)}</span></p>
               </div>

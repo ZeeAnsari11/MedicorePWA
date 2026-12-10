@@ -283,7 +283,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
                 <div className="space-y-1">
                   <label className="block text-xs">Record a payment
                     <span className="flex gap-2">
-                      <input className={inputCls} type="number" min="0" step="0.01" value={amountText} onChange={(e) => setTyped({ outstanding, value: e.target.value })} />
+                      <input className={inputCls} type="number" min="0" step="1" value={amountText} onChange={(e) => setTyped({ outstanding, value: e.target.value })} />
                       <button type="button" className={btn} onClick={() => setTyped({ outstanding, value: String(outstanding) })}>Full amount</button>
                     </span>
                   </label>

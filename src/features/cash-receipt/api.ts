@@ -91,10 +91,10 @@ export const rowOfInvoice = (inv: LookupInvoice, amount = '', difference = ''): 
 export function amountError(raw: string, balance: number, differenceRaw = '', money = (n: number) => n.toFixed(0)): string | undefined {
   const n = Number(raw)
   if (raw.trim() === '' || Number.isNaN(n) || n <= 0) return 'Enter an amount greater than 0'
-  if (round2(n) !== n && Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) return 'Max 2 decimals'
+  if (!Number.isInteger(n)) return 'Enter a whole number'
   const d = differenceRaw.trim() === '' ? 0 : Number(differenceRaw)
   if (Number.isNaN(d) || d < 0) return 'Difference must be 0 or more'
-  if (round2(d) !== d && Math.abs(d * 100 - Math.round(d * 100)) > 1e-6) return 'Max 2 decimals'
+  if (!Number.isInteger(d)) return 'Enter a whole number'
   if (n + d > balance + 0.005) return d > 0 ? `Amount plus difference cannot exceed the balance of ${money(balance)}` : `Cannot exceed the balance of ${money(balance)}`
   return undefined
 }

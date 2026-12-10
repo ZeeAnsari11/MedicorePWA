@@ -24,7 +24,7 @@ import type { ProductRow } from '../products/api'
 import { PAYMENT_METHODS, type CustomerAdvance, type LastPrice, type OrderBooker, type PaymentMethod, type PaymentStatus } from './api'
 import { bodyOf, usePendingOps, useProductBatches } from './data'
 import {
-  allocateAcrossBatches, belowFloor, eligibleBatches, EMPTY_DRAFT, lineTotal, round2, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
+  allocateAcrossBatches, belowFloor, eligibleBatches, EMPTY_DRAFT, lineTotal, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
   type EntryDraft, type SaleLine,
 } from './lines'
 
@@ -111,7 +111,8 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
   )
   const pendingCustomerOp = pendingCustomers.find((o) => o.clientId === customerId)
 
-  const grandTotal = round2(lines.reduce((s, l) => s + lineTotal(l), 0))
+  // The invoice total is a whole amount (1,012.2 becomes 1,012); the lines keep their decimals.
+  const grandTotal = Math.round(lines.reduce((s, l) => s + lineTotal(l), 0))
   // Paid = the whole total, Unpaid = nothing; only Partial takes a typed amount (as the web form does).
   const amountPaid = status === 'PAID' ? money(grandTotal) : status === 'UNPAID' ? '0' : partialAmount
 
@@ -375,7 +376,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
             </select>
           </label>
           <label className="block text-sm">Amount paid
-            <input className={inputCls} type="number" step="0.01" min={0} value={amountPaid} readOnly={status !== 'PARTIAL'} onChange={(e) => setPartialAmount(e.target.value)} />
+            <input className={inputCls} type="number" step="1" min={0} value={amountPaid} readOnly={status !== 'PARTIAL'} onChange={(e) => setPartialAmount(e.target.value)} />
           </label>
           </>}
           <label className="col-span-2 block text-sm">Remarks

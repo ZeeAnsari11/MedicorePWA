@@ -260,7 +260,7 @@ function RecordPayment({ partyType, defaultBranchId, onClose }: { partyType: Par
           )}
         </label>
         <div className="text-sm">{isReceipt ? 'Customer' : 'Vendor'}<SearchSelect label={isReceipt ? 'Customer' : 'Vendor'} value={partyId} options={partyOptions} onChange={(v) => { setPartyId(v); setSel({}) }} placeholder={branchId ? `Select a ${isReceipt ? 'customer' : 'vendor'}` : 'Select a branch first'} disabled={!branchId} /></div>
-        <label className="block text-sm">Amount<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <label className="block text-sm">Amount<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="block text-sm">Method
           <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>{PAYMENT_METHODS.filter((m) => m.value !== 'CREDIT').map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select>
         </label>
@@ -283,7 +283,7 @@ function RecordPayment({ partyType, defaultBranchId, onClose }: { partyType: Par
                     <input type="checkbox" aria-label={`Allocate ${inv.invoiceNumber}`} checked={checked} onChange={() => toggle(inv.invoiceId, inv.outstanding)} />
                     <span className="flex-1">{inv.invoiceNumber}</span>
                     <span className="text-neutral-500">Outstanding: {money(inv.outstanding)}</span>
-                    {checked && <input className={`${inputCls} w-28`} type="number" min="0" step="0.01" aria-label={`Amount for ${inv.invoiceNumber}`} value={sel[inv.invoiceId]} onChange={(e) => setSel((p) => ({ ...p, [inv.invoiceId]: Number(e.target.value) }))} />}
+                    {checked && <input className={`${inputCls} w-28`} type="number" min="0" step="1" aria-label={`Amount for ${inv.invoiceNumber}`} value={sel[inv.invoiceId]} onChange={(e) => setSel((p) => ({ ...p, [inv.invoiceId]: Number(e.target.value) }))} />}
                   </li>
                 )
               })}

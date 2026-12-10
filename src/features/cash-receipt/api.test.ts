@@ -8,7 +8,7 @@ describe('cash receipt rules (same as the web app)', () => {
   it('validates amount and difference against the balance', () => {
     expect(amountError('', 1000)).toBe('Enter an amount greater than 0')
     expect(amountError('0', 1000)).toBe('Enter an amount greater than 0')
-    expect(amountError('1000.123', 2000)).toBe('Max 2 decimals')
+    expect(amountError('1000.5', 2000)).toBe('Enter a whole number')
     expect(amountError('1001', 1000)).toBe('Cannot exceed the balance of 1000')
     expect(amountError('900', 1000, '200')).toBe('Amount plus difference cannot exceed the balance of 1000')
     expect(amountError('900', 1000, '-1')).toBe('Difference must be 0 or more')

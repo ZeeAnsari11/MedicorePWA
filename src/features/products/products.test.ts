@@ -55,9 +55,9 @@ describe('barcode labels', () => {
   it('needs a barcode; EAN-13 needs 12–13 digits; CODE128 takes anything', () => {
     expect(barcodeProblem('CODE128', '')).toMatch(/no barcode/)
     expect(barcodeProblem('CODE128', 'AB-12')).toBeNull()
-    expect(barcodeProblem('EAN13', 'AB-12')).toMatch(/12 or 13 digits/)
+    expect(barcodeProblem('EAN13', 'AB-12')).toMatch(/12 or 13 digit numeric barcode/)
     expect(barcodeProblem('EAN13', '123456789012')).toBeNull()
     expect(barcodeProblem('EAN13', '1234567890123')).toBeNull()
-    expect(barcodeProblem('EAN13', '12345')).toMatch(/12 or 13 digits/)
+    expect(barcodeProblem('EAN13', '12345')).toMatch(/12 or 13 digit numeric barcode/)
   })
 })

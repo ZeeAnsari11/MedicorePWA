@@ -261,15 +261,16 @@ describe('Products', () => {
     expect(calls[0]).toMatchObject({ path: '/products/p1/status', body: { status: 'DISCONTINUED' } })
   })
 
-  it('barcode labels open for a product with a barcode and explain when there is none', async () => {
+  it('barcode labels open for a product with a barcode and warn when there is none', async () => {
     await openApp('/products', allPerms, { ...base, 'GET /products': { body: [product, { ...product, id: 'p9', name: 'No Code', barcode: undefined }] } }, { heading: 'Products' })
     await userEvent.click(within(await screen.findByTestId('product-p1')).getByRole('button', { name: 'Print barcode' }))
-    expect(screen.getByRole('dialog', { name: 'Print barcode labels' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /^Print barcode labels/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Print' })).toBeEnabled()
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     await userEvent.click(within(screen.getByTestId('product-p9')).getByRole('button', { name: 'Print barcode' }))
-    expect(screen.getByText(/no barcode/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Print' })).toBeDisabled()
+    // as on the web, labels then encode the product's internal id, with a warning
+    expect(screen.getByText(/labels will encode its internal product ID/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Print' })).toBeEnabled()
   })
 
   it('vendor pricing section: add a link, edit price, and refuses invalid prices', async () => {

@@ -42,9 +42,9 @@ export function LoansPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Loans</h1><p className="text-sm text-neutral-500">Money you borrowed from each lender, what you have paid back, and what is left.</p></div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="Loans" subtitle="By date" totalColumns={['Borrowed', 'Paid', 'Interest']}
             summary={[['Lenders', t.lenders], ['Total borrowed', money(t.borrowed)], ['Paid', money(t.paid)], ['Remaining', money(t.remaining)], ['Interest paid', money(t.interest)]]}
             rows={statementReport(dateWiseRows(shown), (name) => { const l = shown.find((x) => x.name === name); return l ? branchName(l.branchId) : '' })} />

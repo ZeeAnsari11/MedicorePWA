@@ -56,7 +56,7 @@ export default function PurchasesPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Purchases</h1><p className="text-sm text-neutral-500">Stock received from vendors</p></div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="Purchases" rows={[]} getRows={reportRows} totalColumns={['Total', 'Purchase Return', 'Paid', 'Balance']}
             subtitle={f.dateFrom || f.dateTo ? `${f.dateFrom || 'start'} to ${f.dateTo || 'today'}` : 'All dates'}
             info={[`Vendor: ${vendorOptions.find((v) => v.value === f.vendorId)?.label ?? 'All'}`, `Payment: ${f.paymentStatus || 'All'}`, `Status: ${f.status || 'All'}`, ...(f.search ? [`Search: ${f.search}`] : [])]}

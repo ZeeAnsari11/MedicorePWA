@@ -45,9 +45,9 @@ export function GeneralReceiptsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">General Receipts</h1><p className="text-sm text-neutral-500">Record money received that is not a sale, plus every posted entry — sales, purchases, payments, expenses and returns.</p></div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="General Receipts" subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} info={kind === 'ALL' ? undefined : [`Type: ${kind === 'CREDIT' ? 'Credit (Cash In)' : 'Debit (Cash Out)'}`]} totalColumns={['Debit', 'Credit']}
             rows={visible.map((e) => ({ 'Entry #': e.receiptNumber ?? e.entryNumber, Date: new Date(e.entryDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), Description: e.description, Debit: Math.round(e.totalDebit), Credit: Math.round(e.totalCredit), Status: e.status }))} />
           {can(record, 'acc_journal_entries:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>New Receipt</button>}

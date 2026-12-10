@@ -55,7 +55,7 @@ export function DashboardPage() {
 
   return (
     <section className="space-y-6">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Welcome back{record?.username ? `, ${record.username}` : ''}</h1><p className="text-sm text-neutral-500">Here's what's happening across your distribution business.</p></div>
         {online && <LiveIndicator connected={connected} lastEventAt={lastEventAt} />}
       </div>

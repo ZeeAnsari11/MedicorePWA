@@ -74,7 +74,7 @@ export function ReturnsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Returns</h1><p className="text-sm text-neutral-500">Return sold or purchased stock, with cumulative quantity tracking so the same stock can never be returned twice.</p></div>
         <ReportButton title={mode === 'sale' ? 'Sale Returns' : 'Purchase Returns'} subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} totalColumns={['Total']}
           summary={[[mode === 'sale' ? 'Sale returns' : 'Purchase returns', totals.count], ['Total returned', Math.round(totals.returned)], ['Cancelled by void', Math.round(totals.cancelled)]]}

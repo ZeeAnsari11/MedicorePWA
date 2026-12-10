@@ -52,12 +52,12 @@ export default function ProductsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div><h1 className="text-xl font-semibold">Products</h1><p className="text-sm text-neutral-500">Your pharmaceutical product catalog</p></div>
           <p className="text-sm text-neutral-500">Items you buy and sell</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="Products"
             rows={rows.map((p) => ({ Name: p.name, 'Generic name': p.genericName ?? '', Manufacturer: p.manufacturer?.name ?? '', Category: p.category?.name ?? '', Barcode: p.barcode ?? '', Unit: p.unit, TP: Math.round(p.tp), CP: Math.round(p.cp), DP: dealerPriceFromCp(p.cp), RP: Math.round(p.rp ?? 0), 'Min stock': p.minStockLevel ?? '', Status: p.status }))} />
           {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>New product</button>}

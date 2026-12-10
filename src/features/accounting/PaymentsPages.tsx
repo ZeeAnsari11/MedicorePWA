@@ -76,12 +76,12 @@ function PartyPayments({ partyType }: { partyType: PartyType }) {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{isReceipts ? 'Sale Receipts' : 'Payments'}</h1>
           <p className="text-sm text-neutral-500">{isReceipts ? 'Money received from customers against invoices, with allocations and advances.' : 'Money paid to vendors against purchases, with allocations and advances.'}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title={isReceipts ? 'Sale Receipts' : 'Payments'} subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} totalColumns={['Amount', 'Advance/Unallocated']}
             summary={[[isReceipts ? 'Receipts' : 'Payments', totals.count], [isReceipts ? 'Total received' : 'Total paid', wholeAmount(totals.amount)], [isReceipts ? 'Applied to invoices' : 'Applied to bills', wholeAmount(totals.amount - totals.unapplied)], [isReceipts ? 'Advance held' : 'Prepaid to vendors', wholeAmount(totals.unapplied)], ...(isReceipts ? ([['Written off', wholeAmount(totals.difference)]] as [string, string][]) : [])]}
             rows={rows.map((p) => ({ [isReceipts ? 'Receipt ID' : 'Payment ID']: p.paymentNumber ?? '', Date: new Date(p.paymentDate).toLocaleDateString('en-CA'), [isReceipts ? 'Customer' : 'Vendor']: p.partyName ?? '', Amount: wholeAmount(p.amount), Method: p.method, Account: p.accountName ?? '', 'Invoice(s)': p.allocations.map((a) => a.invoiceNumber ?? '').filter(Boolean).join(', '), Reference: p.displayReference ?? '', 'Advance/Unallocated': wholeAmount(p.unallocatedAmount ?? 0), Notes: p.notes ?? '', Status: p.deletedAt ? 'Voided' : 'Active' }))} />

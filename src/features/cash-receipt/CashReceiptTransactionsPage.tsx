@@ -40,12 +40,12 @@ export default function CashReceiptTransactionsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{text.listTitle}</h1>
           <p className="text-sm text-neutral-500">{kind === 'purchase' ? 'Saved vendor payments. Open one to view or edit it' : 'Saved cash receipts. Open one to view or edit it'}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title={kind === 'purchase' ? 'Bulk Purchase Receipt Transactions' : 'Cash Receipt Transactions'} subtitle={`Page ${page}${filtered ? ' · filtered' : ''}`}
             rows={items.map((t) => ({ [kind === 'purchase' ? 'CP Transaction #' : 'CR Transaction #']: t.transactionNumber, Date: new Date(t.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), [kind === 'purchase' ? 'Vendors' : 'Customers']: t.customers.join(', '), Entries: t.count, Total: Math.round(t.total) }))} />
           <Link className={btnPrimary} to="/sales/cash-receipt">{text.newLabel}</Link>

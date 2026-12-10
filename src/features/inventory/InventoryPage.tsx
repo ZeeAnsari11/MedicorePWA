@@ -111,7 +111,7 @@ export default function InventoryPage() {
           <h1 className="text-xl font-semibold">Inventory</h1>
           <p className="text-sm text-neutral-500">Batch-level stock on hand, by branch</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="Inventory" subtitle={dated ? `${range.from || 'start'} to ${range.to || 'today'}` : 'Current stock'} info={[`Stock: ${choices.find((f) => f.value === active)?.label ?? 'All stock'}`]}
             summary={stats.map(([k, v]) => [k, v] as [string, number])} totalColumns={['On hand', 'Closing', 'Opening', 'Received', 'Sold']}
             rows={shown.map((r) => ({

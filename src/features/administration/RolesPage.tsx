@@ -33,9 +33,9 @@ export function RolesPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Roles</h1><p className="text-sm text-neutral-500">Create and manage roles with permissions</p></div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="Roles" rows={roles.map((r) => ({ Name: r.name, Description: r.description ?? '', Modules: r.allowedModules.length, Status: r.isActive ? 'Active' : 'Inactive' }))} />
           {can(record, 'roles:create') && <button className={btnPrimary} onClick={() => setEditing('new')}>New Role</button>}
         </div>

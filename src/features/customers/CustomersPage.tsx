@@ -102,7 +102,7 @@ export default function CustomersPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Customers</h1><p className="text-sm text-neutral-500">Customer records and outstanding balances</p></div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="Customers" totalColumns={['Outstanding']}
             rows={items.map(({ row: c }) => ({ Name: c.name, Code: c.code ?? '', Phone: c.phone ?? '', Territory: c.territory ?? '', City: c.city ?? '', Address: c.address ?? '', Type: c.isDealer ? 'Dealer' : 'Retail', Outstanding: Math.round(c.outstandingBalance ?? 0).toLocaleString('en-IN') }))} />
           {canCreate && <button className={btnPrimary} onClick={() => setForm({ editing: null })}>Add customer</button>}

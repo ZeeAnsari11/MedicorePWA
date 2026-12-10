@@ -41,12 +41,12 @@ export default function DeliveryChallansPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">Delivery Challan</h1>
           <p className="text-sm text-neutral-500">Goods handed to customers before a sale is placed. They go into the customer&apos;s next sale.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           {can(record, 'sales:create') && <Link className={btnPrimary} to="/sales/new">New Sale</Link>}
           <FilterToggle />
         </div>

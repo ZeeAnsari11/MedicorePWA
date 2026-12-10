@@ -90,12 +90,12 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{cfg.title}</h1>
           <p className="text-sm text-neutral-500">{cfg.subtitle}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           {cfg.report && <ReportButton title={cfg.title} rows={cfg.report(rows)} />}
           {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>New {cfg.noun}</button>}
         </div>

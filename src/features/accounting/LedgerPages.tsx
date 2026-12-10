@@ -181,7 +181,7 @@ export function GeneralLedgerPage() {
   const q = useApiQuery<LedgerPage>('/accounting/general-ledger', { accountId: accountId || undefined, ...(scope ? { branchId: scope } : {}), from, to, page, limit, sortDir })
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2"><div><h1 className="text-xl font-semibold">Journal Ledger</h1><p className="text-sm text-neutral-500">Every posted line across all accounts.</p></div><FilterToggle /></div>
+      <div className="flex flex-wrap items-start justify-between gap-2"><div><h1 className="text-xl font-semibold">Journal Ledger</h1><p className="text-sm text-neutral-500">Every posted line across all accounts.</p></div><FilterToggle /></div>
       <div className="flex justify-end"><LedgerExportButtons permission="acc_general_ledger:export" path="/accounting/general-ledger/export" query={{ accountId: accountId || undefined, branchId: scope ?? undefined, from, to, sortDir }} baseName={`general-ledger-${from}-to-${to}`} disabled={!q.data} /></div>
       <LedgerFilters from={from} to={to} onChange={(p) => url.set({ from: p.from, to: p.to, page: null })} />
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />

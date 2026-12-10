@@ -35,9 +35,9 @@ export function FixedAssetsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Fixed Assets</h1><p className="text-sm text-neutral-500">What you own that lasts, kept at cost until it is sold or written off.</p></div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="Fixed Assets" summary={[['Assets', shown.filter((a) => a.status === 'ACTIVE').length], ['Total cost', money(totals.cost)]]} totalColumns={['Cost']}
             rows={shown.map((a) => ({ 'Asset #': a.assetNumber ?? '', Asset: a.name, Purchased: new Date(a.purchaseDate).toLocaleDateString('en-CA'), Cost: money(a.cost), 'Gain / (loss) on sale': a.disposal ? money(a.disposal.gainLoss) : '', Status: a.status }))} />
           {canCreate && <button className={btnPrimary} onClick={() => setAdding(true)}>Add Asset</button>}

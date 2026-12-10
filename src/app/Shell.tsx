@@ -10,6 +10,7 @@ import { Toaster } from '@/components/ui/Toaster'
 import { ConnectionChip, SyncChip } from './StatusChips'
 import { PwaPrompts } from './PwaPrompts'
 import { useSyncRuntime } from '@/sync/runtime'
+import { useApiQuery } from '@/offline/query'
 
 function SessionBanner() {
   const { phase, sessionExpired, record } = useAuth()
@@ -31,6 +32,8 @@ export default function Shell() {
   const { record } = useAuth()
   useSyncRuntime()
   const [menuOpen, setMenuOpen] = useState(false)
+  // Orders still waiting to be processed, on any day: the Process Orders badge (as on the web sidebar).
+  const pendingOrders = useApiQuery<{ count: number }>(can(record, 'process_orders:read') ? '/sales/orders/count' : null).data?.count ?? 0
   const items = primaryNav.filter((i) => !i.requires || can(record, i.requires))
 
   return (
@@ -40,7 +43,7 @@ export default function Shell() {
         style={{ paddingTop: 'calc(0.75rem + var(--safe-top))' }}
       >
         <div className="flex min-w-0 shrink-0 items-center gap-2">
-          <button aria-label="Open menu" className="min-h-11 min-w-11 rounded-lg border border-neutral-300 text-lg dark:border-neutral-700" onClick={() => setMenuOpen(true)}>☰</button>
+          <button aria-label="Open menu" className="relative min-h-11 min-w-11 rounded-lg border border-neutral-300 text-lg dark:border-neutral-700" onClick={() => setMenuOpen(true)}>☰{pendingOrders > 0 && <span aria-hidden className="absolute -right-1 -top-1 size-3 rounded-full bg-red-500 ring-2 ring-white dark:ring-neutral-900" />}</button>
           <span className="hidden text-lg font-semibold text-teal-700 min-[400px]:inline dark:text-teal-400">Medicore</span>
         </div>
         <div className="flex min-w-0 items-center justify-end gap-1.5">
@@ -57,7 +60,7 @@ export default function Shell() {
         </div>
       </header>
       <SessionBanner />
-      <NavDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <NavDrawer open={menuOpen} onClose={() => setMenuOpen(false)} pendingOrders={pendingOrders} />
 
       <main className="mx-auto w-full min-w-0 max-w-3xl flex-1 px-4 pb-28 pt-4">
         <Outlet />

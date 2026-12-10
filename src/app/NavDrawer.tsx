@@ -11,7 +11,7 @@ export function visibleSections(has: (k: string) => boolean, modules: ModuleEntr
 }
 
 /** Slide-out menu with every screen, grouped like the web sidebar. */
-export function NavDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NavDrawer({ open, onClose, pendingOrders = 0 }: { open: boolean; onClose: () => void; pendingOrders?: number }) {
   const { record } = useAuth()
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   useEffect(() => {
@@ -43,7 +43,7 @@ export function NavDrawer({ open, onClose }: { open: boolean; onClose: () => voi
                   <ul>
                     {items.map((m) => (
                       <li key={m.to}>
-                        <NavLink to={m.to} end onClick={onClose} className={({ isActive }) => `flex min-h-11 items-center rounded-lg px-3 text-sm ${isActive ? 'bg-teal-700 text-white' : ''}`}>{m.label}</NavLink>
+                        <NavLink to={m.to} end onClick={onClose} className={({ isActive }) => `flex min-h-11 items-center rounded-lg px-3 text-sm ${isActive ? 'bg-teal-700 text-white' : ''}`}><span className="min-w-0 flex-1 truncate">{m.label}</span>{m.to === '/sales/process-orders' && pendingOrders > 0 && <span title={`${pendingOrders} pending ${pendingOrders === 1 ? 'order' : 'orders'} to process`} aria-label={`${pendingOrders} pending ${pendingOrders === 1 ? 'order' : 'orders'} to process`} className="ml-2 flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-medium text-white">{pendingOrders}</span>}</NavLink>
                       </li>
                     ))}
                   </ul>

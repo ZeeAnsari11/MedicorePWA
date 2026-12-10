@@ -305,6 +305,12 @@ describe('Menu and branch picker', () => {
     await userEvent.click(within(menu).getByRole('link', { name: /Payments/ }))
     expect(await screen.findByRole('heading', { name: 'Payments' })).toBeInTheDocument()
   })
+  it('shows how many orders wait to be processed on the Process Orders menu item, as the web sidebar does', async () => {
+    await openApp('/more', ['sales:read', 'process_orders:read'], { 'GET /sales/orders/count': { body: { count: 3 } } }, { heading: 'Settings' })
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    const menu = await screen.findByRole('navigation', { name: 'All screens' })
+    expect(await within(menu).findByLabelText('3 pending orders to process')).toHaveTextContent('3')
+  })
   it('admins with several branches get a branch picker that changes what is requested', async () => {
     const seen: (string | null)[] = []
     await openApp('/manufacturers', ['manufacturers:read'], {

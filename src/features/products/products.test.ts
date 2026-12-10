@@ -4,7 +4,7 @@ import { createProductBody, updateProductBody, validateProduct, type ProductRow,
 
 const ok: ProductValues = {
   branchId: 'b1', name: 'Panadol', genericName: 'Paracetamol', manufacturerId: 'm1', vendorId: 'v1', categoryId: '', barcode: ' 12345 ',
-  unit: 'Strip', packing: '', cp: '10', tp: '12', rp: '15', minStockLevel: '5',
+  unit: 'Strip', packing: '', description: '', cp: '10', tp: '12', rp: '15', minStockLevel: '5',
 }
 const rule = { creating: true, needVendor: true, priceLocked: false }
 

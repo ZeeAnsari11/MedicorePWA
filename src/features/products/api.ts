@@ -9,6 +9,7 @@ export type ProductRow = {
   barcode?: string
   unit: string
   packing?: string
+  description?: string
   tp: number
   cp: number
   rp?: number
@@ -33,7 +34,7 @@ export type CategoryRow = { id: string; name: string; isActive?: boolean }
 
 export type ProductValues = {
   branchId: string; name: string; genericName: string; manufacturerId: string; vendorId: string; categoryId: string
-  barcode: string; unit: string; packing: string; cp: string; tp: string; rp: string; minStockLevel: string
+  barcode: string; unit: string; packing: string; description: string; cp: string; tp: string; rp: string; minStockLevel: string
 }
 
 const num = (s: string) => (s.trim() === '' ? NaN : Number(s))
@@ -78,6 +79,7 @@ export function createProductBody(v: ProductValues) {
     barcode: v.barcode.trim() || undefined,
     unit: v.unit.trim(),
     packing: v.packing.trim() || undefined,
+    description: v.description.trim() || undefined,
     tp: Number(v.tp),
     cp: Number(v.cp),
     rp: Number.isNaN(rp) ? undefined : rp,
@@ -96,6 +98,7 @@ export function updateProductBody(v: ProductValues, p: ProductRow, priceLocked: 
   s(p.barcode, v.barcode, 'barcode')
   s(p.unit, v.unit, 'unit')
   s(p.packing, v.packing, 'packing')
+  s(p.description, v.description, 'description')
   if (!priceLocked) {
     if (Number(v.tp) !== p.tp) out.tp = Number(v.tp)
     if (Number(v.cp) !== p.cp) out.cp = Number(v.cp)

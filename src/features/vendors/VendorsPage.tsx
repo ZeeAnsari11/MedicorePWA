@@ -12,7 +12,7 @@ export default function VendorsPage() {
   const { record } = useAuth()
   const bc = useBranchChoice()
   const cfg = useMemo<CatalogConfig<Vendor>>(() => ({
-    title: 'Vendors', draft: true, subtitle: 'Distributors and suppliers you buy from', noun: 'vendor',
+    title: 'Vendors', draft: true, subtitle: 'Distributors and suppliers you buy products from', noun: 'vendor',
     listPath: '/vendors', readKey: 'vendors:read', createKey: 'vendors:create', updateKey: 'vendors:update',
     searchText: (v) => v.company,
     matchesBranch: (v, b) => !v.branchId || v.branchId === b,
@@ -39,7 +39,7 @@ export default function VendorsPage() {
     paths: { create: '/vendors', item: (id) => `/vendors/${id}`, status: (id) => `/vendors/${id}/status` },
     defaultBranchId: bc.defaultBranchId,
     extraActions: (v) => (can(record, 'acc_vendor_ledger:read') ? <Link className={btn} to={`/accounting/vendor-ledger?party=${v.id}`}>View ledger</Link> : null),
-    empty: { none: 'No vendors yet', hint: 'Add the distributors you buy from' },
+    empty: { none: 'No vendors yet', hint: 'Add a vendor to start recording purchases' },
   }), [record, bc.canChoose, bc.active, bc.defaultBranchId])
   return <CatalogPage cfg={cfg} />
 }

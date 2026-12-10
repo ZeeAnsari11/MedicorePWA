@@ -32,14 +32,14 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
   const [v, setV] = useState<ProductValues>({
     branchId: product?.branchId ?? bc.defaultBranchId, name: product?.name ?? '', genericName: product?.genericName ?? '',
     manufacturerId: product?.manufacturerId ?? '', vendorId: '', categoryId: product?.categoryId ?? '', barcode: product?.barcode ?? '',
-    unit: product?.unit ?? '', packing: product?.packing ?? '', cp: product ? String(product.cp) : '', tp: product ? String(product.tp) : '',
+    unit: product?.unit ?? '', packing: product?.packing ?? '', description: product?.description ?? '', cp: product ? String(product.cp) : '', tp: product ? String(product.tp) : '',
     rp: product?.rp !== undefined ? String(product.rp) : '', minStockLevel: product?.minStockLevel !== undefined ? String(product.minStockLevel) : '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [quick, setQuick] = useState<Quick>(null)
-  const blank: ProductValues = { branchId: bc.defaultBranchId, name: '', genericName: '', manufacturerId: '', vendorId: '', categoryId: '', barcode: '', unit: '', packing: '', cp: '', tp: '', rp: '', minStockLevel: '' }
+  const blank: ProductValues = { branchId: bc.defaultBranchId, name: '', genericName: '', manufacturerId: '', vendorId: '', categoryId: '', barcode: '', unit: '', packing: '', description: '', cp: '', tp: '', rp: '', minStockLevel: '' }
   // A new product still equal to its starting values (only the branch preset) is not worth keeping.
   const draft = useDialogDraft<ProductValues>('product', creating, v, setV, (d) => (Object.keys(blank) as (keyof ProductValues)[]).every((k) => k === 'branchId' || !String(d[k] ?? '').trim()))
   const set = (k: keyof ProductValues, val: string) => setV((p) => ({ ...p, [k]: val }))
@@ -110,8 +110,8 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
           </select>
         </label>
         {err('branchId')}
-        {text('name', 'Name')}
-        {text('genericName', 'Generic name')}
+        {text('name', 'Name', { placeholder: 'e.g., Panadol 500mg' })}
+        {text('genericName', 'Generic name', { placeholder: 'e.g., Paracetamol' })}
         <label className="block text-sm">Manufacturer
           <select className={inputCls} value={v.manufacturerId} onChange={(e) => set('manufacturerId', e.target.value)}>
             <option value="">{v.branchId ? 'Select manufacturer' : 'Select a branch first'}</option>
@@ -141,9 +141,12 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
           </select>
         </label>
         {can(record, 'products:create') && <button className={btn} disabled={!online} onClick={() => setQuick('category')}>+ New category</button>}
-        {text('barcode', 'Barcode')}
-        {text('unit', 'Unit')}
-        {text('packing', 'Packing')}
+        {text('barcode', 'Barcode', { placeholder: 'Optional' })}
+        {text('unit', 'Unit', { placeholder: 'e.g., tablet' })}
+        {text('packing', 'Packing', { placeholder: 'e.g., 10x10' })}
+        <label className="block text-sm">Description (optional)
+          <input className={inputCls} maxLength={500} placeholder="Shown on sale invoices" value={v.description} onChange={(e) => set('description', e.target.value)} />
+        </label>
         {priceLocked && <p className="text-xs text-neutral-500">Prices are fixed; changing them needs the "edit prices" permission.</p>}
         <div className="grid grid-cols-3 gap-2">
           {text('cp', 'CP', { type: 'number', step: '0.01', disabled: priceLocked, placeholder: '0.00' })}

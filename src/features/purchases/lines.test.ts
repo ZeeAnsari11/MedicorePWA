@@ -6,8 +6,8 @@ const line = (over: Partial<PurchaseLine> = {}): PurchaseLine => ({
 })
 
 describe('purchase lines (same rules as the web app)', () => {
-  it('rounds subtotal, discount and tax step by step', () => {
-    expect(lineTotal({ quantity: 3, purchasePrice: 33.3, discountPercent: 10, taxPercent: 5 })).toBe(95) // subtotal 100, discount 10, tax round(4.5) = 5
+  it('rounds subtotal, discount and tax to 2 decimals step by step', () => {
+    expect(lineTotal({ quantity: 3, purchasePrice: 33.3, discountPercent: 10, taxPercent: 5 })).toBe(94.41) // subtotal 99.9, discount 9.99, tax 4.5 (4.4955)
     expect(lineTotal({ quantity: 10, purchasePrice: 100 })).toBe(1000)
   })
 

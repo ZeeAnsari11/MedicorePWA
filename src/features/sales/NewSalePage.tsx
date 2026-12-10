@@ -10,7 +10,7 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { useOnline } from '@/hooks/useOnline'
-import { formatRs, wholeAmount, priceAmount } from '@/lib/money'
+import { formatRs, moneyAmount, priceAmount } from '@/lib/money'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
@@ -221,7 +221,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
     }
     try {
       const r = await performWrite({
-        label: `Sale · ${customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · ${wholeAmount(grandTotal)}`,
+        label: `Sale · ${customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · ${moneyAmount(grandTotal)}`,
         type: 'sales.create', entity: 'sales', clientId: opId.current, replaySafe: true,
         dependsOn: pendingCustomerOp ? [pendingCustomerOp.opId] : undefined,
         request: { method: 'POST', path: '/sales', body, idFrom: 'id' },
@@ -338,9 +338,9 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
             <li key={l.key} className={`flex items-center justify-between gap-2 rounded-lg border border-neutral-300 p-2 text-sm dark:border-neutral-700 ${editing?.groupId === l.groupId ? 'border-teal-600' : ''}`} data-testid={`line-${i}`}>
               <button className="min-w-0 flex-1 text-left" disabled={l.fromChallan} onClick={() => onEdit(l)}>
                 <span className="font-medium">{l.productName}{l.fromChallan && <span className="ml-2 rounded-full border border-neutral-300 px-2 text-xs font-normal" title={`From delivery challan ${l.challanNumber ?? ''}`}>DC</span>}</span>
-                <span className="block text-xs text-neutral-500">Batch {l.batchNumber} · {l.quantity}{l.bonus ? ` + ${l.bonus} free` : ''} × {wholeAmount(l.unitPrice)}{l.discountPercent ? ` · −${l.discountPercent}%` : ''}{l.taxPercent ? ` · +${l.taxPercent}% tax` : ''}</span>
+                <span className="block text-xs text-neutral-500">Batch {l.batchNumber} · {l.quantity}{l.bonus ? ` + ${l.bonus} free` : ''} × {moneyAmount(l.unitPrice)}{l.discountPercent ? ` · −${l.discountPercent}%` : ''}{l.taxPercent ? ` · +${l.taxPercent}% tax` : ''}</span>
               </button>
-              <span className="tabular-nums">{wholeAmount(lineTotal(l))}</span>
+              <span className="tabular-nums">{moneyAmount(lineTotal(l))}</span>
               {!l.fromChallan && <button className={`${btn} text-red-700 dark:text-red-400`} aria-label={`Remove ${l.productName}`} onClick={() => setLines((p) => p.filter((x) => x.key !== l.key))}>✕</button>}
             </li>
           ))}
@@ -357,8 +357,8 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
       {advOffered && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-600/40 bg-teal-50 p-3 text-sm dark:bg-teal-900/20">
           <p>
-            This customer has <b className="tabular-nums">{wholeAmount(advBalance)}</b> advance.{' '}
-            {applyAdvance ? <><b className="tabular-nums">{wholeAmount(advUsed)}</b> will be paid from it{advBalance - advUsed > 0.005 && <> and <b className="tabular-nums">{wholeAmount(advBalance - advUsed)}</b> stays as advance</>}.</> : 'Do you want to adjust it in this invoice?'}
+            This customer has <b className="tabular-nums">{moneyAmount(advBalance)}</b> advance.{' '}
+            {applyAdvance ? <><b className="tabular-nums">{moneyAmount(advUsed)}</b> will be paid from it{advBalance - advUsed > 0.005 && <> and <b className="tabular-nums">{moneyAmount(advBalance - advUsed)}</b> stays as advance</>}.</> : 'Do you want to adjust it in this invoice?'}
           </p>
           <button className={applyAdvance ? btn : btnPrimary} onClick={() => setApplyAdvance((v) => !v)}>{applyAdvance ? "Don't apply" : 'Apply advance'}</button>
         </div>
@@ -384,7 +384,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
         </div>
         <div className="text-right">
           <p className="text-xs text-neutral-500">Grand total</p>
-          <p className="text-2xl font-semibold tabular-nums" data-testid="grand-total">{wholeAmount(grandTotal)}</p>
+          <p className="text-2xl font-semibold tabular-nums" data-testid="grand-total">{moneyAmount(grandTotal)}</p>
           {!online && <p className="text-xs text-neutral-500">Estimate; the server calculates the final amount.</p>}
         </div>
       </div>
@@ -411,7 +411,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
           <button className={btn} onClick={() => { setAdvancePrompt(false); setAdvanceDeclined(true); void submit(false) }}>No, keep unpaid</button>
           <button className={btnPrimary} onClick={() => { setAdvancePrompt(false); setApplyAdvance(true); void submit(true) }}>Apply advance</button>
         </>}>
-          <p className="text-sm">This customer has <b className="tabular-nums">{wholeAmount(advBalance)}</b> advance. Apply <b className="tabular-nums">{wholeAmount(advOffer)}</b> to this invoice?</p>
+          <p className="text-sm">This customer has <b className="tabular-nums">{moneyAmount(advBalance)}</b> advance. Apply <b className="tabular-nums">{moneyAmount(advOffer)}</b> to this invoice?</p>
         </Modal>
       )}
     </section>
@@ -505,7 +505,7 @@ function EntryRow({
           onChange={(id) => { set({ productId: id, batchId: '', unitPrice: '' }); setPriceTouched(false) }}
         />
         {err('product')}
-        {product && canViewPrices && <p className="mt-1 text-xs font-semibold leading-tight">TP {priceAmount(product.tp)} · CP {priceAmount(product.cp)} · DP {priceAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${wholeAmount(product.rp)}` : ''}</p>}
+        {product && canViewPrices && <p className="mt-1 text-xs font-semibold leading-tight">TP {priceAmount(product.tp)} · CP {priceAmount(product.cp)} · DP {priceAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${moneyAmount(product.rp)}` : ''}</p>}
       </div>
       <div className="grid grid-cols-2 gap-2">
         {/* One choice, two views: picking a batch picks its expiry and the other way round. */}
@@ -522,7 +522,7 @@ function EntryRow({
         {num('Tax %', 'taxPercent')}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm">Total <b className="tabular-nums" data-testid="line-preview">{wholeAmount(preview)}</b></p>
+        <p className="text-sm">Total <b className="tabular-nums" data-testid="line-preview">{moneyAmount(preview)}</b></p>
         <div className="flex gap-2">
           {(editing || draft.productId) && <button className={btn} onClick={clear}>{editing ? 'Cancel edit' : 'Clear'}</button>}
           <button className={btnPrimary} onClick={commit}>{editing ? 'Update line' : 'Add line'}</button>

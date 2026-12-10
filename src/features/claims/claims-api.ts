@@ -1,3 +1,4 @@
+import { roundMoney } from '@/lib/money'
 export type ClaimKind = 'bonus' | 'discount'
 export type ClaimStatus = 'unclaimed' | 'claimed' | 'all'
 
@@ -55,4 +56,4 @@ export function reportQuery(q: { from: string; to: string; branchId?: string | n
 
 export const claimsBase = (kind: ClaimKind) => `/reports/claim-${kind}`
 export const claimToast = (kind: ClaimKind, r: ClaimCreated) =>
-  r.claims.map((c) => `Claim #${c.claimNumber} (${c.manufacturerName}, ${kind === 'bonus' ? `${c.quantity} units` : Math.round(c.amount ?? 0)})`).join(' · ')
+  r.claims.map((c) => `Claim #${c.claimNumber} (${c.manufacturerName}, ${kind === 'bonus' ? `${c.quantity} units` : roundMoney(c.amount ?? 0)})`).join(' · ')

@@ -1,3 +1,4 @@
+import { roundMoney } from '@/lib/money'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
@@ -48,7 +49,7 @@ export default function CashReceiptTransactionsPage() {
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title={kind === 'purchase' ? 'Bulk Purchase Receipt Transactions' : 'Cash Receipt Transactions'} subtitle={`Page ${page}${filtered ? ' · filtered' : ''}`}
-            rows={items.map((t) => ({ [kind === 'purchase' ? 'CP Transaction #' : 'CR Transaction #']: t.transactionNumber, Date: new Date(t.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), [kind === 'purchase' ? 'Vendors' : 'Customers']: t.customers.join(', '), Entries: t.count, Total: Math.round(t.total) }))} />
+            rows={items.map((t) => ({ [kind === 'purchase' ? 'CP Transaction #' : 'CR Transaction #']: t.transactionNumber, Date: new Date(t.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), [kind === 'purchase' ? 'Vendors' : 'Customers']: t.customers.join(', '), Entries: t.count, Total: roundMoney(t.total) }))} />
           <Link className={btnPrimary} to="/sales/cash-receipt">{text.newLabel}</Link>
           <FilterToggle />
         </div>

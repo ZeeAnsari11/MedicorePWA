@@ -34,6 +34,6 @@ describe('bonus / discount claims (same rules as the web app)', () => {
 
   it('describes created claims', () => {
     expect(claimToast('bonus', { claims: [{ claimNumber: 4, manufacturerName: 'GSK', quantity: 12 }] })).toBe('Claim #4 (GSK, 12 units)')
-    expect(claimToast('discount', { claims: [{ claimNumber: 3, manufacturerName: 'GSK', quantity: 1, amount: 99.6 }] })).toBe('Claim #3 (GSK, 100)')
+    expect(claimToast('discount', { claims: [{ claimNumber: 3, manufacturerName: 'GSK', quantity: 1, amount: 99.6 }] })).toBe('Claim #3 (GSK, 99.6)')
   })
 })

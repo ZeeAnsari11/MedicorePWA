@@ -1,3 +1,4 @@
+import { roundMoney } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
@@ -140,7 +141,7 @@ function FinanceKpis({ branchId }: { branchId?: string }) {
 function SalesSection({ branchId, from, to, canExport }: { branchId?: string; from: string; to: string; canExport: boolean }) {
   const q = useApiQuery<SalesReport>('/reports/sales', { branchId, startDate: from, endDate: to })
   const [search, setSearch] = useState('')
-  const exportBtn = canExport && <button className={btn} disabled={!q.data} onClick={() => q.data && saveCsv(`sales-report-${from}-to-${to}.csv`, q.data.topProducts.map((p) => ({ Product: p.productName, 'Units sold': p.quantity, Revenue: Math.round(p.revenue) })))}>Export CSV</button>
+  const exportBtn = canExport && <button className={btn} disabled={!q.data} onClick={() => q.data && saveCsv(`sales-report-${from}-to-${to}.csv`, q.data.topProducts.map((p) => ({ Product: p.productName, 'Units sold': p.quantity, Revenue: roundMoney(p.revenue) })))}>Export CSV</button>
   return (
     <Section title="Sales" q={q} what="the sales report" action={exportBtn}>{(r) => {
       const top = r.topProducts.filter((p) => p.productName.toLowerCase().includes(search.trim().toLowerCase()))
@@ -186,7 +187,7 @@ function InventorySection({ branchId, from, to, canExport }: { branchId?: string
           </dl>
           <div className="grid gap-4 lg:grid-cols-2">
             <div className={cardCls}><h3 className="mb-2 text-base font-semibold">Stock Movement</h3>{r.movementTrend.length === 0 ? <p className="py-8 text-center text-sm text-neutral-500">No movement in this range</p> : <Bars label="Stock movement" data={r.movementTrend} series={[{ key: 'purchaseIn', name: 'Purchased in', color: '#16a34a' }, { key: 'saleOut', name: 'Sold out', color: '#2563eb' }, { key: 'adjustment', name: 'Adjustments', color: '#d97706' }]} />}</div>
-            <div className={cardCls}><h3 className="mb-2 text-base font-semibold">Stock by Category</h3>{r.categoryBreakdown.length === 0 ? <p className="py-8 text-center text-sm text-neutral-500">No stock on hand</p> : <Donut label="Stock by category" format={(n) => String(Math.round(n))} data={r.categoryBreakdown.map((c) => ({ name: c.categoryName, value: c.totalQuantity }))} />}</div>
+            <div className={cardCls}><h3 className="mb-2 text-base font-semibold">Stock by Category</h3>{r.categoryBreakdown.length === 0 ? <p className="py-8 text-center text-sm text-neutral-500">No stock on hand</p> : <Donut label="Stock by category" format={(n) => String(roundMoney(n))} data={r.categoryBreakdown.map((c) => ({ name: c.categoryName, value: c.totalQuantity }))} />}</div>
           </div>
           <div className="space-y-2">
             <h3 className="text-sm font-medium">Inventory</h3>

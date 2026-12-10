@@ -1,3 +1,4 @@
+import { roundMoney } from '@/lib/money'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
@@ -49,7 +50,7 @@ export function GeneralReceiptsPage() {
         <div><h1 className="text-xl font-semibold">General Receipts</h1><p className="text-sm text-neutral-500">Record money received that is not a sale, plus every posted entry — sales, purchases, payments, expenses and returns.</p></div>
         <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="General Receipts" subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} info={kind === 'ALL' ? undefined : [`Type: ${kind === 'CREDIT' ? 'Credit (Cash In)' : 'Debit (Cash Out)'}`]} totalColumns={['Debit', 'Credit']}
-            rows={visible.map((e) => ({ 'Entry #': e.receiptNumber ?? e.entryNumber, Date: new Date(e.entryDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), Description: e.description, Debit: Math.round(e.totalDebit), Credit: Math.round(e.totalCredit), Status: e.status }))} />
+            rows={visible.map((e) => ({ 'Entry #': e.receiptNumber ?? e.entryNumber, Date: new Date(e.entryDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), Description: e.description, Debit: roundMoney(e.totalDebit), Credit: roundMoney(e.totalCredit), Status: e.status }))} />
           {can(record, 'acc_journal_entries:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>New Receipt</button>}
           <FilterToggle />
         </div>
@@ -152,7 +153,7 @@ function NewReceipt({ cashId, accounts, defaultBranchId, onClose }: { cashId: st
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Type<select className={inputCls} value={direction} onChange={(e) => setDirection(e.target.value as 'CREDIT' | 'DEBIT')}><option value="CREDIT">Credit (Cash In)</option><option value="DEBIT">Debit (Cash Out)</option></select></label>
         <label className="block text-sm">Date<input className={inputCls} type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} /></label>
-        <label className="block text-sm">Amount<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <label className="block text-sm">Amount<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       </div>
       <label className="block text-sm">Description *<input className={inputCls} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={credit ? 'e.g. Sold empty cartons' : 'e.g. Carton disposal fee'} /></label>
       <p className="text-xs text-neutral-500">{credit ? 'Adds the amount to cash or bank and counts it as income on the Profit & Loss. Shows under Receipts on Cash Flow.' : 'Takes the amount out of cash or bank and counts it as an expense on the Profit & Loss. Shows under Payments on Cash Flow.'}</p>

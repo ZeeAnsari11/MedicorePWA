@@ -1,3 +1,4 @@
+import { roundMoney } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError, apiBlob } from '@/api/client'
@@ -190,7 +191,7 @@ export function ClaimsListPage({ kind }: { kind: ClaimKind }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><Link className="text-sm text-teal-700 hover:underline dark:text-teal-300" to={base}>← Back to {t.title}</Link><h1 className="text-xl font-semibold">{t.title}s</h1><p className="text-sm text-neutral-500">Every claim made against a manufacturer. Open one to see its lines.</p></div>
         <ReportButton title={`${t.title}s`} subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'}
-          rows={claims.map((c) => ({ 'Claim #': c.claimNumber, Date: day(c), Manufacturer: c.manufacturerName, Lines: c.lines, [`${t.title.replace(' Claim', '')} qty`]: c.quantity, ...(withValues ? { 'Value at CP': Math.round(c.valueCp ?? 0), 'Value at TP': Math.round(c.valueTp ?? 0) } : {}), Note: c.note ?? '' }))} />
+          rows={claims.map((c) => ({ 'Claim #': c.claimNumber, Date: day(c), Manufacturer: c.manufacturerName, Lines: c.lines, [`${t.title.replace(' Claim', '')} qty`]: c.quantity, ...(withValues ? { 'Value at CP': roundMoney(c.valueCp ?? 0), 'Value at TP': roundMoney(c.valueTp ?? 0) } : {}), Note: c.note ?? '' }))} />
       </div>
       <div className="grid grid-cols-2 gap-2">
         <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />

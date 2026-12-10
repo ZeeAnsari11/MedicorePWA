@@ -97,10 +97,10 @@ export function AdjustStockDialog({ defaultBranchId, onClose }: { defaultBranchI
           {e('quantity') && <span className="text-xs text-red-600">{errors.quantity}</span>}
         </label>
         <label className="block text-sm">Purchase price
-          <input className={inputCls} type="number" inputMode="decimal" step="1" placeholder="Optional" value={f.purchasePrice} onChange={(ev) => set({ purchasePrice: ev.target.value })} />
+          <input className={inputCls} type="number" inputMode="decimal" step="0.01" placeholder="Optional" value={f.purchasePrice} onChange={(ev) => set({ purchasePrice: ev.target.value })} />
         </label>
         <label className="block text-sm">Sale price
-          <input className={inputCls} type="number" inputMode="decimal" step="1" placeholder="Optional" value={f.sellingPrice} onChange={(ev) => set({ sellingPrice: ev.target.value })} />
+          <input className={inputCls} type="number" inputMode="decimal" step="0.01" placeholder="Optional" value={f.sellingPrice} onChange={(ev) => set({ sellingPrice: ev.target.value })} />
         </label>
       </div>
       <label className="block text-sm">Reason

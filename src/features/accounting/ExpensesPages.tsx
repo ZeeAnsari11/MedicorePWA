@@ -245,7 +245,7 @@ function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId
           {canCreateCategory && mainCat && <button type="button" className="mt-1 text-xs text-teal-700 underline dark:text-teal-300" onClick={() => setQuick({ kind: 'sub' })}>+ New sub-category</button>}
         </div>
       </div>
-      <label className="block text-sm">Amount *<input className={`${inputCls} h-12 text-lg font-semibold tabular-nums`} type="number" inputMode="decimal" min="0" step="1" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+      <label className="block text-sm">Amount *<input className={`${inputCls} h-12 text-lg font-semibold tabular-nums`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       <label className="block text-sm">Description *<input className={inputCls} placeholder="What was this expense for?" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Payment</h3>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Payment method">

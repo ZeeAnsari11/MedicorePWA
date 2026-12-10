@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { btn, btnDanger, inputCls, Modal } from '@/components/ui/Modal'
-import { wholeAmount } from '@/lib/money'
+import { moneyAmount } from '@/lib/money'
 import { openPdf } from '../sales/openPdf'
 import { CONDITION_LABELS, REASON_LABELS, type Condition, type ReasonCode, type ReturnDocKind, type ReturnMode } from './return-mode'
 
@@ -39,7 +39,7 @@ export function ReturnRowsPanel({ ret }: { ret: ReturnMode }) {
                       </select>
                     </label>
                   )}
-                  <p className="self-end text-xs text-neutral-500">Return amount <b className="tabular-nums text-neutral-900 dark:text-neutral-100">{ret.ticked(r) ? wholeAmount(ret.amountOf(r)) : '—'}</b></p>
+                  <p className="self-end text-xs text-neutral-500">Return amount <b className="tabular-nums text-neutral-900 dark:text-neutral-100">{ret.ticked(r) ? moneyAmount(ret.amountOf(r)) : '—'}</b></p>
                 </div>
               )}
             </li>
@@ -69,7 +69,7 @@ export function ReturnSummaryPanel({ ret }: { ret: ReturnMode }) {
       </div>
       {s.excess > 0 && (
         <div className="space-y-1">
-          <p className="text-sm">Excess {wholeAmount(s.excess)} over the outstanding balance</p>
+          <p className="text-sm">Excess {moneyAmount(s.excess)} over the outstanding balance</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <select className={inputCls} aria-label="Excess settlement" value={ret.mode} onChange={(e) => ret.setMode(e.target.value as 'ADJUST' | 'REFUND')}>
               <option value="ADJUST">Keep as {party} credit</option><option value="REFUND">Refund now</option>
@@ -83,12 +83,12 @@ export function ReturnSummaryPanel({ ret }: { ret: ReturnMode }) {
         </div>
       )}
       <div className="ml-auto max-w-sm space-y-1 rounded-lg border border-neutral-300 bg-neutral-50 p-3 text-sm dark:border-neutral-700 dark:bg-neutral-900">
-        <div className="flex justify-between font-medium"><span>Return total</span><span>{wholeAmount(s.returnTotal)}</span></div>
-        <div className="flex justify-between"><span className="text-neutral-500">New net total</span><span>{wholeAmount(s.newNet)}</span></div>
-        <div className="flex justify-between"><span className="text-neutral-500">New paid</span><span>{wholeAmount(s.newPaid)}</span></div>
-        <div className="flex justify-between"><span className="text-neutral-500">New outstanding</span><span>{wholeAmount(s.newOutstanding)}</span></div>
+        <div className="flex justify-between font-medium"><span>Return total</span><span>{moneyAmount(s.returnTotal)}</span></div>
+        <div className="flex justify-between"><span className="text-neutral-500">New net total</span><span>{moneyAmount(s.newNet)}</span></div>
+        <div className="flex justify-between"><span className="text-neutral-500">New paid</span><span>{moneyAmount(s.newPaid)}</span></div>
+        <div className="flex justify-between"><span className="text-neutral-500">New outstanding</span><span>{moneyAmount(s.newOutstanding)}</span></div>
         <p className="pt-1 text-xs text-neutral-500">
-          {s.excess <= 0 ? 'Adjusted against the outstanding balance.' : s.refund > 0 ? `Adjusted against outstanding; ${wholeAmount(s.refund)} refunded now.` : `Adjusted against outstanding; excess ${wholeAmount(s.excess)} becomes ${party} credit.`}
+          {s.excess <= 0 ? 'Adjusted against the outstanding balance.' : s.refund > 0 ? `Adjusted against outstanding; ${moneyAmount(s.refund)} refunded now.` : `Adjusted against outstanding; excess ${moneyAmount(s.excess)} becomes ${party} credit.`}
         </p>
       </div>
     </div>
@@ -117,7 +117,7 @@ export function ReturnsSection({ kind, docId, returns, online }: { kind: ReturnD
           <li key={r.id} className="flex items-center justify-between gap-2 border-t border-neutral-200 py-1 dark:border-neutral-800">
             <span className="min-w-0">
               <span className="font-medium">{r.returnNumber ?? '—'}</span>{r.kind === 'CANCELLATION' && <span className="ml-2 rounded-full border border-neutral-300 px-2 text-xs">Remainder</span>}
-              <span className="block truncate text-xs text-neutral-500">{productsLabel(r) || '—'} · {new Date(r.returnDate).toLocaleDateString()} · Qty {quantityOf(r)} · {wholeAmount(r.total ?? 0)}</span>
+              <span className="block truncate text-xs text-neutral-500">{productsLabel(r) || '—'} · {new Date(r.returnDate).toLocaleDateString()} · Qty {quantityOf(r)} · {moneyAmount(r.total ?? 0)}</span>
             </span>
             <button className={btn} disabled={!online} onClick={() => openPdf(`/${kind === 'purchase' ? 'purchases' : 'sales'}/${docId}/returns/${r.id}/pdf`).catch((e) => setError((e as Error).message))}>Slip</button>
           </li>

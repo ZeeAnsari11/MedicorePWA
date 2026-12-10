@@ -1,4 +1,4 @@
-import { priceAmount, roundPrice } from '@/lib/money'
+import { priceAmount, roundPrice, roundMoney } from '@/lib/money'
 /**
  * Purchase line calculations, ported unchanged from the web app (apps/web .../purchases/components/purchase-line-utils.ts
  * and purchase-entry-row.tsx). The server recomputes everything; these only drive what the form shows.
@@ -67,11 +67,11 @@ export function mergeIdenticalLines(lines: PurchaseLine[]): PurchaseLine[] {
 }
 
 export function lineTotal(line: Pick<PurchaseLine, 'quantity' | 'purchasePrice' | 'discountPercent' | 'taxPercent'>): number {
-  const subtotal = Math.round((line.quantity || 0) * (line.purchasePrice || 0))
-  const discount = Math.round(subtotal * ((line.discountPercent || 0) / 100))
-  const taxable = subtotal - discount
-  const tax = Math.round(taxable * ((line.taxPercent || 0) / 100))
-  return taxable + tax
+  const subtotal = roundMoney((line.quantity || 0) * (line.purchasePrice || 0))
+  const discount = roundMoney(subtotal * ((line.discountPercent || 0) / 100))
+  const taxable = roundMoney(subtotal - discount)
+  const tax = roundMoney(taxable * ((line.taxPercent || 0) / 100))
+  return roundMoney(taxable + tax)
 }
 
 export function todayIso(): string {

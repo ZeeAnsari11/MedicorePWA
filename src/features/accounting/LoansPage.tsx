@@ -129,7 +129,7 @@ function NewLoan({ defaultBranchId, onClose }: { defaultBranchId: string | null;
           <SearchSelect label="Lender" value={lender} options={branchLenders.map((l) => ({ value: l.name, label: l.name }))} onChange={setLender} disabled={!branchId} placeholder={branchLenders.length ? 'Select lender' : 'Add one with "New lender"'} />
           <button type="button" className="mt-1 text-xs text-teal-700 underline dark:text-teal-300" onClick={() => setNewLender('')}>+ New lender</button>
         </div>
-        <label className="block text-sm">Amount borrowed<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" value={principal} onChange={(e) => setPrincipal(e.target.value)} /></label>
+        <label className="block text-sm">Amount borrowed<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} /></label>
         <Funds label="Received in" value={method} onChange={setMethod} />
         <label className="block text-sm">Date<input className={inputCls} type="date" value={loanDate} onChange={(e) => setLoanDate(e.target.value)} /></label>
         <label className="block text-sm">Notes<input className={inputCls} placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
@@ -226,8 +226,8 @@ function Pay({ lender, onClose }: { lender: Lender; onClose: () => void }) {
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!online && <p className="text-xs text-neutral-500">Recording a payment needs a connection.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="block text-sm">Amount paid<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" value={principal} onChange={(e) => setPrincipal(e.target.value)} />{problem === 'too-much' && <span className="text-xs text-red-600">More than is remaining.</span>}</label>
-        <label className="block text-sm">Interest paid<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" placeholder="0" value={interest} onChange={(e) => setInterest(e.target.value)} /></label>
+        <label className="block text-sm">Amount paid<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} />{problem === 'too-much' && <span className="text-xs text-red-600">More than is remaining.</span>}</label>
+        <label className="block text-sm">Interest paid<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={interest} onChange={(e) => setInterest(e.target.value)} /></label>
         <Funds label="Paid from" value={method} onChange={setMethod} />
         <label className="block text-sm">Date<input className={inputCls} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label className="block text-sm sm:col-span-2">Notes<input className={inputCls} placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>

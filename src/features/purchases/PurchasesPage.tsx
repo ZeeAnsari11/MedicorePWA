@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { apiFetch } from '@/api/client'
 import { ReportButton } from '@/components/ui/ReportButton'
-import { wholeAmount, type ReportRow } from '@/lib/report-export'
+import { moneyAmount, type ReportRow } from '@/lib/report-export'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
@@ -16,7 +16,7 @@ import { balanceOf, type PaginatedPurchases, type Purchase } from './api'
 import { PurchaseDetailDialog } from './PurchaseDetailDialog'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
-const money = wholeAmount
+const money = moneyAmount
 const NO_FILTERS = { vendorId: '', paymentStatus: '', returnStatus: '', status: '', dateFrom: '', dateTo: '', search: '' }
 
 const statusClass = (s: string) =>
@@ -40,8 +40,8 @@ export default function PurchasesPage() {
   const set = (patch: Partial<typeof f>) => { setF((p) => ({ ...p, ...patch })); setPage(1) }
   const vendorOptions = (vendors.data ?? []).map((v) => ({ value: v.id, label: v.company, hint: v.contactPhone }))
   const toRow = (p: Purchase): ReportRow => ({
-    'PO #': p.purchaseNumber, Vendor: p.vendorName ?? '', Date: new Date(p.purchaseDate).toLocaleDateString('en-CA'), Items: p.items.length, Total: wholeAmount(p.grandTotal),
-    'Purchase Return': wholeAmount(p.returnedTotal ?? 0), Paid: wholeAmount(p.amountPaid), Balance: wholeAmount(p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid),
+    'PO #': p.purchaseNumber, Vendor: p.vendorName ?? '', Date: new Date(p.purchaseDate).toLocaleDateString('en-CA'), Items: p.items.length, Total: moneyAmount(p.grandTotal),
+    'Purchase Return': moneyAmount(p.returnedTotal ?? 0), Paid: moneyAmount(p.amountPaid), Balance: moneyAmount(p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid),
   })
   /** Every purchase matching the filters (not just this page); offline it falls back to the page on screen. */
   const reportRows = async () => {
@@ -63,7 +63,7 @@ export default function PurchasesPage() {
             summary={(printed) => {
               const sum = (c: string) => printed.reduce((n, r) => n + (Number(String(r[c]).replace(/,/g, '')) || 0), 0)
               const billed = sum('Total'); const returned = sum('Purchase Return'); const paid = sum('Paid')
-              return [['Purchases', printed.length], ['Total purchased', wholeAmount(billed)], ['Total paid', wholeAmount(paid)], ['Purchase returns', wholeAmount(returned)], ['Outstanding', wholeAmount(billed - returned - paid)]]
+              return [['Purchases', printed.length], ['Total purchased', moneyAmount(billed)], ['Total paid', moneyAmount(paid)], ['Purchase returns', moneyAmount(returned)], ['Outstanding', moneyAmount(billed - returned - paid)]]
             }} />
           {can(record, 'purchases:create') && <Link className={btnPrimary} to="/purchases/new">New Purchase</Link>}
           <FilterToggle />

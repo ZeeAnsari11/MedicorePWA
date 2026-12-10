@@ -10,7 +10,7 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { ReportButton } from '@/components/ui/ReportButton'
-import { wholeAmount } from '@/lib/report-export'
+import { moneyAmount } from '@/lib/report-export'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
@@ -83,8 +83,8 @@ function PartyPayments({ partyType }: { partyType: PartyType }) {
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title={isReceipts ? 'Sale Receipts' : 'Payments'} subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} totalColumns={['Amount', 'Advance/Unallocated']}
-            summary={[[isReceipts ? 'Receipts' : 'Payments', totals.count], [isReceipts ? 'Total received' : 'Total paid', wholeAmount(totals.amount)], [isReceipts ? 'Applied to invoices' : 'Applied to bills', wholeAmount(totals.amount - totals.unapplied)], [isReceipts ? 'Advance held' : 'Prepaid to vendors', wholeAmount(totals.unapplied)], ...(isReceipts ? ([['Written off', wholeAmount(totals.difference)]] as [string, string][]) : [])]}
-            rows={rows.map((p) => ({ [isReceipts ? 'Receipt ID' : 'Payment ID']: p.paymentNumber ?? '', Date: new Date(p.paymentDate).toLocaleDateString('en-CA'), [isReceipts ? 'Customer' : 'Vendor']: p.partyName ?? '', Amount: wholeAmount(p.amount), Method: p.method, Account: p.accountName ?? '', 'Invoice(s)': p.allocations.map((a) => a.invoiceNumber ?? '').filter(Boolean).join(', '), Reference: p.displayReference ?? '', 'Advance/Unallocated': wholeAmount(p.unallocatedAmount ?? 0), Notes: p.notes ?? '', Status: p.deletedAt ? 'Voided' : 'Active' }))} />
+            summary={[[isReceipts ? 'Receipts' : 'Payments', totals.count], [isReceipts ? 'Total received' : 'Total paid', moneyAmount(totals.amount)], [isReceipts ? 'Applied to invoices' : 'Applied to bills', moneyAmount(totals.amount - totals.unapplied)], [isReceipts ? 'Advance held' : 'Prepaid to vendors', moneyAmount(totals.unapplied)], ...(isReceipts ? ([['Written off', moneyAmount(totals.difference)]] as [string, string][]) : [])]}
+            rows={rows.map((p) => ({ [isReceipts ? 'Receipt ID' : 'Payment ID']: p.paymentNumber ?? '', Date: new Date(p.paymentDate).toLocaleDateString('en-CA'), [isReceipts ? 'Customer' : 'Vendor']: p.partyName ?? '', Amount: moneyAmount(p.amount), Method: p.method, Account: p.accountName ?? '', 'Invoice(s)': p.allocations.map((a) => a.invoiceNumber ?? '').filter(Boolean).join(', '), Reference: p.displayReference ?? '', 'Advance/Unallocated': moneyAmount(p.unallocatedAmount ?? 0), Notes: p.notes ?? '', Status: p.deletedAt ? 'Voided' : 'Active' }))} />
           {can(record, 'acc_payments:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>{isReceipts ? 'Record Receipt' : 'Record Payment'}</button>}
           <FilterToggle />
         </div>
@@ -260,7 +260,7 @@ function RecordPayment({ partyType, defaultBranchId, onClose }: { partyType: Par
           )}
         </label>
         <div className="text-sm">{isReceipt ? 'Customer' : 'Vendor'}<SearchSelect label={isReceipt ? 'Customer' : 'Vendor'} value={partyId} options={partyOptions} onChange={(v) => { setPartyId(v); setSel({}) }} placeholder={branchId ? `Select a ${isReceipt ? 'customer' : 'vendor'}` : 'Select a branch first'} disabled={!branchId} /></div>
-        <label className="block text-sm">Amount<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <label className="block text-sm">Amount<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="block text-sm">Method
           <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>{PAYMENT_METHODS.filter((m) => m.value !== 'CREDIT').map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select>
         </label>
@@ -283,7 +283,7 @@ function RecordPayment({ partyType, defaultBranchId, onClose }: { partyType: Par
                     <input type="checkbox" aria-label={`Allocate ${inv.invoiceNumber}`} checked={checked} onChange={() => toggle(inv.invoiceId, inv.outstanding)} />
                     <span className="flex-1">{inv.invoiceNumber}</span>
                     <span className="text-neutral-500">Outstanding: {money(inv.outstanding)}</span>
-                    {checked && <input className={`${inputCls} w-28`} type="number" min="0" step="1" aria-label={`Amount for ${inv.invoiceNumber}`} value={sel[inv.invoiceId]} onChange={(e) => setSel((p) => ({ ...p, [inv.invoiceId]: Number(e.target.value) }))} />}
+                    {checked && <input className={`${inputCls} w-28`} type="number" min="0" step="0.01" aria-label={`Amount for ${inv.invoiceNumber}`} value={sel[inv.invoiceId]} onChange={(e) => setSel((p) => ({ ...p, [inv.invoiceId]: Number(e.target.value) }))} />}
                   </li>
                 )
               })}

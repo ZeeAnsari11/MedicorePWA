@@ -7,7 +7,7 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { useOnline } from '@/hooks/useOnline'
-import { wholeAmount, priceAmount } from '@/lib/money'
+import { moneyAmount, priceAmount, roundMoney } from '@/lib/money'
 import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useDialogDraft } from '@/lib/form-draft'
 import { invalidateApi } from '@/offline/invalidate'
@@ -24,7 +24,7 @@ import {
 } from './lines'
 
 let seq = 0
-const money = wholeAmount
+const money = moneyAmount
 type BranchCfg = { id: string; cpPercentEnabled?: boolean; cpPercent?: number }
 type PriceChange = { productName: string; oldPurchasePrice: number; newPurchasePrice: number }
 
@@ -83,7 +83,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
   const cpPct = cpPercentFor(rateBasis, draft.discountPercent, branchPct)
   const errors = validateEntry(draft)
   const grandTotal = lines.reduce((s, l) => s + lineTotal(l), 0)
-  const amountPaid = status === 'PAID' ? String(Math.round(grandTotal)) : status === 'UNPAID' ? '0' : partialAmount
+  const amountPaid = status === 'PAID' ? String(roundMoney(grandTotal)) : status === 'UNPAID' ? '0' : partialAmount
 
   const lastPrice = useApiQuery<{ productId: string; price: number | null }[]>(vendorId && draft.productId ? '/purchases/last-price' : null, { vendorId, productIds: draft.productId, branchId }, { branch: branchScope })
   const last = lastPrice.data?.find((r) => r.productId === draft.productId)?.price

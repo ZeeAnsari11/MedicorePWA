@@ -114,7 +114,7 @@ function NewAsset({ defaultBranchId, onClose }: { defaultBranchId: string | null
           {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => setPicked(e.target.value)}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</select>}
         </label>
         <label className="block text-sm">Asset name<input className={inputCls} placeholder="e.g. Delivery van" value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="block text-sm">Cost<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" value={cost} onChange={(e) => setCost(e.target.value)} /></label>
+        <label className="block text-sm">Cost<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} /></label>
         <label className="block text-sm">How it was paid<select className={inputCls} value={source} onChange={(e) => setSource(e.target.value as AssetSource)}>{(Object.keys(SOURCE_LABEL) as AssetSource[]).map((s) => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}</select></label>
         <label className="block text-sm">Purchase date<input className={inputCls} type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} /></label>
         <label className="block text-sm">Notes<input className={inputCls} placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
@@ -158,7 +158,7 @@ function Dispose({ asset, onClose }: { asset: FixedAsset; onClose: () => void })
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!online && <p className="text-xs text-neutral-500">Disposing of an asset needs a connection.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="block text-sm">Sold for<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" placeholder="0" value={proceeds} onChange={(e) => setProceeds(e.target.value)} /></label>
+        <label className="block text-sm">Sold for<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={proceeds} onChange={(e) => setProceeds(e.target.value)} /></label>
         <label className="block text-sm">Received in<select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as 'CASH' | 'BANK')}><option value="CASH">Cash</option><option value="BANK">Bank</option></select></label>
         <label className="block text-sm sm:col-span-2">Date<input className={inputCls} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
       </div>

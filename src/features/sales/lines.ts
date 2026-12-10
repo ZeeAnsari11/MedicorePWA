@@ -46,11 +46,12 @@ export function eligibleBatches(batches: Batch[], now = new Date()): Batch[] {
 }
 
 export function lineTotal(line: Pick<SaleLine, 'quantity' | 'unitPrice' | 'discountPercent' | 'taxPercent'>): number {
-  const subtotal = (line.quantity || 0) * (line.unitPrice || 0)
-  const discount = subtotal * ((line.discountPercent || 0) / 100)
-  const taxable = subtotal - discount
-  const tax = taxable * ((line.taxPercent || 0) / 100)
-  return taxable + tax
+  // Rounded to 2 decimals at every step, as the server does, so the form total is exactly what is saved.
+  const subtotal = round2((line.quantity || 0) * (line.unitPrice || 0))
+  const discount = round2(subtotal * ((line.discountPercent || 0) / 100))
+  const taxable = round2(subtotal - discount)
+  const tax = round2(taxable * ((line.taxPercent || 0) / 100))
+  return round2(taxable + tax)
 }
 
 /** Quantity already committed per batch, optionally ignoring the group being edited. */

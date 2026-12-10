@@ -1,4 +1,4 @@
-import { wholeAmount } from '@/lib/money'
+import { moneyAmount } from '@/lib/money'
 import { useState } from 'react'
 import { btn, btnPrimary, inputCls } from '@/components/ui/Modal'
 import { useOnline } from '@/hooks/useOnline'
@@ -49,7 +49,7 @@ export function VendorPricing({ productId }: { productId: string }) {
               <button className={btn} onClick={() => setEditing(null)}>Cancel</button>
             </>
           ) : (
-            <button className="tabular-nums underline" disabled={!online} onClick={() => setEditing({ id: l.id, price: String(l.purchasePrice) })}>{wholeAmount(l.purchasePrice)}</button>
+            <button className="tabular-nums underline" disabled={!online} onClick={() => setEditing({ id: l.id, price: String(l.purchasePrice) })}>{moneyAmount(l.purchasePrice)}</button>
           )}
           <button className={btn} disabled={!online || l.isPreferred} onClick={() => void send('Prefer vendor', 'PATCH', `/vendor-products/${l.id}`, { isPreferred: true })}>{l.isPreferred ? '★ Preferred' : '☆ Prefer'}</button>
           <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={l.isActive} disabled={!online} onChange={(e) => void send('Set vendor active', 'PATCH', `/vendor-products/${l.id}`, { isActive: e.target.checked })} /> Active</label>

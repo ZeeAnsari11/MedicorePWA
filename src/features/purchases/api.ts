@@ -1,4 +1,4 @@
-import { wholeAmount } from '@/lib/money'
+import { moneyAmount } from '@/lib/money'
 import type { PaymentMethod, PaymentStatus } from '../sales/api'
 
 export type PurchaseStatus = 'RECEIVED' | 'DRAFT' | 'CANCELLED'
@@ -81,6 +81,6 @@ export const outstandingOf = (p: Pick<Purchase, 'grandTotal' | 'returnedTotal' |
 /** Web rules for recording a payment: 0 < amount ≤ outstanding + 0.01; the request carries the cumulative total paid. */
 export function paymentProblem(amount: number, outstanding: number): string | null {
   if (!(amount > 0)) return 'Enter an amount greater than 0'
-  if (amount > outstanding + 0.01) return `Amount cannot exceed the outstanding ${wholeAmount(outstanding)}.`
+  if (amount > outstanding + 0.01) return `Amount cannot exceed the outstanding ${moneyAmount(outstanding)}.`
   return null
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { apiBlob } from '@/api/client'
 import { can } from '@/auth/permissions'
 import { useAuth } from '@/auth/auth-store'
+import { FilterPanel } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { useOnline } from '@/hooks/useOnline'
 import { openPdf } from '../sales/openPdf'
@@ -10,17 +11,14 @@ import { defaultRange, descriptionParts, documentHref, invoiceHref, PRESETS, typ
 
 export const money = (n: number) => n.toFixed(0)
 
-/** Period presets and From / To dates, collapsed behind a Filters button like the web's FilterPanel. */
+/** Period presets and From / To dates, in the page's collapsible filter card (opened by the ☰ button in the page header). */
 export function LedgerFilters({ from, to, onChange }: { from: string; to: string; onChange: (patch: { from: string; to: string }) => void }) {
-  const [open, setOpen] = useState(false)
   const active = PRESETS.find((p) => { const r = p.range(); return r.from === from && r.to === to })?.key
   const def = defaultRange()
   const isDefault = from === def.from && to === def.to
   return (
-    <div className="space-y-2">
-      <button className={btn} aria-expanded={open} onClick={() => setOpen(!open)}>Filters{!isDefault ? ' (1)' : ''} {open ? '▲' : '▼'}</button>
-      {open && (
-        <div className={`${cardCls} space-y-2`}>
+    <FilterPanel activeCount={isDefault ? 0 : 1}>
+      <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Period">
             {PRESETS.map((p) => <button key={p.key} className={active === p.key ? btnPrimary : btn} onClick={() => onChange(p.range())}>{p.label}</button>)}
             {!active && <span className="px-2 text-sm text-neutral-500">Custom range</span>}
@@ -30,9 +28,8 @@ export function LedgerFilters({ from, to, onChange }: { from: string; to: string
             <label className="text-sm text-neutral-500">To<input className={inputCls} type="date" value={to} min={from || undefined} onChange={(e) => onChange({ from, to: e.target.value })} /></label>
           </div>
           <button className={btn} disabled={isDefault} onClick={() => onChange(def)}>Clear filters</button>
-        </div>
-      )}
-    </div>
+      </div>
+    </FilterPanel>
   )
 }
 

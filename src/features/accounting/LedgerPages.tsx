@@ -9,6 +9,7 @@ import { useBranchScope } from '../shared/branch'
 import type { CustomerRow } from '../customers/api'
 import type { Vendor } from '../vendors/VendorsPage'
 import { CUSTOMER_LEDGER, defaultRange, VENDOR_LEDGER, type LedgerPage, type PartyBalancesResponse, type PartyLedgerConfig, type PartyLedgerResponse } from './ledger-api'
+import { FilterToggle } from '@/components/ui/FilterPanel'
 import { LedgerExportButtons, LedgerFilters, LedgerTable, money } from './LedgerParts'
 
 const Card = ({ title, value, hint }: { title: string; value: number; hint?: string }) => (
@@ -83,6 +84,7 @@ function PartyLedger({ config }: { config: PartyLedgerConfig }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 flex-1"><SearchSelect label={config.singular} value={partyId} options={options} onChange={(v) => url.set({ party: v || null, page: null })} placeholder={`Select a ${config.singular.toLowerCase()}`} /></div>
             {partyId && <LedgerExportButtons permission={exportPermission} path={`/accounting/${config.kind}/${partyId}/ledger/export`} query={{ branchId: scope ?? undefined, from, to }} baseName={`${config.kind}-ledger-${from}-to-${to}`} statement disabled={!ledger} />}
+            <FilterToggle />
           </div>
           <LedgerFilters from={from} to={to} onChange={(p) => url.set({ from: p.from, to: p.to, page: null })} />
           <DataNotice fromCache={ledgerQ.fromCache} cachedAt={ledgerQ.cachedAt} />
@@ -179,7 +181,7 @@ export function GeneralLedgerPage() {
   const q = useApiQuery<LedgerPage>('/accounting/general-ledger', { accountId: accountId || undefined, ...(scope ? { branchId: scope } : {}), from, to, page, limit, sortDir })
   return (
     <section className="space-y-4">
-      <div><h1 className="text-xl font-semibold">Journal Ledger</h1><p className="text-sm text-neutral-500">Every posted line across all accounts.</p></div>
+      <div className="flex items-start justify-between gap-2"><div><h1 className="text-xl font-semibold">Journal Ledger</h1><p className="text-sm text-neutral-500">Every posted line across all accounts.</p></div><FilterToggle /></div>
       <div className="flex justify-end"><LedgerExportButtons permission="acc_general_ledger:export" path="/accounting/general-ledger/export" query={{ accountId: accountId || undefined, branchId: scope ?? undefined, from, to, sortDir }} baseName={`general-ledger-${from}-to-${to}`} disabled={!q.data} /></div>
       <LedgerFilters from={from} to={to} onChange={(p) => url.set({ from: p.from, to: p.to, page: null })} />
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />

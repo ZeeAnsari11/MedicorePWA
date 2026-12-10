@@ -7,7 +7,7 @@ import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
-import { moneyAmount } from '@/lib/money'
+import { moneyAmount, wholeAmount } from '@/lib/money'
 import { useOnline } from '@/hooks/useOnline'
 import { useApiQuery } from '@/offline/query'
 import type { OutboxOp } from '@/db'
@@ -150,7 +150,7 @@ export default function SalesPage() {
                     <p className="font-medium">{s.status === 'PENDING' ? `Order ${s.orderNumber}` : `Inv ${s.invoiceNumber}`} · {s.customerName ?? 'Walk-in'}{s.items.some((i) => i.fromChallan) && <span className="ml-2 rounded-full border border-neutral-300 px-2 text-xs" title="Has delivery challan items">DC</span>}</p>
                     <p className="text-neutral-500">{new Date(s.saleDate).toLocaleDateString()}{canView ? ` · ${s.orderBookerName}` : ''}</p>
                     {s.notes && <p className="line-clamp-2 text-neutral-500">Remarks: {s.notes}</p>}
-                    <p className="text-neutral-500 tabular-nums">Gross {money(s.grandTotal)}{s.returnedTotal ? ` · Returned ${money(s.returnedTotal)} · Net ${money(netOf(s))}` : ''} · Paid {money(s.amountPaid)} · Remaining {money(remainingOf(s))}</p>
+                    <p className="text-neutral-500 tabular-nums">Gross {wholeAmount(s.grandTotal)}{s.returnedTotal ? ` · Returned ${wholeAmount(s.returnedTotal)} · Net ${wholeAmount(netOf(s))}` : ''} · Paid {wholeAmount(s.amountPaid)} · Remaining {wholeAmount(remainingOf(s))}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className={`rounded-full px-2 py-0.5 text-xs ${statusClass(s.paymentStatus)}`}>{s.status === 'PENDING' ? 'Pending order' : s.paymentStatus}</span>

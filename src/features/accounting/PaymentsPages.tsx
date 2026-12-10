@@ -1,3 +1,4 @@
+import { wholeAmount } from '@/lib/money'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
@@ -10,7 +11,6 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { ReportButton } from '@/components/ui/ReportButton'
-import { moneyAmount } from '@/lib/report-export'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
@@ -23,7 +23,7 @@ import { useBranchChoice, useBranchScope } from '../shared/branch'
 import type { Vendor } from '../vendors/VendorsPage'
 import { advanceLabel, descriptionOf, inDateRange, paymentAccountId, totalsOf, type Account, type OpenInvoice, type PartyType, type Payment } from './payments-api'
 
-const money = (n: number) => n.toFixed(0)
+const money = wholeAmount
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
 export const SaleReceiptsPage = () => <PartyPayments partyType="CUSTOMER" />
@@ -83,8 +83,8 @@ function PartyPayments({ partyType }: { partyType: PartyType }) {
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title={isReceipts ? 'Sale Receipts' : 'Payments'} subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} totalColumns={['Amount', 'Advance/Unallocated']}
-            summary={[[isReceipts ? 'Receipts' : 'Payments', totals.count], [isReceipts ? 'Total received' : 'Total paid', moneyAmount(totals.amount)], [isReceipts ? 'Applied to invoices' : 'Applied to bills', moneyAmount(totals.amount - totals.unapplied)], [isReceipts ? 'Advance held' : 'Prepaid to vendors', moneyAmount(totals.unapplied)], ...(isReceipts ? ([['Written off', moneyAmount(totals.difference)]] as [string, string][]) : [])]}
-            rows={rows.map((p) => ({ [isReceipts ? 'Receipt ID' : 'Payment ID']: p.paymentNumber ?? '', Date: new Date(p.paymentDate).toLocaleDateString('en-CA'), [isReceipts ? 'Customer' : 'Vendor']: p.partyName ?? '', Amount: moneyAmount(p.amount), Method: p.method, Account: p.accountName ?? '', 'Invoice(s)': p.allocations.map((a) => a.invoiceNumber ?? '').filter(Boolean).join(', '), Reference: p.displayReference ?? '', 'Advance/Unallocated': moneyAmount(p.unallocatedAmount ?? 0), Notes: p.notes ?? '', Status: p.deletedAt ? 'Voided' : 'Active' }))} />
+            summary={[[isReceipts ? 'Receipts' : 'Payments', totals.count], [isReceipts ? 'Total received' : 'Total paid', wholeAmount(totals.amount)], [isReceipts ? 'Applied to invoices' : 'Applied to bills', wholeAmount(totals.amount - totals.unapplied)], [isReceipts ? 'Advance held' : 'Prepaid to vendors', wholeAmount(totals.unapplied)], ...(isReceipts ? ([['Written off', wholeAmount(totals.difference)]] as [string, string][]) : [])]}
+            rows={rows.map((p) => ({ [isReceipts ? 'Receipt ID' : 'Payment ID']: p.paymentNumber ?? '', Date: new Date(p.paymentDate).toLocaleDateString('en-CA'), [isReceipts ? 'Customer' : 'Vendor']: p.partyName ?? '', Amount: wholeAmount(p.amount), Method: p.method, Account: p.accountName ?? '', 'Invoice(s)': p.allocations.map((a) => a.invoiceNumber ?? '').filter(Boolean).join(', '), Reference: p.displayReference ?? '', 'Advance/Unallocated': wholeAmount(p.unallocatedAmount ?? 0), Notes: p.notes ?? '', Status: p.deletedAt ? 'Voided' : 'Active' }))} />
           {can(record, 'acc_payments:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>{isReceipts ? 'Record Receipt' : 'Record Payment'}</button>}
           <FilterToggle />
         </div>

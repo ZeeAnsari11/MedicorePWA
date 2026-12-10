@@ -9,7 +9,7 @@ import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
-import { moneyAmount } from '@/lib/money'
+import { moneyAmount, wholeAmount } from '@/lib/money'
 import { FullReturnConfirm, ReturnRowsPanel, ReturnsSection, ReturnSummaryPanel, type ReturnListItem } from '../returns/ReturnParts'
 import { useReturnMode } from '../returns/return-mode'
 import { netOf, paymentProblem, remainingOf, type OrderBooker, type PaymentMethod, type Sale, type SaleItem, type SalePayment } from './api'
@@ -65,13 +65,13 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
   // What the user typed, tied to the balance it was typed against: once a payment or return changes the outstanding,
   // the box follows the new balance again instead of keeping a stale amount.
   const [typed, setTyped] = useState<{ outstanding: number; value: string } | null>(null)
-  const amountText = typed?.outstanding === outstanding ? typed.value : String(outstanding)
+  const amountText = typed?.outstanding === outstanding ? typed.value : String(Math.round(outstanding))
   const amount = Number(amountText)
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [day, setDay] = useState(today())
   const [reference, setReference] = useState('')
   useEffect(() => { if (s?.paymentMethod) setMethod(s.paymentMethod) }, [s?.paymentMethod])
-  const invalidAmount = !(amount > 0) || amount > outstanding + 0.01
+  const invalidAmount = !(amount > 0) || amount > outstanding + 0.5
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true); setMessage(null)
@@ -224,7 +224,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
             <div className="flex justify-between"><span className="text-neutral-500">Subtotal</span><span>{moneyAmount(s.subtotal)}</span></div>
             <div className="flex justify-between"><span className="text-neutral-500">Discount</span><span>{signedWhole('-', s.discountTotal)}</span></div>
             <div className="flex justify-between"><span className="text-neutral-500">Tax</span><span>{signedWhole('+', s.taxTotal)}</span></div>
-            <div className="flex justify-between border-t border-neutral-200 pt-1 font-semibold dark:border-neutral-800"><span>Grand total</span><span>{moneyAmount(s.grandTotal)}</span></div>
+            <div className="flex justify-between border-t border-neutral-200 pt-1 font-semibold dark:border-neutral-800"><span>Grand total</span><span>{wholeAmount(s.grandTotal)}</span></div>
             {(s.returnedTotal ?? 0) > 0 && (
               <>
                 <div className="flex justify-between"><span className="text-neutral-500">Returned</span><span>{signedWhole('-', s.returnedTotal ?? 0)}</span></div>
@@ -233,11 +233,11 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
             )}
             {s.customerOutstandingBalance !== undefined && (
               <>
-                <div className="flex justify-between border-t border-neutral-200 pt-1 dark:border-neutral-800"><span className="text-neutral-500">Previous balance</span><span>{moneyAmount(s.customerPreviousBalance ?? 0)}</span></div>
-                <div className="flex justify-between font-bold"><span>Accumulative balance</span><span>{moneyAmount(s.customerOutstandingBalance)}</span></div>
+                <div className="flex justify-between border-t border-neutral-200 pt-1 dark:border-neutral-800"><span className="text-neutral-500">Previous balance</span><span>{wholeAmount(s.customerPreviousBalance ?? 0)}</span></div>
+                <div className="flex justify-between font-bold"><span>Accumulative balance</span><span>{wholeAmount(s.customerOutstandingBalance)}</span></div>
               </>
             )}
-            {s.customerAdvanceBalance !== undefined && <div className="flex justify-between border-t border-neutral-200 pt-1 font-bold dark:border-neutral-800"><span>Remaining advance</span><span>{moneyAmount(s.customerAdvanceBalance)}</span></div>}
+            {s.customerAdvanceBalance !== undefined && <div className="flex justify-between border-t border-neutral-200 pt-1 font-bold dark:border-neutral-800"><span>Remaining advance</span><span>{wholeAmount(s.customerAdvanceBalance)}</span></div>}
           </div>
 
           {s.notes && <p className="text-sm"><span className="text-neutral-500">Remarks:</span> {s.notes}</p>}
@@ -271,23 +271,23 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
 
           {!ret.active && can(record, 'sales:edit_return') && (
             <div className="space-y-1.5 rounded-lg border border-neutral-300 bg-neutral-50 p-3 dark:border-neutral-700 dark:bg-neutral-900">
-              <div className="flex justify-between text-sm"><span className="text-neutral-500">{differenceTotal > 0 ? 'Received' : 'Total paid'}</span><span>{moneyAmount(s.amountPaid - differenceTotal)}</span></div>
+              <div className="flex justify-between text-sm"><span className="text-neutral-500">{differenceTotal > 0 ? 'Received' : 'Total paid'}</span><span>{wholeAmount(s.amountPaid - differenceTotal)}</span></div>
               {differenceTotal > 0 && (
                 <>
                   <div className="flex justify-between text-sm"><span className="text-neutral-500">Difference (written off)</span><span>{moneyAmount(differenceTotal)}</span></div>
-                  <div className="flex justify-between text-sm"><span className="text-neutral-500">Total settled</span><span>{moneyAmount(s.amountPaid)}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-neutral-500">Total settled</span><span>{wholeAmount(s.amountPaid)}</span></div>
                 </>
               )}
-              <div className="flex justify-between text-sm font-bold"><span>Balance due</span><span className="tabular-nums" data-testid="outstanding">{moneyAmount(outstanding)}</span></div>
+              <div className="flex justify-between text-sm font-bold"><span>Balance due</span><span className="tabular-nums" data-testid="outstanding">{wholeAmount(outstanding)}</span></div>
               {outstanding <= 0.01 ? <p className="text-sm text-neutral-500">This invoice is fully paid.</p> : !canRecord ? null : (
                 <div className="space-y-1">
                   <label className="block text-xs">Record a payment
                     <span className="flex gap-2">
                       <input className={inputCls} type="number" min="0" step="1" value={amountText} onChange={(e) => setTyped({ outstanding, value: e.target.value })} />
-                      <button type="button" className={btn} onClick={() => setTyped({ outstanding, value: String(outstanding) })}>Full amount</button>
+                      <button type="button" className={btn} onClick={() => setTyped({ outstanding, value: String(Math.round(outstanding)) })}>Full amount</button>
                     </span>
                   </label>
-                  {amount > outstanding + 0.01 && <p role="alert" className="text-xs text-red-600 dark:text-red-400">Amount cannot exceed the outstanding {moneyAmount(outstanding)}.</p>}
+                  {amount > outstanding + 0.5 && <p role="alert" className="text-xs text-red-600 dark:text-red-400">Amount cannot exceed the outstanding {wholeAmount(outstanding)}.</p>}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <label className="block text-xs">Payment method *
                       <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>

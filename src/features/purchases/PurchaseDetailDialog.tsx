@@ -11,12 +11,11 @@ import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import type { PaymentMethod } from '../sales/api'
 import { openPdf } from '../sales/openPdf'
-import { moneyAmount, priceAmount } from '@/lib/money'
+import { moneyAmount, priceAmount, wholeAmount } from '@/lib/money'
 import { FullReturnConfirm, ReturnRowsPanel, ReturnsSection, ReturnSummaryPanel, type ReturnListItem } from '../returns/ReturnParts'
 import { useReturnMode } from '../returns/return-mode'
 import { outstandingOf, paymentProblem, type Purchase, type PurchasePayment } from './api'
 
-const money = (n: number) => n.toFixed(2)
 const today = () => new Date().toISOString().slice(0, 10)
 const METHODS: { value: PaymentMethod; label: string }[] = [{ value: 'CASH', label: 'Cash' }, { value: 'CARD', label: 'Card' }, { value: 'BANK_TRANSFER', label: 'Bank transfer' }]
 const METHOD_LABEL: Record<string, string> = { CASH: 'Cash', CARD: 'Card', CREDIT: 'Credit', BANK_TRANSFER: 'Bank transfer' }
@@ -65,7 +64,7 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [day, setDay] = useState(today())
   const [reference, setReference] = useState('')
-  const invalidAmount = !(amount > 0) || amount > outstanding + 0.01
+  const invalidAmount = !(amount > 0) || amount > outstanding + 0.5
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true); setMessage(null)
@@ -77,7 +76,7 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
     const problem = paymentProblem(amount, outstanding)
     if (problem) return setMessage(problem)
     const ok = await run(() => performWrite({
-      label: `Payment ${money(amount)} · ${p.purchaseNumber}`, type: 'purchases.payment', entity: 'purchases', replaySafe: false,
+      label: `Payment ${wholeAmount(amount)} · ${p.purchaseNumber}`, type: 'purchases.payment', entity: 'purchases', replaySafe: false,
       request: { method: 'PATCH', path: `/purchases/${p.id}/payment`, body: { paymentStatus: p.paymentStatus, amountPaid: round2(p.amountPaid + amount), method, paymentDate: paymentDateTime(day), reference: reference.trim() || undefined } },
     }))
     if (ok) { setTyped(null); setReference(''); setDay(today()) }
@@ -167,7 +166,7 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
             <div className="flex justify-between"><span className="text-neutral-500">Subtotal</span><span>{moneyAmount(p.subtotal)}</span></div>
             <div className="flex justify-between"><span className="text-neutral-500">Discount</span><span>{signedWhole('-', p.discountTotal)}</span></div>
             <div className="flex justify-between"><span className="text-neutral-500">Tax</span><span>{signedWhole('+', p.taxTotal)}</span></div>
-            <div className="flex justify-between border-t border-neutral-200 pt-1 font-semibold dark:border-neutral-800"><span>Grand total</span><span>{moneyAmount(p.grandTotal)}</span></div>
+            <div className="flex justify-between border-t border-neutral-200 pt-1 font-semibold dark:border-neutral-800"><span>Grand total</span><span>{wholeAmount(p.grandTotal)}</span></div>
             {(p.returnedTotal ?? 0) > 0 && (
               <>
                 <div className="flex justify-between"><span className="text-neutral-500">Returned</span><span>{signedWhole('-', p.returnedTotal ?? 0)}</span></div>
@@ -186,7 +185,7 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
                     {rows.map((r) => (
                       <tr key={r.id} className="border-t border-neutral-200 dark:border-neutral-800 [&>td]:px-2 [&>td]:py-1">
                         <td>{r.paymentNumber ?? <span className="text-neutral-500">—</span>}</td><td>{new Date(r.paymentDate).toLocaleDateString()}</td>
-                        <td className="tabular-nums">{r.isRefund ? '-' : ''}{moneyAmount(r.amount)}</td><td>{paymentKind(r)}</td>
+                        <td className="tabular-nums">{r.isRefund ? '-' : ''}{wholeAmount(r.amount)}</td><td>{paymentKind(r)}</td>
                         <td className="text-neutral-500">{r.reference ?? '—'}</td><td className="text-neutral-500">{r.recordedBy ?? '—'}</td>
                       </tr>
                     ))}
@@ -202,23 +201,23 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
 
           {!ret.active && p.status !== 'CANCELLED' && can(record, 'purchases:return') && (
             <div className="space-y-1.5 rounded-lg border border-neutral-300 bg-neutral-50 p-3 dark:border-neutral-700 dark:bg-neutral-900">
-              <div className="flex justify-between text-sm"><span className="text-neutral-500">{differenceTotal > 0 ? 'Paid' : 'Total paid'}</span><span>{moneyAmount(p.amountPaid - differenceTotal)}</span></div>
+              <div className="flex justify-between text-sm"><span className="text-neutral-500">{differenceTotal > 0 ? 'Paid' : 'Total paid'}</span><span>{wholeAmount(p.amountPaid - differenceTotal)}</span></div>
               {differenceTotal > 0 && (
                 <>
                   <div className="flex justify-between text-sm"><span className="text-neutral-500">Difference (written off)</span><span>{moneyAmount(differenceTotal)}</span></div>
-                  <div className="flex justify-between text-sm"><span className="text-neutral-500">Total settled</span><span>{moneyAmount(p.amountPaid)}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-neutral-500">Total settled</span><span>{wholeAmount(p.amountPaid)}</span></div>
                 </>
               )}
-              <div className="flex justify-between text-sm font-bold"><span>Outstanding</span><span className="tabular-nums" data-testid="outstanding">{moneyAmount(outstanding)}</span></div>
+              <div className="flex justify-between text-sm font-bold"><span>Outstanding</span><span className="tabular-nums" data-testid="outstanding">{wholeAmount(outstanding)}</span></div>
               {outstanding <= 0.01 ? <p className="text-sm text-neutral-500">This purchase is fully paid.</p> : !canPay ? null : (
                 <div className="space-y-1">
                   <label className="block text-xs">Record a payment
                     <span className="flex gap-2">
                       <input className={inputCls} type="number" min="0" step="1" value={amountText} onChange={(e) => setTyped({ outstanding, value: e.target.value })} />
-                      <button type="button" className={btn} onClick={() => setTyped({ outstanding, value: String(outstanding) })}>Full amount</button>
+                      <button type="button" className={btn} onClick={() => setTyped({ outstanding, value: String(Math.round(outstanding)) })}>Full amount</button>
                     </span>
                   </label>
-                  {amount > outstanding + 0.01 && <p role="alert" className="text-xs text-red-600 dark:text-red-400">Amount cannot exceed the outstanding {moneyAmount(outstanding)}.</p>}
+                  {amount > outstanding + 0.5 && <p role="alert" className="text-xs text-red-600 dark:text-red-400">Amount cannot exceed the outstanding {wholeAmount(outstanding)}.</p>}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <label className="block text-xs">Payment method *
                       <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>

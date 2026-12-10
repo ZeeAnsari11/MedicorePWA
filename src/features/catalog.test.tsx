@@ -207,7 +207,7 @@ describe('Products', () => {
   it('lists products with manufacturer, prices, vendors and status, and filters', async () => {
     await openApp('/products', allPerms, base, { heading: 'Products' })
     const card = await screen.findByTestId('product-p1')
-    expect(within(card).getByText(/TP 12 · CP 10 · RP 15/)).toBeInTheDocument()
+    expect(within(card).getByText(/TP 12\.00 · CP 10\.00 · RP 15/)).toBeInTheDocument()
     expect(within(card).getByText('Vendors: Alpha')).toBeInTheDocument()
     expect(within(card).getByText(/GSK/)).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Search products'), 'zzz')
@@ -281,7 +281,7 @@ describe('Products', () => {
     }, { heading: 'Products' })
     await userEvent.click(within(await screen.findByTestId('product-p1')).getByRole('button', { name: 'Edit' }))
     expect(await screen.findByText('Alpha', { selector: 'span' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: '9' }))
+    await userEvent.click(screen.getByRole('button', { name: '9.00' }))
     await userEvent.clear(screen.getByLabelText('Purchase price'))
     await userEvent.type(screen.getByLabelText('Purchase price'), '-3')
     await userEvent.click(within(screen.getByRole('region', { name: 'Vendor pricing' })).getByRole('button', { name: 'Save' }))

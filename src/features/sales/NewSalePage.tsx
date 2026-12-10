@@ -10,7 +10,7 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { useOnline } from '@/hooks/useOnline'
-import { formatRs, moneyAmount, priceAmount } from '@/lib/money'
+import { formatRs, moneyAmount, priceAmount, wholeAmount } from '@/lib/money'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
@@ -49,7 +49,6 @@ function linesFromItems(items: SaleItem[], prefix: string, challan?: { number: s
 }
 const linesFromChallan = (c: OpenChallan) => linesFromItems(c.items, `dc-${c.id}`, { number: c.challanNumber })
 
-const money = (n: number) => n.toFixed(2)
 
 /** New Sale: the web app's screen and rules, usable from saved data when offline (the server numbers and posts it later). */
 export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
@@ -114,7 +113,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
   // The invoice total is a whole amount (1,012.2 becomes 1,012); the lines keep their decimals.
   const grandTotal = Math.round(lines.reduce((s, l) => s + lineTotal(l), 0))
   // Paid = the whole total, Unpaid = nothing; only Partial takes a typed amount (as the web form does).
-  const amountPaid = status === 'PAID' ? money(grandTotal) : status === 'UNPAID' ? '0' : partialAmount
+  const amountPaid = status === 'PAID' ? wholeAmount(grandTotal) : status === 'UNPAID' ? '0' : partialAmount
 
   // The customer's unspent advance can pay this invoice (online only; the server decides how much).
   const advance = useApiQuery<CustomerAdvance>(!isEdit && customerId && !pendingCustomerOp && branchId ? `/sales/customer-advance/${customerId}` : null, { branchId })
@@ -222,7 +221,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
     }
     try {
       const r = await performWrite({
-        label: `Sale · ${customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · ${moneyAmount(grandTotal)}`,
+        label: `Sale · ${customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · ${wholeAmount(grandTotal)}`,
         type: 'sales.create', entity: 'sales', clientId: opId.current, replaySafe: true,
         dependsOn: pendingCustomerOp ? [pendingCustomerOp.opId] : undefined,
         request: { method: 'POST', path: '/sales', body, idFrom: 'id' },
@@ -358,8 +357,8 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
       {advOffered && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-600/40 bg-teal-50 p-3 text-sm dark:bg-teal-900/20">
           <p>
-            This customer has <b className="tabular-nums">{moneyAmount(advBalance)}</b> advance.{' '}
-            {applyAdvance ? <><b className="tabular-nums">{moneyAmount(advUsed)}</b> will be paid from it{advBalance - advUsed > 0.005 && <> and <b className="tabular-nums">{moneyAmount(advBalance - advUsed)}</b> stays as advance</>}.</> : 'Do you want to adjust it in this invoice?'}
+            This customer has <b className="tabular-nums">{wholeAmount(advBalance)}</b> advance.{' '}
+            {applyAdvance ? <><b className="tabular-nums">{wholeAmount(advUsed)}</b> will be paid from it{advBalance - advUsed > 0.005 && <> and <b className="tabular-nums">{wholeAmount(advBalance - advUsed)}</b> stays as advance</>}.</> : 'Do you want to adjust it in this invoice?'}
           </p>
           <button className={applyAdvance ? btn : btnPrimary} onClick={() => setApplyAdvance((v) => !v)}>{applyAdvance ? "Don't apply" : 'Apply advance'}</button>
         </div>
@@ -385,7 +384,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
         </div>
         <div className="text-right">
           <p className="text-xs text-neutral-500">Grand total</p>
-          <p className="text-2xl font-semibold tabular-nums" data-testid="grand-total">{moneyAmount(grandTotal)}</p>
+          <p className="text-2xl font-semibold tabular-nums" data-testid="grand-total">{wholeAmount(grandTotal)}</p>
           {!online && <p className="text-xs text-neutral-500">Estimate; the server calculates the final amount.</p>}
         </div>
       </div>
@@ -412,7 +411,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
           <button className={btn} onClick={() => { setAdvancePrompt(false); setAdvanceDeclined(true); void submit(false) }}>No, keep unpaid</button>
           <button className={btnPrimary} onClick={() => { setAdvancePrompt(false); setApplyAdvance(true); void submit(true) }}>Apply advance</button>
         </>}>
-          <p className="text-sm">This customer has <b className="tabular-nums">{moneyAmount(advBalance)}</b> advance. Apply <b className="tabular-nums">{moneyAmount(advOffer)}</b> to this invoice?</p>
+          <p className="text-sm">This customer has <b className="tabular-nums">{wholeAmount(advBalance)}</b> advance. Apply <b className="tabular-nums">{wholeAmount(advOffer)}</b> to this invoice?</p>
         </Modal>
       )}
     </section>

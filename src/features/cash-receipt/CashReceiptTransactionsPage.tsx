@@ -1,4 +1,4 @@
-import { roundMoney } from '@/lib/money'
+import { roundMoney, wholeAmount } from '@/lib/money'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
@@ -13,7 +13,7 @@ import { useBranchScope } from '../shared/branch'
 import { KIND_TEXT, RECEIPT_KIND, summaryOf, type CashTransactionSummary, type PaginatedTransactions, type PaymentSummary, type ReceiptKind } from './api'
 
 const PAGE = 20
-const money = (n: number) => n.toFixed(0)
+const money = wholeAmount
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB')
 
 /** Saved cash receipts (or bulk purchase receipts): open one to view or edit it. */

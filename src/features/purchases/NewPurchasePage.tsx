@@ -7,7 +7,7 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { useOnline } from '@/hooks/useOnline'
-import { moneyAmount, priceAmount } from '@/lib/money'
+import { moneyAmount, priceAmount, wholeAmount } from '@/lib/money'
 import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useDialogDraft } from '@/lib/form-draft'
 import { invalidateApi } from '@/offline/invalidate'
@@ -163,7 +163,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
     setError(null)
     try {
       const r = await performWrite<Purchase & { priceChanges?: PriceChange[] }>({
-        label: `Purchase · ${vendorOptions.find((v) => v.value === vendorId)?.label ?? ''} · ${money(grandTotal)}`,
+        label: `Purchase · ${vendorOptions.find((v) => v.value === vendorId)?.label ?? ''} · ${wholeAmount(grandTotal)}`,
         type: 'purchases.create', entity: 'purchases', clientId: opId.current, replaySafe: true,
         request: {
           method: 'POST', path: '/purchases',
@@ -354,9 +354,9 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
       {advOffered && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-600/40 bg-teal-50 p-3 text-sm dark:bg-teal-900/20">
           <p>
-            You have already paid this vendor <b className="tabular-nums">{money(advBalance)}</b> in advance.
+            You have already paid this vendor <b className="tabular-nums">{wholeAmount(advBalance)}</b> in advance.
             {applyAdvance
-              ? <> <b className="tabular-nums">{money(advOffer)}</b> will be paid from it{advBalance - advOffer > 0.005 && <> and <b className="tabular-nums">{money(advBalance - advOffer)}</b> stays as advance</>}.</>
+              ? <> <b className="tabular-nums">{wholeAmount(advOffer)}</b> will be paid from it{advBalance - advOffer > 0.005 && <> and <b className="tabular-nums">{wholeAmount(advBalance - advOffer)}</b> stays as advance</>}.</>
               : <> Do you want to adjust it in this purchase?</>}
           </p>
           <button className={applyAdvance ? btn : btnPrimary} onClick={() => setChoice({ vendor: vendorId, apply: !applyAdvance, declined: false })}>{applyAdvance ? "Don't apply" : 'Apply advance'}</button>
@@ -375,7 +375,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
           </label>
         </div>}
         <div className="flex items-center justify-between">
-          <p className="text-sm">Grand total <b className="tabular-nums">{money(grandTotal)}</b></p>
+          <p className="text-sm">Grand total <b className="tabular-nums">{wholeAmount(grandTotal)}</b></p>
           <button className={btnPrimary} disabled={saving || (isEdit && !online) || lines.length === 0 || !branchId} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Receiving…') : isEdit ? 'Save changes' : 'Receive purchase'}</button>
         </div>
       </div>
@@ -420,9 +420,9 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
       {advancePrompt && (
         <Modal title="Use the vendor's advance?" onClose={() => setAdvancePrompt(null)} footer={<>
           <button className={btn} onClick={() => { const p = advancePrompt; setAdvancePrompt(null); setChoice({ vendor: vendorId, apply: false, declined: true }); void submit(p.priceUpdates, false) }}>No, pay normally</button>
-          <button className={btnPrimary} onClick={() => { const p = advancePrompt; setAdvancePrompt(null); setChoice({ vendor: vendorId, apply: true, declined: false }); void submit(p.priceUpdates, true) }}>Use {money(advOffer)} advance</button>
+          <button className={btnPrimary} onClick={() => { const p = advancePrompt; setAdvancePrompt(null); setChoice({ vendor: vendorId, apply: true, declined: false }); void submit(p.priceUpdates, true) }}>Use {wholeAmount(advOffer)} advance</button>
         </>}>
-          <p className="text-sm">This vendor has an unspent advance of {money(advBalance)}. Use {money(advOffer)} of it to pay this purchase first? Whatever is left follows the payment fields above.</p>
+          <p className="text-sm">This vendor has an unspent advance of {wholeAmount(advBalance)}. Use {wholeAmount(advOffer)} of it to pay this purchase first? Whatever is left follows the payment fields above.</p>
         </Modal>
       )}
     </section>

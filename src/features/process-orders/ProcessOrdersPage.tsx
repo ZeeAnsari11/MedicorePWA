@@ -17,7 +17,7 @@ import { useBranchScope } from '../shared/branch'
 type Booker = { orderBookerId: string; orderBookerName: string; count: number }
 type OrderRow = { id: string; orderNumber: string; placedAt: string; customerName?: string; itemCount: number; grandTotal: number; advanceWouldCover?: number; customerAdvance?: number }
 
-import { moneyAmount, priceAmount, roundPrice } from '@/lib/money'
+import { moneyAmount, priceAmount, roundPrice, wholeAmount } from '@/lib/money'
 const money = moneyAmount
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the web. */
 const karachiToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
@@ -131,9 +131,9 @@ function BookerOrders({ date, booker, scope, onBack }: { date: string; booker: B
                     <button className="font-medium text-teal-700 underline-offset-4 hover:underline dark:text-teal-300" onClick={() => setViewing(o.id)}>{o.orderNumber}</button>
                     <p>{o.customerName ?? 'Walk-in customer'}</p>
                     <p className="text-neutral-500">{timeOf(o.placedAt)} · {o.itemCount} {o.itemCount === 1 ? 'item' : 'items'}</p>
-                    {o.advanceWouldCover !== undefined && <span className="mt-1 inline-block rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900/40 dark:text-teal-200">{o.advanceWouldCover >= o.grandTotal - 0.005 ? 'Paid from advance' : `Advance ${money(o.advanceWouldCover)} applied`}</span>}
+                    {o.advanceWouldCover !== undefined && <span className="mt-1 inline-block rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900/40 dark:text-teal-200">{o.advanceWouldCover >= o.grandTotal - 0.005 ? 'Paid from advance' : `Advance ${wholeAmount(o.advanceWouldCover)} applied`}</span>}
                   </div>
-                  <b className="tabular-nums">{money(o.grandTotal)}</b>
+                  <b className="tabular-nums">{wholeAmount(o.grandTotal)}</b>
                 </div>
               </li>
             ))}
@@ -152,7 +152,7 @@ function BookerOrders({ date, booker, scope, onBack }: { date: string; booker: B
               {advanceOrders.map((o) => (
                 <label key={o.id} className="flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-1" aria-label={`Adjust advance in ${o.orderNumber}`} checked={!noAdvance.has(o.id)} onChange={() => toggleNoAdvance(o.id)} />
-                  <span><b>{o.orderNumber}</b> · {o.customerName ?? 'Customer'}<span className="block text-xs text-neutral-500">Advance {money(o.customerAdvance ?? o.advanceWouldCover ?? 0)}. Adjusts {money(o.advanceWouldCover ?? 0)} of the {money(o.grandTotal)} invoice.</span></span>
+                  <span><b>{o.orderNumber}</b> · {o.customerName ?? 'Customer'}<span className="block text-xs text-neutral-500">Advance {wholeAmount(o.customerAdvance ?? o.advanceWouldCover ?? 0)}. Adjusts {wholeAmount(o.advanceWouldCover ?? 0)} of the {wholeAmount(o.grandTotal)} invoice.</span></span>
                 </label>
               ))}
             </div>
@@ -254,8 +254,8 @@ function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null;
           )}
           <dl className="ml-auto w-56 space-y-1 text-sm tabular-nums">
             {([['Subtotal', sale.subtotal], ['Discount', sale.discountTotal], ['Tax', sale.taxTotal]] as const).map(([k, v]) => <div key={k} className="flex justify-between"><dt className="text-neutral-500">{k}</dt><dd>{money(v)}</dd></div>)}
-            <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{money(sale.grandTotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-neutral-500">Paid</dt><dd>{money(sale.amountPaid)}</dd></div>
+            <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{wholeAmount(sale.grandTotal)}</dd></div>
+            <div className="flex justify-between"><dt className="text-neutral-500">Paid</dt><dd>{wholeAmount(sale.amountPaid)}</dd></div>
           </dl>
           {sale.notes && <p className="text-sm text-neutral-500">{sale.notes}</p>}
         </>
@@ -280,7 +280,7 @@ function Preview({ title, date, bookerId, onClose }: { title: string; date: stri
             <p className="text-xs text-neutral-500">{timeOf(s.saleDate)} · {s.customerName ?? 'Walk-in customer'}</p>
           </div>
           <OrderLines items={s.items} />
-          <p className="text-right text-sm"><span className="text-neutral-500">Paid {money(s.amountPaid)} · </span><b>Order total {money(s.grandTotal)}</b></p>
+          <p className="text-right text-sm"><span className="text-neutral-500">Paid {wholeAmount(s.amountPaid)} · </span><b>Order total {wholeAmount(s.grandTotal)}</b></p>
         </section>
       ))}
     </Modal>

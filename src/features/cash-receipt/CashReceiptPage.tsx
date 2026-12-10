@@ -1,3 +1,4 @@
+import { wholeAmount } from '@/lib/money'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError, apiFetch } from '@/api/client'
@@ -18,7 +19,7 @@ import {
   type ReceiptKind, type SheetRow,
 } from './api'
 
-const money = (n: number) => n.toFixed(0)
+const money = wholeAmount
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB')
 const draftKey = (tenantId?: string) => `cash-receipt-sheet:${tenantId ?? ''}`
 

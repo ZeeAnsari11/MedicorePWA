@@ -286,7 +286,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         <h2 className="text-sm font-medium">{editingKey ? `Edit line ${lines.findIndex((l) => l.key === editingKey) + 1}` : `Line ${lines.length + 1}`}</h2>
         <div className="grid grid-cols-2 gap-2">
           <div className="col-span-2 text-sm">Product
-            <SearchSelect label="Product" value={draft.productId} options={productOptions} onChange={pickProduct} emptyLabel={vendorId ? 'Select product' : 'Select a vendor first'} disabled={!vendorId} />
+            <SearchSelect label="Product" value={draft.productId} options={productOptions} hintSearchLabel="Search by generic name" onChange={pickProduct} emptyLabel={vendorId ? 'Select product' : 'Select a vendor first'} disabled={!vendorId} />
             {err('productId') && <p className="text-xs text-red-600">{errors.productId}</p>}
             {vendorId && draft.productId && last != null && <p className="text-xs text-neutral-500">Last price from this vendor: {last}</p>}
           </div>

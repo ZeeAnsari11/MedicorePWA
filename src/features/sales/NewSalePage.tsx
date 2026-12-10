@@ -386,7 +386,7 @@ function EntryRow({
       <div>
         <SearchSelect
           label="Product" value={draft.productId} placeholder={productsLoading ? 'Loading products…' : 'Search product or generic name'} disabled={!branchId}
-          options={products.map((p) => ({ value: p.id, label: p.name, pack: p.packing, hint: p.genericName }))}
+          options={products.map((p) => ({ value: p.id, label: p.name, pack: p.packing, hint: p.genericName }))} hintSearchLabel="Search by generic name"
           onChange={(id) => { set({ productId: id, batchId: '', unitPrice: '' }); setPriceTouched(false) }}
         />
         {err('product')}

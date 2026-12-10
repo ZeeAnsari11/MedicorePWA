@@ -8,7 +8,7 @@ export type SearchOption = { value: string; label: string; hint?: string; /** Sh
  * on a phone. The chosen option's label is shown in the box; clearing the text clears the choice.
  */
 export function SearchSelect({
-  label, value, options, onChange, placeholder, disabled, emptyLabel, limit = 30,
+  label, value, options, onChange, placeholder, disabled, emptyLabel, limit = 30, hintSearchLabel,
 }: {
   label: string
   value: string
@@ -19,16 +19,20 @@ export function SearchSelect({
   /** Option shown first that clears the choice (e.g. "Walk-in"). */
   emptyLabel?: string
   limit?: number
+  /** Adds a checkbox under the box (as on the web): while ticked, the search matches the options' hint (e.g. generic name) only. */
+  hintSearchLabel?: string
 }) {
   const id = useId()
   const chosen = options.find((o) => o.value === value)
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
+  const [byHint, setByHint] = useState(false)
   const shown = open ? text : (chosen?.label ?? '')
   const matches = useMemo(() => {
     const q = text.trim().toLowerCase()
+    if (hintSearchLabel) return options.filter((o) => !q || (byHint ? (o.hint ?? '') : `${o.label} ${o.pack ?? ''}`).toLowerCase().includes(q)).slice(0, limit)
     return options.filter((o) => !q || o.label.toLowerCase().includes(q) || (o.hint ?? '').toLowerCase().includes(q) || (o.pack ?? '').toLowerCase().includes(q)).slice(0, limit)
-  }, [options, text, limit])
+  }, [options, text, limit, byHint, hintSearchLabel])
 
   return (
     <div className="relative">
@@ -49,6 +53,11 @@ export function SearchSelect({
       />
       {open && (
         <ul id={`${id}-list`} role="listbox" aria-label={`${label} options`} className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-neutral-300 bg-white text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+          {hintSearchLabel && (
+            <li className="sticky top-0 border-b border-neutral-200 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900" onMouseDown={(e) => e.preventDefault()}>
+              <label className="flex min-h-8 items-center gap-2 text-neutral-600 dark:text-neutral-300"><input type="checkbox" checked={byHint} onChange={(e) => setByHint(e.target.checked)} /> {hintSearchLabel}</label>
+            </li>
+          )}
           {emptyLabel && (
             <li role="option" aria-selected={!value} className="cursor-pointer px-3 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800" onMouseDown={(e) => { e.preventDefault(); onChange(''); setOpen(false) }}>{emptyLabel}</li>
           )}

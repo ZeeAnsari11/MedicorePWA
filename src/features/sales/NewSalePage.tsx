@@ -10,7 +10,7 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { useOnline } from '@/hooks/useOnline'
-import { formatRs, wholeAmount } from '@/lib/money'
+import { formatRs, wholeAmount, priceAmount } from '@/lib/money'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
@@ -505,7 +505,7 @@ function EntryRow({
           onChange={(id) => { set({ productId: id, batchId: '', unitPrice: '' }); setPriceTouched(false) }}
         />
         {err('product')}
-        {product && canViewPrices && <p className="mt-1 text-xs font-semibold leading-tight">TP {wholeAmount(product.tp)} · CP {wholeAmount(product.cp)} · DP {wholeAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${wholeAmount(product.rp)}` : ''}</p>}
+        {product && canViewPrices && <p className="mt-1 text-xs font-semibold leading-tight">TP {priceAmount(product.tp)} · CP {priceAmount(product.cp)} · DP {priceAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${wholeAmount(product.rp)}` : ''}</p>}
       </div>
       <div className="grid grid-cols-2 gap-2">
         {/* One choice, two views: picking a batch picks its expiry and the other way round. */}

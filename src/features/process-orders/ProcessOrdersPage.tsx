@@ -17,7 +17,7 @@ import { useBranchScope } from '../shared/branch'
 type Booker = { orderBookerId: string; orderBookerName: string; count: number }
 type OrderRow = { id: string; orderNumber: string; placedAt: string; customerName?: string; itemCount: number; grandTotal: number; advanceWouldCover?: number; customerAdvance?: number }
 
-import { wholeAmount } from '@/lib/money'
+import { wholeAmount, priceAmount, roundPrice } from '@/lib/money'
 const money = wholeAmount
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the web. */
 const karachiToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
@@ -184,7 +184,7 @@ function OrderLines({ items, edit }: { items: Sale['items']; edit?: { values: Re
               <div className="shrink-0 text-right">
                 {edit ? (
                   <>
-                    <input type="number" min={0} step="1" aria-label={`Rate for ${it.productName}`} aria-invalid={!!edit.errors[i]} title={it.lastPrice !== undefined ? `Last price ${money(it.lastPrice)}` : undefined} className={`${inputCls} w-24 text-right ${edit.errors[i] ? 'border-red-600' : ''} ${rateTone(shown, it.lastPrice)}`} value={edit.values[i] ?? String(it.unitPrice)} onChange={(e) => edit.onChange(i, e.target.value)} />
+                    <input type="number" min={0} step="0.01" aria-label={`Rate for ${it.productName}`} aria-invalid={!!edit.errors[i]} title={it.lastPrice !== undefined ? `Last price ${money(it.lastPrice)}` : undefined} className={`${inputCls} w-24 text-right ${edit.errors[i] ? 'border-red-600' : ''} ${rateTone(shown, it.lastPrice)}`} value={edit.values[i] ?? String(it.unitPrice)} onChange={(e) => edit.onChange(i, e.target.value)} />
                     {edit.errors[i] && <p className="max-w-[10rem] text-xs font-normal text-red-600">{edit.errors[i]}</p>}
                   </>
                 ) : <p className={`tabular-nums ${rateTone(it.unitPrice, it.lastPrice)}`} title={it.lastPrice !== undefined ? `Last price ${money(it.lastPrice)}` : undefined}>@ {money(it.unitPrice)}</p>}
@@ -219,8 +219,8 @@ function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null;
     const cp = cpOf.get(item.productId)
     if (text === undefined || text.trim() === '' || cp === undefined) return
     const net = (Number(text) || 0) * (1 - (item.discountPercent ?? 0) / 100)
-    const floor = admin ? Math.round(cp) : dealerPriceFromCp(cp)
-    if (Math.round(net) < floor) errors[index] = !admin ? `Below dealer price (${wholeAmount(floor)})` : can(record, 'sales:view_prices') ? `Below cost (${wholeAmount(floor)})` : 'Below minimum price'
+    const floor = admin ? roundPrice(cp) : dealerPriceFromCp(cp)
+    if (roundPrice(net) < floor) errors[index] = !admin ? `Below dealer price (${priceAmount(floor)})` : can(record, 'sales:view_prices') ? `Below cost (${priceAmount(floor)})` : 'Below minimum price'
   })
   const changed = sale ? sale.items.flatMap((item, index) => { const t = typed[index]; return t !== undefined && t.trim() !== '' && Number(t) !== item.unitPrice ? [{ index, unitPrice: Number(t) }] : [] }) : []
 

@@ -1,4 +1,4 @@
-import { wholeAmount } from '@/lib/money'
+import { wholeAmount, priceAmount, roundPrice } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
@@ -59,7 +59,7 @@ export default function ProductsPage() {
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           <ReportButton title="Products"
-            rows={rows.map((p) => ({ Name: p.name, 'Generic name': p.genericName ?? '', Manufacturer: p.manufacturer?.name ?? '', Category: p.category?.name ?? '', Barcode: p.barcode ?? '', Unit: p.unit, TP: Math.round(p.tp), CP: Math.round(p.cp), DP: dealerPriceFromCp(p.cp), RP: Math.round(p.rp ?? 0), 'Min stock': p.minStockLevel ?? '', Status: p.status }))} />
+            rows={rows.map((p) => ({ Name: p.name, 'Generic name': p.genericName ?? '', Manufacturer: p.manufacturer?.name ?? '', Category: p.category?.name ?? '', Barcode: p.barcode ?? '', Unit: p.unit, TP: roundPrice(p.tp), CP: roundPrice(p.cp), DP: dealerPriceFromCp(p.cp), RP: Math.round(p.rp ?? 0), 'Min stock': p.minStockLevel ?? '', Status: p.status }))} />
           {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>New product</button>}
           <FilterToggle />
         </div>
@@ -92,7 +92,7 @@ export default function ProductsPage() {
                   <p className="font-medium">{p.name}</p>
                   <p className="text-neutral-500">{[p.genericName, p.manufacturer?.name, p.packing].filter(Boolean).join(' · ')}</p>
                   <p className="text-neutral-500">Unit {p.unit}{p.barcode ? ` · ${p.barcode}` : ''}</p>
-                  <p className="text-neutral-500">TP {money(p.tp)} · CP {money(p.cp)} · RP {money(p.rp)}</p>
+                  <p className="text-neutral-500">TP {priceAmount(p.tp)} · CP {priceAmount(p.cp)} · RP {money(p.rp)}</p>
                   {(vendorsOf.get(p.id) ?? []).length > 0 && <p className="text-neutral-500">Vendors: {vendorsOf.get(p.id)!.map((v) => v.company).join(', ')}</p>}
                 </div>
                 <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs dark:bg-neutral-800">{p.status}</span>

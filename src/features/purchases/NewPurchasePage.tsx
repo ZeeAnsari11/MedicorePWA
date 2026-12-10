@@ -7,7 +7,7 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { useOnline } from '@/hooks/useOnline'
-import { wholeAmount } from '@/lib/money'
+import { wholeAmount, priceAmount } from '@/lib/money'
 import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useDialogDraft } from '@/lib/form-draft'
 import { invalidateApi } from '@/offline/invalidate'
@@ -334,7 +334,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
                 <div className="min-w-0">
                   <p className="font-medium">{i + 1}. {l.productName}</p>
                   <p className="text-neutral-500">Batch {l.batchNumber} · Exp {new Date(l.expiryDate).toLocaleDateString('en-GB')}</p>
-                  <p className="text-neutral-500 tabular-nums">{l.quantity}{l.bonusQuantity ? ` + ${l.bonusQuantity} free` : ''} × {money(l.purchasePrice)}{l.discountPercent ? ` −${l.discountPercent}%` : ''}{l.taxPercent ? ` +${l.taxPercent}% tax` : ''}</p>
+                  <p className="text-neutral-500 tabular-nums">{l.quantity}{l.bonusQuantity ? ` + ${l.bonusQuantity} free` : ''} × {priceAmount(l.purchasePrice)}{l.discountPercent ? ` −${l.discountPercent}%` : ''}{l.taxPercent ? ` +${l.taxPercent}% tax` : ''}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <b className="tabular-nums">{money(lineTotal(l))}</b>

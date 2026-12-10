@@ -2,7 +2,7 @@
  * Sale line calculations, ported unchanged from the web app (apps/web .../sales/components/sale-line-utils.ts).
  * The server recomputes everything; these only drive what the form shows and which batches it offers.
  */
-import { wholeAmount } from '@/lib/money'
+import { priceAmount, roundPrice } from '@/lib/money'
 import { dealerPriceFromCp } from '../purchases/lines'
 
 export type Batch = {
@@ -98,7 +98,7 @@ export function splitPaidAndBonus(allocations: Allocation[], paid: number): { ba
 export const round2 = (n: number) => Math.round(n * 100) / 100
 
 /** The lowest price a line may be sold at: an order booker never below the dealer price (CP + 6%), an admin never below CP. */
-export const minPriceOf = (cp: number, isAdmin: boolean) => (isAdmin ? Math.round(cp) : dealerPriceFromCp(cp))
+export const minPriceOf = (cp: number, isAdmin: boolean) => (isAdmin ? roundPrice(cp) : dealerPriceFromCp(cp))
 /** The discounted price is what counts. */
 export function belowFloor(unitPrice: string, discountPercent: string, cp: number, isAdmin: boolean): boolean {
   const net = (Number(unitPrice) || 0) * (1 - (Number(discountPercent) || 0) / 100)
@@ -106,7 +106,7 @@ export function belowFloor(unitPrice: string, discountPercent: string, cp: numbe
 }
 /** An order booker is always told the dealer price (the limit they work to); CP is only named to someone who may see prices. */
 export const floorMessage = (cp: number, isAdmin: boolean, canViewPrices: boolean) =>
-  !isAdmin ? `Below dealer price (${wholeAmount(minPriceOf(cp, isAdmin))})` : canViewPrices ? `Below cost (${wholeAmount(minPriceOf(cp, isAdmin))})` : 'Below minimum price'
+  !isAdmin ? `Below dealer price (${priceAmount(minPriceOf(cp, isAdmin))})` : canViewPrices ? `Below cost (${priceAmount(minPriceOf(cp, isAdmin))})` : 'Below minimum price'
 
 /** Entry-row validation of the web app, as a pure function (messages are the web app's). */
 export type EntryDraft = { productId: string; batchId: string; quantity: string; bonusQuantity: string; unitPrice: string; discountPercent: string; taxPercent: string }

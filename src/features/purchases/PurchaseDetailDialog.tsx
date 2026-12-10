@@ -11,7 +11,7 @@ import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import type { PaymentMethod } from '../sales/api'
 import { openPdf } from '../sales/openPdf'
-import { wholeAmount } from '@/lib/money'
+import { wholeAmount, priceAmount } from '@/lib/money'
 import { FullReturnConfirm, ReturnRowsPanel, ReturnsSection, ReturnSummaryPanel, type ReturnListItem } from '../returns/ReturnParts'
 import { useReturnMode } from '../returns/return-mode'
 import { outstandingOf, paymentProblem, type Purchase, type PurchasePayment } from './api'
@@ -152,7 +152,7 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
                       {showDescription && <td className="text-neutral-500">{it.productDescription ?? ''}</td>}{showPacking && <td>{it.packing ?? ''}</td>}
                       <td className="text-neutral-500">{it.batchNumber}</td><td>{new Date(it.expiryDate).toLocaleDateString('en-GB')}</td>
                       <td className="text-right">{it.quantity}</td>{showBonus && <td className="text-right">{it.bonusQuantity || '—'}</td>}{showReturn && <td className="text-right">{returnedQty(it.batchId) || '—'}</td>}
-                      <td className="text-right">{wholeAmount(it.purchasePrice)}</td><td className="text-right">{wholeAmount(it.quantity * it.purchasePrice)}</td>
+                      <td className="text-right">{priceAmount(it.purchasePrice)}</td><td className="text-right">{wholeAmount(it.quantity * it.purchasePrice)}</td>
                       {showDiscount && <td className="text-right">{it.discountPercent ? it.discountPercent : '—'}</td>}{showTax && <td className="text-right">{it.taxPercent ? it.taxPercent : '—'}</td>}
                       <td className="text-right font-medium">{wholeAmount(it.lineTotal - returnedAmount(it.batchId))}</td>
                     </tr>

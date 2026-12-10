@@ -1,3 +1,4 @@
+import { priceAmount, roundPrice } from '@/lib/money'
 /**
  * Purchase line calculations, ported unchanged from the web app (apps/web .../purchases/components/purchase-line-utils.ts
  * and purchase-entry-row.tsx). The server recomputes everything; these only drive what the form shows.
@@ -37,7 +38,7 @@ export const EMPTY_DRAFT: EntryDraft = { productId: '', batchNumber: '', expiryD
 
 /** The dealer price is the cost price plus this percentage (shared-types DEALER_PRICE_PERCENT). */
 export const DEALER_PRICE_PERCENT = 6
-export const dealerPriceFromCp = (cp: number): number => Math.round(cp * (1 + DEALER_PRICE_PERCENT / 100))
+export const dealerPriceFromCp = (cp: number): number => roundPrice(cp * (1 + DEALER_PRICE_PERCENT / 100))
 
 /** Lines are identical when the product, batch, expiry, rate, discount and tax are all the same. */
 const sameLine = (a: PurchaseLine, b: PurchaseLine) =>
@@ -110,8 +111,8 @@ export const branchCpPercent = (b?: { cpPercentEnabled?: boolean; cpPercent?: nu
 export function priceHint(rateBasis: 'TP' | 'CP', rate: number, cpPercent: number): string | null {
   if (!(rate > 0) || !(cpPercent > 0)) return null
   return rateBasis === 'CP'
-    ? `TP ${Math.round(rate / (1 - cpPercent / 100))} · DP ${dealerPriceFromCp(Math.round(rate))}`
-    : `CP ${Math.round(rate * (1 - cpPercent / 100))} · DP ${dealerPriceFromCp(Math.round(rate * (1 - cpPercent / 100)))}`
+    ? `TP ${priceAmount(roundPrice(rate / (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(rate)))}`
+    : `CP ${priceAmount(roundPrice(rate * (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(rate * (1 - cpPercent / 100))))}`
 }
 
 export type PriceChangeRow = { productId: string; name: string; oldPrice: number; newPrice: number }

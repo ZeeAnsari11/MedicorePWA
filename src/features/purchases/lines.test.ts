@@ -30,7 +30,7 @@ describe('purchase lines (same rules as the web app)', () => {
     expect(cpPercentFor('CP', '10', 15)).toBe(15)
     expect(branchCpPercent(undefined)).toBe(15)
     expect(branchCpPercent({ cpPercentEnabled: false, cpPercent: 12 })).toBe(0)
-    expect(priceHint('TP', 100, 15)).toBe('CP 85 · DP 90')
+    expect(priceHint('TP', 100, 15)).toBe('CP 85 · DP 90.1')
     expect(priceHint('TP', 100, 0)).toBeNull()
   })
 

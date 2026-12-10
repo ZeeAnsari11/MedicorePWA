@@ -1,3 +1,4 @@
+import { priceAmount } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
@@ -43,7 +44,7 @@ function BatchDialog({ productId, productName, warnDays, onClose }: { productId:
                 <div>
                   <p className="font-medium">{b.batchNumber}</p>
                   <p className="text-neutral-500">Expires {new Date(b.expiryDate).toLocaleDateString()}</p>
-                  <p className="text-neutral-500 tabular-nums">Purchase {b.purchasePrice != null ? money(b.purchasePrice) : '—'} · Sale {b.sellingPrice != null ? money(b.sellingPrice) : '—'}</p>
+                  <p className="text-neutral-500 tabular-nums">Purchase {b.purchasePrice != null ? priceAmount(b.purchasePrice) : '—'} · Sale {b.sellingPrice != null ? priceAmount(b.sellingPrice) : '—'}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <b className="tabular-nums">{b.quantity}</b>

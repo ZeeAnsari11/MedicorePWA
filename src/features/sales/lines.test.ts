@@ -69,8 +69,8 @@ describe('entry validation (web messages)', () => {
     expect(validateEntry(d(), ctx({ unitPrice: '' })).unitPrice).toBe('Price must be 0 or more')
   })
   it('an order booker is told the dealer price (CP + 6%); an admin without price access sees no figure', () => {
-    expect(validateEntry(d(), ctx({ cp: 391, unitPrice: '40', isAdmin: false })).unitPrice).toBe('Below dealer price (414)')
-    expect(validateEntry(d(), ctx({ cp: 391, unitPrice: '414', isAdmin: false }))).toEqual({})
+    expect(validateEntry(d(), ctx({ cp: 391, unitPrice: '40', isAdmin: false })).unitPrice).toBe('Below dealer price (414.46)')
+    expect(validateEntry(d(), ctx({ cp: 391, unitPrice: '414.46', isAdmin: false }))).toEqual({})
     expect(validateEntry(d(), ctx({ cp: 391, unitPrice: '40', canViewPrices: false })).unitPrice).toBe('Below minimum price')
     expect(validateEntry(d(), ctx({ cp: 391, unitPrice: '40' })).unitPrice).toBe('Below cost (391)')
   })

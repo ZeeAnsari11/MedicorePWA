@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { inputCls } from './Modal'
 
-export type SearchOption = { value: string; label: string; hint?: string }
+export type SearchOption = { value: string; label: string; hint?: string; /** Shown right after the label, e.g. a product's pack size (12's) */ pack?: string }
 
 /**
  * Type-to-find picker for long lists (products, customers). Shows the best matches only, so thousands of rows stay fast
@@ -27,7 +27,7 @@ export function SearchSelect({
   const shown = open ? text : (chosen?.label ?? '')
   const matches = useMemo(() => {
     const q = text.trim().toLowerCase()
-    return options.filter((o) => !q || o.label.toLowerCase().includes(q) || (o.hint ?? '').toLowerCase().includes(q)).slice(0, limit)
+    return options.filter((o) => !q || o.label.toLowerCase().includes(q) || (o.hint ?? '').toLowerCase().includes(q) || (o.pack ?? '').toLowerCase().includes(q)).slice(0, limit)
   }, [options, text, limit])
 
   return (
@@ -54,7 +54,7 @@ export function SearchSelect({
           )}
           {matches.map((o) => (
             <li key={o.value} role="option" aria-selected={o.value === value} className="cursor-pointer px-3 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800" onMouseDown={(e) => { e.preventDefault(); onChange(o.value); setOpen(false) }}>
-              {o.label}{o.hint && <span className="ml-2 text-xs text-neutral-500">{o.hint}</span>}
+              {o.label}{o.pack && <span className="ml-2 text-xs text-neutral-500">{o.pack}</span>}{o.hint && <span className="ml-2 text-xs text-neutral-500">{o.hint}</span>}
             </li>
           ))}
           {matches.length === 0 && <li className="px-3 py-2 text-neutral-500">No matches</li>}

@@ -67,7 +67,7 @@ export type SheetRow = {
 
 export const VOIDED = 'Its payment was voided elsewhere; remove this entry'
 export const num = (raw: string) => Number(raw) || 0
-export const round2 = (n: number) => Math.round(n * 100) / 100
+export const round2 = (n: number) => Number(n.toPrecision(15))
 export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 let seq = 0
@@ -91,10 +91,8 @@ export const rowOfInvoice = (inv: LookupInvoice, amount = '', difference = ''): 
 export function amountError(raw: string, balance: number, differenceRaw = '', money = (n: number) => n.toFixed(0)): string | undefined {
   const n = Number(raw)
   if (raw.trim() === '' || Number.isNaN(n) || n <= 0) return 'Enter an amount greater than 0'
-  if (round2(n) !== n && Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) return 'Max 2 decimals'
   const d = differenceRaw.trim() === '' ? 0 : Number(differenceRaw)
   if (Number.isNaN(d) || d < 0) return 'Difference must be 0 or more'
-  if (round2(d) !== d && Math.abs(d * 100 - Math.round(d * 100)) > 1e-6) return 'Max 2 decimals'
   if (n + d > balance + 0.005) return d > 0 ? `Amount plus difference cannot exceed the balance of ${money(balance)}` : `Cannot exceed the balance of ${money(balance)}`
   return undefined
 }

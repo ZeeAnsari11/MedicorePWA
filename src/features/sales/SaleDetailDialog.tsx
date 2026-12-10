@@ -15,7 +15,7 @@ import { useReturnMode } from '../returns/return-mode'
 import { netOf, paymentProblem, remainingOf, type OrderBooker, type PaymentMethod, type Sale, type SaleItem, type SalePayment } from './api'
 import { openPdf } from './openPdf'
 
-const round2 = (n: number) => Math.round(n * 100) / 100
+const round2 = (n: number) => Number(n.toPrecision(15))
 const today = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}` }
 const signedWhole = (sign: '+' | '-', n: number) => (n > 0 ? `${sign}${moneyAmount(n)}` : moneyAmount(n))
 const METHOD_LABELS: Record<PaymentMethod, string> = { CASH: 'Cash', CARD: 'Card', CREDIT: 'Credit', BANK_TRANSFER: 'Bank transfer' }

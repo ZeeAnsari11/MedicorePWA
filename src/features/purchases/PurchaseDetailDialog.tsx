@@ -25,7 +25,7 @@ const METHOD_LABEL: Record<string, string> = { CASH: 'Cash', CARD: 'Card', CREDI
 const paymentKind = (p: PurchasePayment) =>
   p.isRefund ? `Refund${p.method ? ` · ${METHOD_LABEL[p.method]}` : ''}` : p.isDifference ? 'Difference (Purchase Discount)' : p.isAdvance ? 'Paid from advance' : p.isInitial ? 'Paid at purchase' : p.method ? METHOD_LABEL[p.method] : '—'
 
-const round2 = (n: number) => Math.round(n * 100) / 100
+const round2 = (n: number) => Number(n.toPrecision(15))
 const signedWhole = (sign: '+' | '-', n: number) => (n > 0 ? `${sign}${moneyAmount(n)}` : moneyAmount(n))
 const chip = 'rounded-full border border-neutral-300 px-2 py-0.5 text-xs dark:border-neutral-700'
 const STATUS_TONE: Record<string, string> = { PAID: 'bg-teal-100 text-teal-900 dark:bg-teal-900/40 dark:text-teal-100', PARTIAL: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100', UNPAID: 'bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-200' }

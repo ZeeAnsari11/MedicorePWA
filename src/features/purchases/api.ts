@@ -70,7 +70,7 @@ export type PurchasePayment = {
   isRefund?: boolean
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100
+const round2 = (n: number) => Number(n.toPrecision(15))
 
 /** Web rule for the list: what is still owed on a purchase after its returns. */
 export const balanceOf = (p: Pick<Purchase, 'grandTotal' | 'returnedTotal' | 'amountPaid'>) => round2(p.grandTotal - (p.returnedTotal ?? 0) - p.amountPaid)

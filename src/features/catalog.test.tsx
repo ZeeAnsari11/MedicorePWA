@@ -43,7 +43,7 @@ describe('Manufacturers', () => {
 
   it('creates with the web validations and sends the branch (pinned for a branch user) and alsoCreateVendor', async () => {
     const { calls } = await openApp('/manufacturers', perms, { 'GET /manufacturers': { body: list }, 'POST /manufacturers': { status: 201, body: { id: 'm3' } } }, { heading: 'Manufacturers' })
-    await userEvent.click(await screen.findByRole('button', { name: 'New manufacturer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'New Manufacturer' }))
     await type('Name', 'A')
     await save()
     expect(await screen.findByText('Too short')).toBeInTheDocument()
@@ -73,20 +73,20 @@ describe('Manufacturers', () => {
 
   it('shows the server refusal in the dialog; hides actions without permission; disables writes offline', async () => {
     await openApp('/manufacturers', perms, { 'GET /manufacturers': { body: list }, 'POST /manufacturers': { status: 409, body: { message: 'Manufacturer already exists' } } }, { heading: 'Manufacturers' })
-    await userEvent.click(await screen.findByRole('button', { name: 'New manufacturer' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'New Manufacturer' }))
     await type('Name', 'GSK')
     await save()
     expect(await screen.findByText('Manufacturer already exists')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     setOnline(false)
-    expect(screen.getByRole('button', { name: 'New manufacturer' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'New Manufacturer' })).toBeDisabled()
     expect(screen.getByText('Changes here need a connection.')).toBeInTheDocument()
   })
 
   it('read-only users see no create/edit', async () => {
     await openApp('/manufacturers', ['manufacturers:read'], { 'GET /manufacturers': { body: list } }, { heading: 'Manufacturers' })
     await screen.findByText('GSK')
-    expect(screen.queryByRole('button', { name: 'New manufacturer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New Manufacturer' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
   })
 
@@ -113,7 +113,7 @@ describe('Vendors', () => {
     const { calls } = await openApp('/vendors', perms, { 'GET /vendors': { body: list }, 'POST /vendors': { status: 201, body: { id: 'v2' } } }, { heading: 'Vendors' })
     expect(await screen.findByText(/Alpha Distributors/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View ledger' })).toHaveAttribute('href', '/accounting/vendor-ledger?party=v1')
-    await userEvent.click(screen.getByRole('button', { name: 'New vendor' }))
+    await userEvent.click(screen.getByRole('button', { name: 'New Vendor' }))
     await type('Company', 'B')
     await save()
     expect(await screen.findByText('Too short')).toBeInTheDocument()

@@ -12,7 +12,7 @@ export default function VendorsPage() {
   const { record } = useAuth()
   const bc = useBranchChoice()
   const cfg = useMemo<CatalogConfig<Vendor>>(() => ({
-    title: 'Vendors', draft: true, subtitle: 'Distributors and suppliers you buy products from', noun: 'vendor',
+    title: 'Vendors', draft: true, subtitle: 'Distributors and suppliers you buy products from', noun: 'vendor', newLabel: 'New Vendor',
     listPath: '/vendors', readKey: 'vendors:read', createKey: 'vendors:create', updateKey: 'vendors:update',
     searchText: (v) => v.company,
     matchesBranch: (v, b) => !v.branchId || v.branchId === b,
@@ -26,9 +26,9 @@ export default function VendorsPage() {
       </>
     ),
     fields: (mode) => [
-      { name: 'company', label: 'Company', required: 'Company is required', validate: (v) => (v.trim().length < 2 ? 'Too short' : undefined) },
+      { name: 'company', label: 'Company', placeholder: 'e.g., City Pharma Distributors', required: 'Company is required', validate: (v) => (v.trim().length < 2 ? 'Too short' : undefined) },
       { name: 'branchId', label: 'Branch', type: 'select', required: mode === 'create' ? 'Branch is required' : undefined, disabled: !bc.canChoose || mode === 'edit', options: bc.active.map((b) => ({ value: b.id, label: b.name })) },
-      { name: 'distributorType', label: 'Type', placeholder: 'Optional' },
+      { name: 'distributorType', label: 'Type', placeholder: 'e.g., Distributor, Wholesaler' },
       { name: 'contactName', label: 'Contact name', placeholder: 'Optional' },
       { name: 'contactPhone', label: 'Contact phone', type: 'tel', placeholder: 'Optional' },
       { name: 'address', label: 'Address', placeholder: 'Optional' },

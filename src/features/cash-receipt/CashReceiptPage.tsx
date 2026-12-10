@@ -32,7 +32,8 @@ export default function CashReceiptPage() {
   const [params, setParams] = useSearchParams()
 
   const [kind, setKind] = useState<ReceiptKind>('sale')
-  const [picked, setPicked] = useState<string>(scope ?? '')
+  // An admin starts on the viewed branch, or the main branch when viewing all; they can switch any time. Branch users are pinned to their own.
+  const [picked, setPicked] = useState<string>(scope ?? bc.active.find((b) => b.isMain)?.id ?? bc.active[0]?.id ?? '')
   const branchId = bc.lockedBranchId ?? (picked || null)
   const text = KIND_TEXT[kind]
   const txPrefix = RECEIPT_KIND[kind].prefix
@@ -258,6 +259,7 @@ export default function CashReceiptPage() {
             <button key={k} type="button" aria-pressed={kind === k} className={`rounded-md px-3 py-1.5 text-sm disabled:opacity-50 ${kind === k ? 'bg-teal-700 text-white' : ''}`} disabled={rows.length > 0 || !!editing || !can(record, `${RECEIPT_KIND[k].permission}:read`)} onClick={() => switchKind(k)}>{k === 'sale' ? 'Sales' : 'Purchase'}</button>
           ))}
         </div>
+        {!bc.canChoose && <input className={`${inputCls} w-auto`} aria-label="Branch" readOnly disabled value={bc.active.find((b) => b.id === branchId)?.name ?? (record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} />}
         {bc.canChoose && (
           <select className={`${inputCls} w-auto`} aria-label="Branch" value={branchId ?? ''} disabled={rows.length > 0} onChange={(e) => { setPicked(e.target.value); resetForm(); setPartyId('') }}>
             <option value="">Select branch</option>

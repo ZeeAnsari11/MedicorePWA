@@ -294,31 +294,6 @@ describe('Products', () => {
   })
 })
 
-describe('Vendor products', () => {
-  it('links a product at its CP, edits price, unlinks', async () => {
-    const links = [{ id: 'l1', vendorId: 'v1', productId: 'p1', product: { id: 'p1', name: 'Panadol' }, purchasePrice: 9, isPreferred: false, isActive: true }]
-    const { calls } = await openApp('/vendors/products', ['vendors:read', 'vendors:create', 'vendors:update'], {
-      'GET /vendors': { body: [{ id: 'v1', company: 'Alpha', isActive: true }] },
-      'GET /vendor-products': { body: links },
-      'GET /products': { body: [{ id: 'p1', name: 'Panadol', cp: 10 }, { id: 'p2', name: 'Brufen', cp: 20 }] },
-      'POST /vendor-products': { status: 201, body: {} }, 'DELETE /vendor-products/l1': { status: 204 },
-    }, { heading: 'Vendor products' })
-    await userEvent.selectOptions(await screen.findByLabelText('Vendor'), 'v1')
-    expect(await screen.findByTestId('link-l1', undefined, { timeout: 4000 })).toHaveTextContent('Panadol')
-    expect(screen.getByText(/Purchase price Rs. 9/)).toBeInTheDocument()
-    const sel = screen.getByLabelText('Product to link')
-    expect(within(sel).queryByRole('option', { name: 'Panadol' })).not.toBeInTheDocument() // already linked
-    await userEvent.selectOptions(sel, 'p2')
-    expect((screen.getByLabelText('Link price') as HTMLInputElement).value).toBe('20') // defaults to CP
-    await userEvent.click(screen.getByRole('button', { name: 'Link product' }))
-    await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0]).toMatchObject({ body: { vendorId: 'v1', productId: 'p2', purchasePrice: 20 } })
-    await userEvent.click(screen.getByRole('button', { name: 'Unlink' }))
-    await waitFor(() => expect(calls).toHaveLength(2))
-    expect(calls[1]).toMatchObject({ method: 'DELETE', path: '/vendor-products/l1' })
-  })
-})
-
 describe('Menu and branch picker', () => {
   it('the slide-out menu lists only screens the user may open and routes unbuilt ones to placeholders', async () => {
     await openApp('/more', ['products:read', 'customers:read', 'sales:read', 'acc_payments:read'], {}, { heading: 'Settings' })

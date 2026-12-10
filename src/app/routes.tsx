@@ -34,7 +34,6 @@ import NewPurchasePage from '@/features/purchases/NewPurchasePage'
 import PurchasesPage from '@/features/purchases/PurchasesPage'
 import NewSalePage from '@/features/sales/NewSalePage'
 import SalesPage from '@/features/sales/SalesPage'
-import VendorProductsPage from '@/features/vendors/VendorProductsPage'
 import VendorsPage from '@/features/vendors/VendorsPage'
 import { MODULES } from './modules'
 import MorePage from '@/pages/MorePage'
@@ -107,7 +106,6 @@ export const routes: RouteObject[] = [
       { path: 'more', element: <MorePage /> },
       { path: 'manufacturers', element: guarded(['manufacturers:read'], <ManufacturersPage />) },
       { path: 'vendors', element: guarded(['vendors:read'], <VendorsPage />) },
-      { path: 'vendors/products', element: guarded(['vendors:read'], <VendorProductsPage />) },
       { path: 'products', element: guarded(['products:read'], <ProductsPage />) },
       { path: 'administration/branches', element: guarded(['branches:read'], <BranchesPage />) },
       { path: 'locations', element: guarded(['locations:read'], <LocationsPage />) },

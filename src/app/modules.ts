@@ -23,7 +23,6 @@ export const MODULES: ModuleEntry[] = [
   { to: '/accounting/cash-flow', label: 'Cash Flow', group: 'Finance & Accounting', anyOf: ['acc_cash_flow:read'], built: true },
   { to: '/manufacturers', label: 'Manufacturers', group: 'Catalog & Masters', anyOf: ['manufacturers:read'], built: true },
   { to: '/vendors', label: 'Vendors', group: 'Catalog & Masters', anyOf: ['vendors:read'], built: true },
-  { to: '/vendors/products', label: 'Vendor products', group: 'Catalog & Masters', anyOf: ['vendors:read'], built: true },
   { to: '/products', label: 'Products', group: 'Catalog & Masters', anyOf: ['products:read'], built: true },
   { to: '/purchases', label: 'Purchases', group: 'Operations', anyOf: ['purchases:read'], built: true },
   { to: '/inventory', label: 'Inventory', group: 'Operations', anyOf: ['inventory:read'], built: true },
@@ -50,7 +49,7 @@ export const GROUP_ORDER = ['Overview', 'Operations', 'Catalog & Masters', 'Repo
 export const ITEM_ORDER = [
   '/', '/accounting',
   '/sales', '/sales/process-orders', '/delivery-challans', '/purchases', '/inventory', '/accounting/returns', '/sales/cash-receipt', '/sales/cash-receipt-transactions',
-  '/products', '/manufacturers', '/vendors', '/vendors/products', '/customers', '/locations',
+  '/products', '/manufacturers', '/vendors', '/customers', '/locations',
   '/reports/ssr', '/reports/claim-bonus', '/reports/claim-discount',
   '/accounting/customer-ledger', '/accounting/vendor-ledger', '/accounting/receipts', '/accounting/payments', '/accounting/journal-entries', '/accounting/expenses', '/accounting/general-ledger', '/accounting/loans', '/accounting/assets', '/accounting/profit-loss', '/accounting/balance-sheet', '/accounting/cash-flow',
   '/administration/branches', '/administration/roles', '/administration/users', '/configurations',

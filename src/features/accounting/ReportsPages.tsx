@@ -7,7 +7,7 @@ import { useApiQuery, type ApiQuery } from '@/offline/query'
 import type { ManufacturerRow } from '../products/api'
 import { openPdf } from '../sales/openPdf'
 import { useBranchScope } from '../shared/branch'
-import { bracket, breakdownTotals, cashFlowSides, daysAgoISO, GROUPS, profitPercent, statementQuery, todayISO, type BalanceRow, type BalanceSheet, type Breakdown, type CashFlow, type ProfitGroupBy, type ProfitLoss, type ProfitStatement } from './reports-api'
+import { balanceSheetSides, bracket, breakdownTotals, cashFlowSides, daysAgoISO, GROUPS, profitPercent, statementQuery, todayISO, type BalanceRow, type SheetGroup, type BalanceSheet, type Breakdown, type CashFlow, type ProfitGroupBy, type ProfitLoss, type ProfitStatement } from './reports-api'
 
 const money = (n: number) => n.toFixed(0)
 
@@ -74,6 +74,37 @@ export function CashFlowPage() {
   )
 }
 
+function SheetSide({ title, groups, totalLabel, total, sum }: { title: string; groups: SheetGroup[]; totalLabel: string; total: number; sum: (rows: { amount: number }[]) => number }) {
+  return (
+    <div className="flex min-w-0 flex-col p-3">
+      <h2 className="mb-2 border-b border-neutral-300 pb-1 text-sm font-semibold dark:border-neutral-700">{title}</h2>
+      <div className="flex-1 space-y-3">
+        {groups.length === 0 ? <p className="text-xs text-neutral-500">Nothing recorded.</p> : groups.map((g) => (
+          <div key={g.title}>
+            <p className="mb-1 text-xs font-semibold">{g.title}</p>
+            <ul className="divide-y divide-neutral-200 text-xs dark:divide-neutral-800">
+              {g.rows.map((r) => <li key={r.key} className="flex justify-between gap-2 py-1"><span className="min-w-0 break-words">{r.name}</span><span className="shrink-0 tabular-nums">{money(r.amount)}</span></li>)}
+              <li className="flex justify-between gap-2 py-1 font-medium"><span className="min-w-0 break-words">{g.subtotalLabel}</span><span className="shrink-0 tabular-nums">{money(sum(g.rows))}</span></li>
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex justify-between gap-2 border-t-2 border-neutral-400 pt-2 text-sm font-semibold dark:border-neutral-600"><span className="min-w-0 break-words">{totalLabel}</span><span className="shrink-0 tabular-nums">{money(total)}</span></div>
+    </div>
+  )
+}
+
+/** Assets on the left, Liabilities and Equity on the right, each under its own heading, totals level at the bottom. */
+function BalanceSheetSides({ b }: { b: BalanceSheet }) {
+  const s = balanceSheetSides(b)
+  return (
+    <div className={`${cardCls} grid grid-cols-2 divide-x divide-neutral-300 !p-0 dark:divide-neutral-700`}>
+      <SheetSide title="Assets" groups={s.left} totalLabel="Total Assets" total={s.leftTotal} sum={s.sum} />
+      <SheetSide title="Liabilities & Equity" groups={s.right} totalLabel="Total Liabilities & Equity" total={s.rightTotal} sum={s.sum} />
+    </div>
+  )
+}
+
 export function BalanceSheetPage() {
   const scope = useBranchScope()
   const [asOf, setAsOf] = useState(todayISO())
@@ -85,14 +116,7 @@ export function BalanceSheetPage() {
       <Report q={q} what="balance sheet">{(b) => (
         <>
           <p className="text-right"><span className={`rounded-full border px-3 py-1 text-xs ${b.isBalanced ? 'border-neutral-300 dark:border-neutral-600' : 'border-red-500 text-red-600'}`}>{b.isBalanced ? 'Balanced (Assets = Liabilities + Equity)' : 'Out of balance'}</span></p>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Table title="Assets" rows={accountRows(b.assets)} totalLabel="Total Assets" total={b.totalAssets} />
-            <div className="space-y-4">
-              <Table title="Liabilities" rows={accountRows(b.liabilities)} totalLabel="Total Liabilities" total={b.totalLiabilities} />
-              <Table title="Equity" rows={accountRows(b.equity)} totalLabel="Total Equity" total={b.totalEquity} />
-            </div>
-          </div>
-          <Stats items={[['Net Income (included in Equity)', money(b.netIncome)]]} />
+          <BalanceSheetSides b={b} />
         </>
       )}</Report>
     </section>

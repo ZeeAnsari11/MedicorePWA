@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bracket, breakdownTotals, cashFlowSides, profitPercent, statementQuery, type Breakdown, type CashFlow } from './reports-api'
+import { balanceSheetSides, bracket, breakdownTotals, cashFlowSides, profitPercent, statementQuery, type Breakdown, type CashFlow } from './reports-api'
 
 describe('accounting reports (same rules as the web app)', () => {
   it('splits cash flow into receipts and payments, largest first', () => {
@@ -28,5 +28,29 @@ describe('accounting reports (same rules as the web app)', () => {
   it('builds the statement query', () => {
     expect(statementQuery({ branchId: 'b', from: '2026-12-01', to: '2026-12-09', manufacturerId: 'm', excludeReturns: true })).toBe('from=2026-12-01&to=2026-12-09&branchId=b&manufacturerId=m&excludeReturns=true')
     expect(statementQuery({ from: 'a', to: 'b', excludeReturns: false })).toBe('from=a&to=b')
+  })
+})
+
+describe('balance sheet sides', () => {
+  const sheet = {
+    assets: [{ accountId: 'a1', accountCode: '1000', accountName: 'Cash', amount: 500 }, { accountId: 'a2', accountCode: '1500', accountName: 'Fixed Assets', amount: 300 }],
+    totalAssets: 800,
+    liabilities: [{ accountId: 'l1', accountCode: '2000', accountName: 'Accounts Payable', amount: 200 }, { accountId: 'l2', accountCode: '2300', accountName: 'Loans Payable', amount: 100 }],
+    totalLiabilities: 300,
+    equity: [{ accountId: 'e1', accountCode: '3000', accountName: 'Owner Capital', amount: 400 }],
+    totalEquity: 400,
+    netIncome: 100,
+    isBalanced: true,
+  }
+  it('puts assets on the left under current and fixed, liabilities and equity on the right', () => {
+    const s = balanceSheetSides(sheet)
+    expect(s.left.map((g) => g.title)).toEqual(['Current Assets', 'Fixed Assets'])
+    expect(s.right.map((g) => g.title)).toEqual(['Current Liabilities', 'Long-term Liabilities', 'Equity'])
+    expect(s.right[2].rows.map((r) => r.name)).toEqual(['Owner Capital', 'Net income (current period)'])
+  })
+  it('both sides total the same when the books balance', () => {
+    const s = balanceSheetSides(sheet)
+    expect(s.leftTotal).toBe(800)
+    expect(s.rightTotal).toBe(800)
   })
 })

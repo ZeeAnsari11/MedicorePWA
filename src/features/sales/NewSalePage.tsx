@@ -19,7 +19,7 @@ import { uuidv7 } from '@/sync/ids'
 import { useBranchChoice } from '../shared/branch'
 import { dealerPriceFromCp } from '../purchases/lines'
 import type { CustomerRow } from '../customers/api'
-import type { SaleItem } from './api'
+import type { Sale, SaleItem } from './api'
 import type { ProductRow } from '../products/api'
 import { PAYMENT_METHODS, type CustomerAdvance, type LastPrice, type OrderBooker, type PaymentMethod, type PaymentStatus } from './api'
 import { bodyOf, usePendingOps, useProductBatches } from './data'
@@ -32,26 +32,28 @@ let seq = 0
 /** An OPEN delivery challan of the customer: goods already handed over; the sale bills them. */
 type OpenChallan = { id: string; challanNumber: string; items: SaleItem[] }
 
-/** The locked lines of a delivery challan (one per batch; free units ride on the line of their own batch). */
-function linesFromChallan(c: OpenChallan): SaleLine[] {
-  return c.items.flatMap((item, index) => {
+/** Lines of an existing sale or challan, one per batch; a delivery challan's lines are locked (`fromChallan`). */
+function linesFromItems(items: SaleItem[], prefix: string, challan?: { number: string }): SaleLine[] {
+  return items.flatMap((item, index) => {
     const bonusOf = new Map<string, number>()
     for (const b of item.bonusAllocations ?? []) bonusOf.set(b.batchId, (bonusOf.get(b.batchId) ?? 0) + b.quantity)
     const at = (a: { batchId: string; batchNumber: string }, quantity: number, bonus: number): SaleLine => ({
-      key: `dc-${c.id}-${index}-${a.batchId}`, groupId: `dc-${c.id}-${index}`, productId: item.productId, productName: item.productName,
+      key: `${prefix}-${index}-${a.batchId}`, groupId: `${prefix}-${index}`, productId: item.productId, productName: item.productName,
       batchId: a.batchId, batchNumber: a.batchNumber, quantity, bonus, unitPrice: item.unitPrice, discountPercent: item.discountPercent, taxPercent: item.taxPercent,
-      fromChallan: true, challanNumber: c.challanNumber,
+      ...(challan ? { fromChallan: true, challanNumber: challan.number } : item.fromChallan ? { fromChallan: true } : {}),
     })
     const paid = item.batchAllocations.map((a) => { const bonus = bonusOf.get(a.batchId) ?? 0; bonusOf.delete(a.batchId); return at(a, a.quantity, bonus) })
     const bonusOnly = (item.bonusAllocations ?? []).filter((b) => bonusOf.has(b.batchId)).map((b) => { const bonus = bonusOf.get(b.batchId)!; bonusOf.delete(b.batchId); return at(b, 0, bonus) })
     return [...paid, ...bonusOnly]
   })
 }
+const linesFromChallan = (c: OpenChallan) => linesFromItems(c.items, `dc-${c.id}`, { number: c.challanNumber })
 
 const money = (n: number) => n.toFixed(2)
 
 /** New Sale: the web app's screen and rules, usable from saved data when offline (the server numbers and posts it later). */
-export default function NewSalePage() {
+export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
+  const isEdit = !!editSale
   const { record } = useAuth()
   const online = useOnline()
   const nav = useNavigate()
@@ -62,23 +64,25 @@ export default function NewSalePage() {
   const canViewPrices = can(record, 'sales:view_prices')
 
   // The sale's branch is the form's own field: locked for branch users, the main branch by default for admins.
-  const [picked, setPicked] = useState('')
+  const [picked, setPicked] = useState(editSale?.branchId ?? '')
   const main = (record?.branches ?? []).find((b) => b.isMain && b.isActive) ?? bc.active[0]
-  const branchId = bc.lockedBranchId ?? (picked || main?.id || '')
+  const branchId = editSale?.branchId ?? bc.lockedBranchId ?? (picked || main?.id || '')
 
   const customers = useApiQuery<CustomerRow[]>('/customers', undefined, { branch: branchId || null })
   const products = useApiQuery<ProductRow[]>('/products', undefined, { branch: branchId || null })
   const bookers = useApiQuery<OrderBooker[]>(canPickBooker && branchId ? '/sales/order-bookers' : null, { branchId })
   const pendingCustomers = usePendingOps('customers', 'customers.create')
 
-  const [customerId, setCustomerId] = useState('') // '' = walk-in
+  const [customerId, setCustomerId] = useState(editSale?.customerId ?? '') // '' = walk-in
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [detailsCollapsed, setDetailsCollapsed] = useState(false)
   const [status, setStatus] = useState<PaymentStatus>('UNPAID')
   const [partialAmount, setPartialAmount] = useState('')
   const [pickedBooker, setPickedBooker] = useState('')
-  const [notes, setNotes] = useState('')
-  const [lines, setLines] = useState<SaleLine[]>([])
+  const [notes, setNotes] = useState(editSale?.notes ?? '')
+  // The original sale's stock counts as available again while it is being edited.
+  const restoreByBatch = useMemo(() => usedByBatch(editSale ? linesFromItems(editSale.items, 'existing') : []), [editSale])
+  const [lines, setLines] = useState<SaleLine[]>(() => (editSale ? linesFromItems(editSale.items, 'existing') : []))
   // Delivery challans of the customer already put into this sale, and the confirm pop-up for making a new one.
   const [challanIds, setChallanIds] = useState<string[]>([])
   const [challanPrompt, setChallanPrompt] = useState(false)
@@ -89,14 +93,14 @@ export default function NewSalePage() {
   const opId = useRef(uuidv7()) // one id per sale: pressing Complete twice, or a retry, cannot create two invoices
   // An unfinished sale is kept as a draft: leave for another menu and come back to find it as it was (entry row excluded).
   const skipChallanReset = useRef(false) // a restored draft brings its own challan lines back
-  const draft = useDialogDraft('sale', true, { picked, pickedBooker, customerId, method, status, partialAmount, notes, lines, challanIds },
+  const draft = useDialogDraft('sale', !isEdit, { picked, pickedBooker, customerId, method, status, partialAmount, notes, lines, challanIds },
     (d) => { skipChallanReset.current = !!d.customerId; setChallanIds(d.challanIds ?? []); setPicked(d.picked); setPickedBooker(d.pickedBooker); setCustomerId(d.customerId); setMethod(d.method); setStatus(d.status); setPartialAmount(d.partialAmount); setNotes(d.notes); setLines(d.lines) },
     (d) => d.lines.length === 0 && !d.customerId)
   const discardDraft = () => { draft.clear(); setPicked(''); setPickedBooker(''); setCustomerId(''); setMethod('CASH'); setStatus('UNPAID'); setPartialAmount(''); setNotes(''); setLines([]); setChallanIds([]); setEditing(null) }
 
   const ownId = record?.userId ?? ''
   const bookerId = pickedBooker && (bookers.data ?? []).some((o) => o.id === pickedBooker) ? pickedBooker : ownId
-  const bookerName = (bookers.data ?? []).find((o) => o.id === bookerId)?.name ?? record?.fullName ?? ''
+  const bookerName = editSale?.orderBookerName ?? (bookers.data ?? []).find((o) => o.id === bookerId)?.name ?? record?.fullName ?? ''
 
   const customerOptions = useMemo(
     () => [
@@ -112,12 +116,13 @@ export default function NewSalePage() {
   const amountPaid = status === 'PAID' ? money(grandTotal) : status === 'UNPAID' ? '0' : partialAmount
 
   // The customer's unspent advance can pay this invoice (online only; the server decides how much).
-  const advance = useApiQuery<CustomerAdvance>(customerId && !pendingCustomerOp && branchId ? `/sales/customer-advance/${customerId}` : null, { branchId })
+  const advance = useApiQuery<CustomerAdvance>(!isEdit && customerId && !pendingCustomerOp && branchId ? `/sales/customer-advance/${customerId}` : null, { branchId })
   // The customer's OPEN delivery challans: their items come into the sale, locked, when the first product is added.
-  const openChallansQ = useApiQuery<OpenChallan[]>(customerId && !pendingCustomerOp && branchId && can(record, 'delivery_challan:read') ? '/delivery-challans/open' : null, { branchId, customerId })
+  const openChallansQ = useApiQuery<OpenChallan[]>(!isEdit && customerId && !pendingCustomerOp && branchId && can(record, 'delivery_challan:read') ? '/delivery-challans/open' : null, { branchId, customerId })
   const openChallans = openChallansQ.data ?? []
   // Another customer or branch: the challan lines of the previous one go.
   useEffect(() => {
+    if (isEdit) return
     if (skipChallanReset.current) { skipChallanReset.current = false; return }
     setChallanIds([])
     setLines((prev) => (prev.some((l) => l.fromChallan) ? prev.filter((l) => !l.fromChallan) : prev))
@@ -142,7 +147,7 @@ export default function NewSalePage() {
 
   const onCommit = (newLines: SaleLine[], replaceGroupId: string | null) => {
     // First product for a customer who has delivery challans: their items come in too, locked.
-    const waiting = !replaceGroupId && challanIds.length === 0 ? openChallans : []
+    const waiting = !isEdit && !replaceGroupId && challanIds.length === 0 ? openChallans : []
     if (waiting.length > 0) {
       setLines((prev) => [...waiting.flatMap(linesFromChallan), ...prev, ...newLines])
       setChallanIds(waiting.map((c) => c.id))
@@ -196,6 +201,23 @@ export default function NewSalePage() {
       deliveryChallanIds: challanIds.length > 0 ? challanIds : undefined,
       notes: notes.trim() || undefined,
       clientOpId: opId.current,
+    }
+    if (editSale) {
+      try {
+        await performWrite({
+          label: `Edit invoice ${editSale.invoiceNumber}`, type: 'sales.update', entity: 'sales', replaySafe: false,
+          request: { method: 'PATCH', path: `/sales/${editSale.id}`, body: { customerId: customerId || undefined, notes: notes.trim(), items } },
+        })
+        invalidateApi()
+        nav('/sales')
+      } catch (e) {
+        // A 409 means a payment or return landed meanwhile: the invoice is now locked, so go back to the list where it shows so.
+        if (e instanceof ApiError && e.status === 409) nav('/sales')
+        else setError(e instanceof ApiError ? e.message : (e as Error).message)
+      } finally {
+        setSaving(false)
+      }
+      return
     }
     try {
       const r = await performWrite({
@@ -258,10 +280,10 @@ export default function NewSalePage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">New Sale</h1>
-          <p className="text-sm text-neutral-500">{branchId ? `Selling from ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Selling'}</p>
+          <h1 className="text-xl font-semibold">{isEdit ? `Edit Invoice ${editSale!.invoiceNumber}` : 'New Sale'}</h1>
+          <p className="text-sm text-neutral-500">{isEdit ? 'Payments and returns are blocked once money is recorded' : branchId ? `Selling from ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Selling'}</p>
         </div>
-        <Link className={btn} to="/sales">Back to Sales</Link>
+        <Link className={btn} to="/sales">{isEdit ? 'Cancel' : 'Back to Sales'}</Link>
       </div>
       {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">Offline: this sale is saved on the device and sent later. Stock shown is from the last time you were online.</p>}
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
@@ -277,13 +299,13 @@ export default function NewSalePage() {
         <label className="block text-sm">Customer
           <SearchSelect label="Customer" value={customerId} options={customerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
         </label>
-        <label className="block text-sm">Payment method
+        {!isEdit && <label className="block text-sm">Payment method
           <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
             {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
-        </label>
+        </label>}
         <label className="block text-sm">Branch *
-          {bc.lockedBranchId ? (
+          {bc.lockedBranchId || isEdit ? (
             <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} />
           ) : (
             <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => changeBranch(e.target.value)}>
@@ -293,7 +315,7 @@ export default function NewSalePage() {
           )}
         </label>
         <label className="block text-sm">Order Booker
-          {canPickBooker ? (
+          {canPickBooker && !isEdit ? (
             <select className={inputCls} aria-label="Order Booker" value={bookerId} onChange={(e) => setPickedBooker(e.target.value)}>
               {(bookers.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
               {!(bookers.data ?? []).some((o) => o.id === bookerId) && <option value={bookerId}>{bookerName}</option>}
@@ -309,7 +331,7 @@ export default function NewSalePage() {
         <EntryRow
           key={`${editing?.groupId ?? 'new'}-${lines.length === 0 ? 'empty' : 'lines'}-${notice ?? ''}`}
           products={products.data ?? []} productsLoading={products.loading && !products.data} branchId={branchId} customerId={customerId && !pendingCustomerOp ? customerId : ''}
-          lines={lines} editing={editing} canViewPrices={canViewPrices} admin={isAdmin(record)} onCommit={onCommit} onCancelEdit={() => setEditing(null)}
+          lines={lines} restore={restoreByBatch} editing={editing} canViewPrices={canViewPrices} admin={isAdmin(record)} onCommit={onCommit} onCancelEdit={() => setEditing(null)}
         />
         <ul className="space-y-1" aria-label="Sale lines">
           {lines.map((l, i) => (
@@ -345,7 +367,8 @@ export default function NewSalePage() {
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-neutral-300 p-3 dark:border-neutral-700">
         <div className="grid grid-cols-2 gap-3">
           {/* Payment status and Amount paid are for admins; everyone else books the order unpaid (as on the web). */}
-          {isAdmin(record) && <>
+          {isEdit && isAdmin(record) && <p className="col-span-2 text-sm text-neutral-500">Unpaid invoice: payment is recorded separately after saving.</p>}
+          {isAdmin(record) && !isEdit && <>
           <label className="block text-sm">Payment status
             <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
               <option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option>
@@ -368,10 +391,10 @@ export default function NewSalePage() {
 
       <div className="flex justify-end gap-2">
         <button className={btn} onClick={() => { draft.clear(); nav('/sales') }}>Cancel</button>
-        {can(record, 'delivery_challan:create') && (
+        {!isEdit && can(record, 'delivery_challan:create') && (
           <button className={btn} disabled={saving || !online || !branchId || !customerId || !!pendingCustomerOp || newLines.length === 0} title={!customerId ? 'Choose a customer first' : !online ? 'Needs a connection' : undefined} onClick={() => setChallanPrompt(true)}>Delivery Challan</button>
         )}
-        <button className={btnPrimary} disabled={saving || !branchId || lines.length === 0} onClick={complete}>{saving ? 'Selling…' : 'Complete Sale'}</button>
+        <button className={btnPrimary} disabled={saving || (isEdit && !online) || !branchId || lines.length === 0} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Selling…') : isEdit ? 'Save Changes' : 'Complete Sale'}</button>
       </div>
 
       {challanPrompt && (
@@ -409,9 +432,9 @@ function LastPriceHint({ last, current }: { last: LastPrice; current: number }) 
 }
 
 function EntryRow({
-  products, productsLoading, branchId, customerId, lines, editing, canViewPrices, admin, onCommit, onCancelEdit,
+  products, productsLoading, branchId, customerId, lines, restore, editing, canViewPrices, admin, onCommit, onCancelEdit,
 }: {
-  products: ProductRow[]; productsLoading: boolean; branchId: string; customerId: string; lines: SaleLine[]
+  products: ProductRow[]; productsLoading: boolean; branchId: string; customerId: string; lines: SaleLine[]; restore: Map<string, number>
   editing: { groupId: string; serial: number; draft: EntryDraft } | null; canViewPrices: boolean; admin: boolean
   onCommit: (lines: SaleLine[], replaceGroupId: string | null) => void; onCancelEdit: () => void
 }) {
@@ -421,8 +444,8 @@ function EntryRow({
   const product = products.find((p) => p.id === draft.productId)
   const batches = useProductBatches(draft.productId || null, branchId || null)
   const available = useMemo(
-    () => withRemainingStock(eligibleBatches(batches.data ?? []), usedByBatch(lines, editing?.groupId)),
-    [batches.data, lines, editing?.groupId],
+    () => withRemainingStock(eligibleBatches((batches.data ?? []).map((b) => (restore.has(b.id) ? { ...b, quantity: b.quantity + (restore.get(b.id) ?? 0) } : b))), usedByBatch(lines, editing?.groupId)),
+    [batches.data, lines, editing?.groupId, restore],
   )
   const batchId = available.some((b) => b.id === draft.batchId) ? draft.batchId : (available[0]?.id ?? '')
   const last = useApiQuery<LastPrice[]>(customerId && draft.productId ? '/sales/last-price' : null, { customerId, productIds: draft.productId, branchId })

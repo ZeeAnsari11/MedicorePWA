@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
@@ -43,6 +44,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
   const returns = Array.isArray(returnsQ.data) ? returnsQ.data : []
   const payList = Array.isArray(payments.data) ? payments.data : []
   const admin = isAdmin(record)
+  const nav = useNavigate()
   const [reassign, setReassign] = useState<{ bookerId: string; reason: string } | null>(null)
   const bookers = useApiQuery<OrderBooker[]>(reassign ? '/sales/order-bookers' : null, { branchId: s?.branchId })
   const [message, setMessage] = useState<string | null>(null)
@@ -55,6 +57,8 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
   const netTotal = s ? netOf(s) : 0
   // Written off at a cash receipt: counted in the paid total, but not money received.
   const differenceTotal = round2(payList.filter((p) => p.isDifference).reduce((t, p) => t + p.amount, 0))
+  // Editable only while no payment or return exists; the server decides and says why when it is not.
+  const canEdit = !!s && !readOnly && !pending && s.isEditable === true && can(record, 'sales:edit_return') && (admin || s.orderBookerId === record?.userId)
   const canReturn = !!s && !readOnly && !pending && s.returnStatus !== 'FULL' && can(record, 'sales:edit_return')
   const canRecord = !!s && !readOnly && !pending && can(record, 'sales:record_payment') && outstanding > 0.01
 
@@ -120,6 +124,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
   ) : (
     <>
       {s && !pending && <button className={btn} disabled={!online || busy} onClick={() => void run(() => openPdf(`/sales/${s.id}/pdf`))}>Sale Invoice</button>}
+      {canEdit && s && <button className={btn} onClick={() => nav(`/sales/${s.id}/edit`)}>Edit</button>}
       {canReturn && <button className={btn} onClick={ret.start}>Return items</button>}
       {canReturn && ret.canFullReturn && <button className="rounded-lg border border-red-600 px-3 py-2 text-sm text-red-700 dark:text-red-400" disabled={!online} onClick={() => setConfirmFull(true)}>Full Return</button>}
       <button className={btn} onClick={onClose}>Close</button>

@@ -304,6 +304,23 @@ describe('Sales list and detail', () => {
     expect(row).toHaveTextContent('Partially returned')
   })
 
+  it('edits an unpaid invoice: its own stock counts as available again, and only the editable fields are sent', async () => {
+    const unpaid = { ...sale, paymentStatus: 'UNPAID', amountPaid: 0, returnedTotal: 0, returnStatus: 'NONE', isEditable: true }
+    const { calls } = await openApp('/sales/s1/edit', [...SELL, 'sales:edit_return'], { ...base, 'GET /sales/s1': { body: unpaid }, 'PATCH /sales/s1': { body: { ...unpaid, invoiceNumber: '0007' } } }, { heading: 'Edit Invoice 0007' })
+    expect(screen.queryByLabelText('Payment status')).not.toBeInTheDocument()
+    expect(screen.getByText('Payments and returns are blocked once money is recorded')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    const patch = calls.find((c) => c.method === 'PATCH')!
+    expect(patch.path).toBe('/sales/s1')
+    expect(patch.body).toEqual({ customerId: 'c1', notes: '', items: [{ productId: 'p1', manualAllocations: [{ batchId: 'bA', quantity: 10 }], quantity: 10, unitPrice: 12 }] })
+  })
+
+  it('a locked invoice cannot be edited: its screen goes back to the list', async () => {
+    await openApp('/sales/s1/edit', [...SELL, 'sales:edit_return'], { ...base, 'GET /sales': list(), 'GET /sales/s1': { body: { ...sale, isEditable: false, lockReason: 'a payment exists' } } }, { heading: 'Sales' })
+  })
+
   it('sends the filters to the API and shows the summary the server returns', async () => {
     const seen: URLSearchParams[] = []
     await openApp('/sales', [...SELL, 'sales:view_all'], { ...base, 'GET /sales': (req: Req) => (seen.push(req.query), list([sale], { summary: { orders: 1, gross: 120, returned: 20, net: 100, paid: 50, remaining: 50 } })) }, { heading: 'Sales' })

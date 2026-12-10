@@ -34,6 +34,7 @@ export function successMessage(spec: Spec, data: Data): string | undefined {
   if (type === 'expense-categories.create') return `${data?.parentId ? 'Sub-category' : 'Category'} "${String(data?.name ?? body.name ?? '')}" created`
   if (type === 'purchases.create' && data?.purchaseNumber) return `Purchase ${String(data.purchaseNumber)} received`
   if (type === 'purchases.update' && data?.purchaseNumber) return `Purchase ${String(data.purchaseNumber)} updated`
+  if (type === 'sales.update' && data?.invoiceNumber) return `Invoice ${String(data.invoiceNumber)} updated`
   if (type === 'sales.booker' && data?.invoiceNumber) return `Invoice ${String(data.invoiceNumber)} now belongs to ${String(data.orderBookerName ?? '')}`
   if (type === 'delivery-challans.create' && data?.challanNumber) return `Delivery challan ${String(data.challanNumber)} created`
   if (type === 'challans.cancel' && data?.challanNumber) return `Delivery challan ${String(data.challanNumber)} cancelled, stock put back`

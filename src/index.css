@@ -11,6 +11,10 @@ html, body { max-width: 100%; overflow-x: clip; }
 /* Grid and flex children may shrink below their content (date inputs, long selects) instead of widening the page on a phone. */
 input, select, textarea { min-width: 0; max-width: 100%; }
 .grid > * { min-width: 0; }
+/* Page descriptions under a title take one line on a phone (the full text shows from the sm breakpoint up). */
+@media (max-width: 639px) {
+  h1 + p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+}
 body { margin: 0; min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
 
 /* Barcode labels: print only the label sheet. */

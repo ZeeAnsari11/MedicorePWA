@@ -40,6 +40,7 @@ export default function CashReceiptTransactionsPage() {
 
   return (
     <section className="space-y-4">
+      <Link className="inline-block text-sm text-teal-700 underline-offset-4 hover:underline dark:text-teal-300" to="/sales/cash-receipt">← Back to Cash Receipt</Link>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{text.listTitle}</h1>

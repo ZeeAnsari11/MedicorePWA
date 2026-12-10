@@ -153,7 +153,7 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
                           <div className="min-w-0 flex-1 text-sm">
                             <div className="flex items-start justify-between gap-2">
                               <p className="font-medium">{r.productName}{r.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{r.packing}</span>}</p>
-                              <b className="tabular-nums">{kind === 'bonus' ? r.quantity : money(r.amount)}</b>
+                              <b className="tabular-nums">{kind === 'bonus' ? <><span className="mr-1 text-xs font-normal text-neutral-500">Claimable qty</span>{r.quantity}</> : money(r.amount)}</b>
                             </div>
                             <p className="text-neutral-500">{r.invoiceNumber} · {fmtDate(r.saleDate)} · {r.customerName ?? 'Walk-in'}</p>
                             <p className="text-xs text-neutral-500">Batch {r.batchNumber}{r.expiry ? ` · Exp ${fmtDate(r.expiry)}` : ''}{r.vendors.length ? ` · ${r.vendors.join(', ')}` : ''}</p>
@@ -207,7 +207,7 @@ export function ClaimsListPage({ kind }: { kind: ClaimKind }) {
                 <Link className="block" to={`${base}/claims/${c.claimNumber}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0"><p className="font-medium text-teal-700 dark:text-teal-300">Claim #{c.claimNumber}</p><p className="text-neutral-500">{fmtDate(c.createdAt)} · {c.manufacturerName}</p><p className="text-xs text-neutral-500">{c.lines} line{c.lines === 1 ? '' : 's'}{c.note ? ` · ${c.note}` : ''}</p></div>
-                    <div className="text-right tabular-nums"><b>{kind === 'bonus' ? `${c.quantity} units` : money(c.amount)}</b>{kind === 'bonus' && withValues && <p className="text-xs text-neutral-500">CP {money(c.valueCp)} · TP {money(c.valueTp)}</p>}{kind === 'discount' && <p className="text-xs text-neutral-500">{c.quantity} units</p>}</div>
+                    <div className="text-right tabular-nums"><b>{kind === 'bonus' ? `Bonus qty ${c.quantity}` : money(c.amount)}</b>{kind === 'bonus' && withValues && <p className="text-xs text-neutral-500">CP {money(c.valueCp)} · TP {money(c.valueTp)}</p>}{kind === 'discount' && <p className="text-xs text-neutral-500">{c.quantity} units</p>}</div>
                   </div>
                 </Link>
               </li>
@@ -244,7 +244,7 @@ export function ClaimDetailPage({ kind }: { kind: ClaimKind }) {
             <ul className="space-y-2">
               {claim.items.map((i, k) => (
                 <li key={`${i.invoiceNumber}-${i.batchNumber}-${k}`} className={`${cardCls} text-sm`}>
-                  <div className="flex items-start justify-between gap-2"><p className="font-medium">{i.productName}{i.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{i.packing}</span>}</p><b className="tabular-nums">{kind === 'bonus' ? i.quantity : money(i.amount)}</b></div>
+                  <div className="flex items-start justify-between gap-2"><p className="font-medium">{i.productName}{i.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{i.packing}</span>}</p><b className="tabular-nums">{kind === 'bonus' ? <><span className="mr-1 text-xs font-normal text-neutral-500">Bonus qty</span>{i.quantity}</> : money(i.amount)}</b></div>
                   <p className="text-neutral-500">{i.invoiceNumber}{i.saleDate ? ` · ${fmtDate(i.saleDate)}` : ''} · {i.customerName ?? 'Walk-in'}</p>
                   <p className="text-xs text-neutral-500">Batch {i.batchNumber}{i.expiry ? ` · Exp ${fmtDate(i.expiry)}` : ''}{i.vendors.length ? ` · ${i.vendors.join(', ')}` : ''}</p>
                   <p className="text-xs text-neutral-500">{kind === 'bonus' ? (withValues ? `CP ${money(i.cp)} (${money(i.valueCp)}) · TP ${money(i.tp)} (${money(i.valueTp)})` : '') : `Qty ${i.quantity} · Disc ${i.discountPercent ?? '—'}%`}</p>

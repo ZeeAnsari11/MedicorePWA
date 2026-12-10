@@ -366,11 +366,11 @@ export default function CashReceiptPage() {
                 <label className="block text-sm">Date<input className={inputCls} readOnly tabIndex={-1} value={selected ? fmtDate(selected.saleDate) : ''} /></label>
                 <label className="block text-sm">Amount
                   <span className="flex gap-1"><input className={inputCls} type="number" inputMode="decimal" min={0} step="1" aria-label="Amount" value={amountInput} disabled={!selected || !selected.payable} placeholder={selected && !selected.payable ? 'Already paid' : undefined} onChange={(e) => { setAmountInput(e.target.value); setFormError(null) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addRow() } }} />
-                    <button type="button" className={btn} disabled={!selected || !selected.payable} onClick={() => selected && setAmountInput(String(selected.balance))}>Full</button></span>
+                    <button type="button" className={btn} title="Fill full balance (F2)" disabled={!selected || !selected.payable} onClick={() => selected && setAmountInput(String(selected.balance))}>Full</button></span>
                 </label>
                 <label className="block text-sm">Difference
                   <span className="flex gap-1"><input className={inputCls} type="number" inputMode="decimal" min={0} step="1" aria-label="Difference" value={differenceInput} disabled={!selected || !selected.payable} onChange={(e) => { setDifferenceInput(e.target.value); setFormError(null) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addRow() } }} />
-                    <button type="button" className={btn} disabled={!selected || !selected.payable || num(amountInput) <= 0} onClick={() => selected && setDifferenceInput(String(Math.max(round2(selected.balance - num(amountInput)), 0)))}>Settle</button></span>
+                    <button title="Write off what is left after the amount" type="button" className={btn} disabled={!selected || !selected.payable || num(amountInput) <= 0} onClick={() => selected && setDifferenceInput(String(Math.max(round2(selected.balance - num(amountInput)), 0)))}>Settle</button></span>
                 </label>
               </div>
               {num(differenceInput) > 0 && (

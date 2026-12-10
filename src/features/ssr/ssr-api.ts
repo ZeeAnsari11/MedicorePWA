@@ -3,7 +3,7 @@ import { karachiDay, monthStart } from '../claims/claims-api'
 export type SsrView = 'manufacturer' | 'vendor' | 'product' | 'grouped'
 export type SsrRow = {
   key: string; label: string; kind: 'manufacturer' | 'vendor' | 'product' | 'batch' | 'customer'
-  opening: number; purchased: number; totalStock: number; grossSale: number; bonus: number; bonusClaimed: 'yes' | 'no' | 'vendor' | null; discountClaimed: 'yes' | 'no' | null
+  opening: number; purchased: number; totalStock: number; grossSale: number; bonus: number; bonusClaimed: 'yes' | 'no' | 'vendor' | null; bonusClaimedQty?: number; discountClaimed: 'yes' | 'no' | null
   netSale: number; netSaleValue: number; closingQty: number; closingValue: number; closingValueCp: number
   pack?: string; rate?: number; prevNetSales?: number | null; changePct?: number | null
   children?: SsrRow[]; batches?: SsrRow[]
@@ -62,7 +62,7 @@ export function cellText(key: string, r: SsrRow): string {
     case 'totalStock': return qty(r.totalStock)
     case 'grossSale': return qty(r.grossSale)
     case 'bonus': return qty(r.bonus)
-    case 'bonusClaimed': return yes(r.bonusClaimed)
+    case 'bonusClaimed': return r.bonusClaimed === 'no' && (r.bonusClaimedQty ?? 0) > 0.0001 ? `Yes (${qty(r.bonusClaimedQty!)})` : yes(r.bonusClaimed)
     case 'discountClaimed': return r.discountClaimed === 'yes' ? 'Yes' : r.discountClaimed === 'no' ? 'No' : ''
     case 'netSale': return qty(r.netSale)
     case 'netSaleValue': return money(r.netSaleValue)

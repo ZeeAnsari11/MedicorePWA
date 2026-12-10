@@ -191,6 +191,22 @@ describe('New sale: the web rules', () => {
     expect(calls[0].body.customerId).toBe('c1')
   })
 
+  it('makes a delivery challan from the lines (stock leaves, nothing is billed) after a confirm', async () => {
+    const { calls } = await openApp('/sales/new', [...SELL, 'delivery_challan:create'], { ...base, 'POST /delivery-challans': { status: 201, body: { id: 'd1', challanNumber: 'DC-0001' } } }, { heading: 'New Sale' })
+    const button = screen.getByRole('button', { name: 'Delivery Challan' })
+    expect(button).toBeDisabled() // needs a customer and a line
+    await userEvent.click(screen.getByRole('combobox', { name: 'Customer' }))
+    await userEvent.click(await screen.findByRole('option', { name: /Ali Traders/ }))
+    await addLine('2')
+    await userEvent.click(screen.getByRole('button', { name: 'Delivery Challan' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Create delivery challan?' })
+    expect(dialog).toHaveTextContent('1 line for Ali Traders will leave stock now')
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, create challan' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0]).toMatchObject({ method: 'POST', path: '/delivery-challans' })
+    expect(calls[0].body).toMatchObject({ customerId: 'c1', items: [{ productId: 'p1', quantity: 2, manualAllocations: [{ batchId: 'bA', quantity: 2 }] }] })
+  })
+
   it('accepting the advance sends applyAdvance', async () => {
     const { calls } = await openApp('/sales/new', SELL, { ...base, 'GET /sales/customer-advance/c1': { body: { advanceBalance: 100, canApply: true } }, 'POST /sales': () => posted() }, { heading: 'New Sale' })
     await userEvent.click(screen.getByRole('combobox', { name: 'Customer' }))
@@ -323,7 +339,7 @@ describe('Sales list and detail', () => {
     await addLine('2')
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     await screen.findByText(/Saved on this device/)
-    await userEvent.click(screen.getByRole('link', { name: 'Back' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Back to Sales' }))
     const pending = await screen.findByTestId(/pending-sale-/)
     expect(pending).toHaveTextContent('Pending · not on server')
     expect(pending).toHaveTextContent('Invoice number is given by the server')

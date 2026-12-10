@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
@@ -19,6 +19,7 @@ import { uuidv7 } from '@/sync/ids'
 import { useBranchChoice } from '../shared/branch'
 import { dealerPriceFromCp } from '../purchases/lines'
 import type { CustomerRow } from '../customers/api'
+import type { SaleItem } from './api'
 import type { ProductRow } from '../products/api'
 import { PAYMENT_METHODS, type CustomerAdvance, type LastPrice, type OrderBooker, type PaymentMethod, type PaymentStatus } from './api'
 import { bodyOf, usePendingOps, useProductBatches } from './data'
@@ -28,6 +29,25 @@ import {
 } from './lines'
 
 let seq = 0
+/** An OPEN delivery challan of the customer: goods already handed over; the sale bills them. */
+type OpenChallan = { id: string; challanNumber: string; items: SaleItem[] }
+
+/** The locked lines of a delivery challan (one per batch; free units ride on the line of their own batch). */
+function linesFromChallan(c: OpenChallan): SaleLine[] {
+  return c.items.flatMap((item, index) => {
+    const bonusOf = new Map<string, number>()
+    for (const b of item.bonusAllocations ?? []) bonusOf.set(b.batchId, (bonusOf.get(b.batchId) ?? 0) + b.quantity)
+    const at = (a: { batchId: string; batchNumber: string }, quantity: number, bonus: number): SaleLine => ({
+      key: `dc-${c.id}-${index}-${a.batchId}`, groupId: `dc-${c.id}-${index}`, productId: item.productId, productName: item.productName,
+      batchId: a.batchId, batchNumber: a.batchNumber, quantity, bonus, unitPrice: item.unitPrice, discountPercent: item.discountPercent, taxPercent: item.taxPercent,
+      fromChallan: true, challanNumber: c.challanNumber,
+    })
+    const paid = item.batchAllocations.map((a) => { const bonus = bonusOf.get(a.batchId) ?? 0; bonusOf.delete(a.batchId); return at(a, a.quantity, bonus) })
+    const bonusOnly = (item.bonusAllocations ?? []).filter((b) => bonusOf.has(b.batchId)).map((b) => { const bonus = bonusOf.get(b.batchId)!; bonusOf.delete(b.batchId); return at(b, 0, bonus) })
+    return [...paid, ...bonusOnly]
+  })
+}
+
 const money = (n: number) => n.toFixed(2)
 
 /** New Sale: the web app's screen and rules, usable from saved data when offline (the server numbers and posts it later). */
@@ -59,16 +79,20 @@ export default function NewSalePage() {
   const [pickedBooker, setPickedBooker] = useState('')
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState<SaleLine[]>([])
+  // Delivery challans of the customer already put into this sale, and the confirm pop-up for making a new one.
+  const [challanIds, setChallanIds] = useState<string[]>([])
+  const [challanPrompt, setChallanPrompt] = useState(false)
   const [editing, setEditing] = useState<{ groupId: string; serial: number; draft: EntryDraft } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const opId = useRef(uuidv7()) // one id per sale: pressing Complete twice, or a retry, cannot create two invoices
   // An unfinished sale is kept as a draft: leave for another menu and come back to find it as it was (entry row excluded).
-  const draft = useDialogDraft('sale', true, { picked, pickedBooker, customerId, method, status, partialAmount, notes, lines },
-    (d) => { setPicked(d.picked); setPickedBooker(d.pickedBooker); setCustomerId(d.customerId); setMethod(d.method); setStatus(d.status); setPartialAmount(d.partialAmount); setNotes(d.notes); setLines(d.lines) },
+  const skipChallanReset = useRef(false) // a restored draft brings its own challan lines back
+  const draft = useDialogDraft('sale', true, { picked, pickedBooker, customerId, method, status, partialAmount, notes, lines, challanIds },
+    (d) => { skipChallanReset.current = !!d.customerId; setChallanIds(d.challanIds ?? []); setPicked(d.picked); setPickedBooker(d.pickedBooker); setCustomerId(d.customerId); setMethod(d.method); setStatus(d.status); setPartialAmount(d.partialAmount); setNotes(d.notes); setLines(d.lines) },
     (d) => d.lines.length === 0 && !d.customerId)
-  const discardDraft = () => { draft.clear(); setPicked(''); setPickedBooker(''); setCustomerId(''); setMethod('CASH'); setStatus('UNPAID'); setPartialAmount(''); setNotes(''); setLines([]); setEditing(null) }
+  const discardDraft = () => { draft.clear(); setPicked(''); setPickedBooker(''); setCustomerId(''); setMethod('CASH'); setStatus('UNPAID'); setPartialAmount(''); setNotes(''); setLines([]); setChallanIds([]); setEditing(null) }
 
   const ownId = record?.userId ?? ''
   const bookerId = pickedBooker && (bookers.data ?? []).some((o) => o.id === pickedBooker) ? pickedBooker : ownId
@@ -89,6 +113,15 @@ export default function NewSalePage() {
 
   // The customer's unspent advance can pay this invoice (online only; the server decides how much).
   const advance = useApiQuery<CustomerAdvance>(customerId && !pendingCustomerOp && branchId ? `/sales/customer-advance/${customerId}` : null, { branchId })
+  // The customer's OPEN delivery challans: their items come into the sale, locked, when the first product is added.
+  const openChallansQ = useApiQuery<OpenChallan[]>(customerId && !pendingCustomerOp && branchId && can(record, 'delivery_challan:read') ? '/delivery-challans/open' : null, { branchId, customerId })
+  const openChallans = openChallansQ.data ?? []
+  // Another customer or branch: the challan lines of the previous one go.
+  useEffect(() => {
+    if (skipChallanReset.current) { skipChallanReset.current = false; return }
+    setChallanIds([])
+    setLines((prev) => (prev.some((l) => l.fromChallan) ? prev.filter((l) => !l.fromChallan) : prev))
+  }, [customerId, branchId])
   // The choice belongs to the customer it was made for; picking another customer starts fresh.
   const [choice, setChoice] = useState<{ customer: string; apply: boolean; declined: boolean }>({ customer: '', apply: false, declined: false })
   const mine = choice.customer === customerId
@@ -108,6 +141,15 @@ export default function NewSalePage() {
   }
 
   const onCommit = (newLines: SaleLine[], replaceGroupId: string | null) => {
+    // First product for a customer who has delivery challans: their items come in too, locked.
+    const waiting = !replaceGroupId && challanIds.length === 0 ? openChallans : []
+    if (waiting.length > 0) {
+      setLines((prev) => [...waiting.flatMap(linesFromChallan), ...prev, ...newLines])
+      setChallanIds(waiting.map((c) => c.id))
+      setNotice(`${customerOptions.find((c) => c.value === customerId)?.label ?? 'This customer'} has delivery challan ${waiting.map((c) => c.challanNumber).join(', ')}. Its items were added and are locked.`)
+      setEditing(null)
+      return
+    }
     setLines((prev) => {
       const at = replaceGroupId ? prev.findIndex((l) => l.groupId === replaceGroupId) : -1
       if (at < 0) return [...prev, ...newLines]
@@ -134,7 +176,8 @@ export default function NewSalePage() {
     if (!branchId || lines.length === 0 || saving) return
     setSaving(true)
     setError(null)
-    const items = lines.map((l) => ({
+    // Challan lines are not sent as lines: the server adds them from their challans without taking the stock again.
+    const items = lines.filter((l) => !l.fromChallan).map((l) => ({
       productId: l.productId,
       // A bonus-only row (quantity 0) has no paid batch pick.
       manualAllocations: l.quantity > 0 ? [{ batchId: l.batchId, quantity: l.quantity }] : [],
@@ -150,6 +193,7 @@ export default function NewSalePage() {
       paymentMethod: method, paymentStatus: status, amountPaid: Number(amountPaid) || 0,
       applyAdvance: (apply ?? advUsed > 0) && advOffered ? true : undefined,
       items,
+      deliveryChallanIds: challanIds.length > 0 ? challanIds : undefined,
       notes: notes.trim() || undefined,
       clientOpId: opId.current,
     }
@@ -166,8 +210,38 @@ export default function NewSalePage() {
       // Stay on the page for the next sale, on the same branch.
       opId.current = uuidv7()
       draft.clear(); setNotes('')
-      setLines([]); setEditing(null); setCustomerId(''); setStatus('UNPAID'); setPartialAmount(''); setChoice({ customer: '', apply: false, declined: false })
+      setLines([]); setChallanIds([]); setEditing(null); setCustomerId(''); setStatus('UNPAID'); setPartialAmount(''); setChoice({ customer: '', apply: false, declined: false })
     } catch (e) {
+      setError(e instanceof ApiError ? e.message : (e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Hands the goods over without placing an order: the stock leaves, nothing is billed, and the items wait for this
+  // customer's next sale. Only the lines added on this screen go into the challan (earlier challan lines stay theirs).
+  const newLines = lines.filter((l) => !l.fromChallan)
+  const createChallan = async () => {
+    if (!branchId || !customerId || newLines.length === 0 || saving) return
+    setSaving(true); setError(null)
+    try {
+      await performWrite({
+        label: `Delivery challan · ${customerOptions.find((c) => c.value === customerId)?.label ?? ''}`, type: 'delivery-challans.create', entity: 'delivery-challans', replaySafe: false,
+        request: { method: 'POST', path: '/delivery-challans', body: {
+          branchId, orderBookerId: canPickBooker ? bookerId : undefined, customerId, notes: notes.trim() || undefined,
+          items: newLines.map((l) => ({
+            productId: l.productId, manualAllocations: l.quantity > 0 ? [{ batchId: l.batchId, quantity: l.quantity }] : [], quantity: l.quantity,
+            bonusQuantity: l.bonus || undefined, bonusManualAllocations: l.bonus > 0 ? [{ batchId: l.batchId, quantity: l.bonus }] : undefined,
+            unitPrice: l.unitPrice, discountPercent: l.discountPercent, taxPercent: l.taxPercent,
+          })),
+        } },
+      })
+      invalidateApi()
+      setChallanPrompt(false)
+      draft.clear() // the lines now live in the challan, so the draft must not bring them back
+      nav('/delivery-challans')
+    } catch (e) {
+      setChallanPrompt(false)
       setError(e instanceof ApiError ? e.message : (e as Error).message)
     } finally {
       setSaving(false)
@@ -187,7 +261,7 @@ export default function NewSalePage() {
           <h1 className="text-xl font-semibold">New Sale</h1>
           <p className="text-sm text-neutral-500">{branchId ? `Selling from ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Selling'}</p>
         </div>
-        <Link className={btn} to="/sales">Back</Link>
+        <Link className={btn} to="/sales">Back to Sales</Link>
       </div>
       {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">Offline: this sale is saved on the device and sent later. Stock shown is from the last time you were online.</p>}
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
@@ -240,16 +314,22 @@ export default function NewSalePage() {
         <ul className="space-y-1" aria-label="Sale lines">
           {lines.map((l, i) => (
             <li key={l.key} className={`flex items-center justify-between gap-2 rounded-lg border border-neutral-300 p-2 text-sm dark:border-neutral-700 ${editing?.groupId === l.groupId ? 'border-teal-600' : ''}`} data-testid={`line-${i}`}>
-              <button className="min-w-0 flex-1 text-left" onClick={() => onEdit(l)}>
-                <span className="font-medium">{l.productName}</span>
+              <button className="min-w-0 flex-1 text-left" disabled={l.fromChallan} onClick={() => onEdit(l)}>
+                <span className="font-medium">{l.productName}{l.fromChallan && <span className="ml-2 rounded-full border border-neutral-300 px-2 text-xs font-normal" title={`From delivery challan ${l.challanNumber ?? ''}`}>DC</span>}</span>
                 <span className="block text-xs text-neutral-500">Batch {l.batchNumber} · {l.quantity}{l.bonus ? ` + ${l.bonus} free` : ''} × {wholeAmount(l.unitPrice)}{l.discountPercent ? ` · −${l.discountPercent}%` : ''}{l.taxPercent ? ` · +${l.taxPercent}% tax` : ''}</span>
               </button>
               <span className="tabular-nums">{wholeAmount(lineTotal(l))}</span>
-              <button className={`${btn} text-red-700 dark:text-red-400`} aria-label={`Remove ${l.productName}`} onClick={() => setLines((p) => p.filter((x) => x.key !== l.key))}>✕</button>
+              {!l.fromChallan && <button className={`${btn} text-red-700 dark:text-red-400`} aria-label={`Remove ${l.productName}`} onClick={() => setLines((p) => p.filter((x) => x.key !== l.key))}>✕</button>}
             </li>
           ))}
         </ul>
-        <p className="text-xs text-neutral-500">Each line defaults to the nearest-expiry batch; a quantity beyond that batch's stock splits into the next batches.</p>
+        {lines.length === 0 && <p className="py-3 text-center text-sm text-neutral-500">No items added yet. Search a product above to begin.</p>}
+        {challanIds.length === 0 && openChallans.length > 0 && (
+          <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
+            {customerOptions.find((c) => c.value === customerId)?.label ?? 'This customer'} has delivery challan {openChallans.map((c) => c.challanNumber).join(', ')}. Its items are added, locked, when you enter the first product.
+          </p>
+        )}
+        <p className="text-xs text-neutral-500">Each line defaults to the nearest-expiry batch; a quantity beyond that batch's stock splits into the next batches. Press Enter in Tax % to add the line, Esc to clear the entry row.</p>
       </div>
 
       {advOffered && (
@@ -288,8 +368,20 @@ export default function NewSalePage() {
 
       <div className="flex justify-end gap-2">
         <button className={btn} onClick={() => { draft.clear(); nav('/sales') }}>Cancel</button>
+        {can(record, 'delivery_challan:create') && (
+          <button className={btn} disabled={saving || !online || !branchId || !customerId || !!pendingCustomerOp || newLines.length === 0} title={!customerId ? 'Choose a customer first' : !online ? 'Needs a connection' : undefined} onClick={() => setChallanPrompt(true)}>Delivery Challan</button>
+        )}
         <button className={btnPrimary} disabled={saving || !branchId || lines.length === 0} onClick={complete}>{saving ? 'Selling…' : 'Complete Sale'}</button>
       </div>
+
+      {challanPrompt && (
+        <Modal title="Create delivery challan?" onClose={() => !saving && setChallanPrompt(false)} footer={<>
+          <button className={btn} disabled={saving} onClick={() => setChallanPrompt(false)}>No</button>
+          <button className={btnPrimary} disabled={saving} onClick={() => void createChallan()}>{saving ? 'Creating…' : 'Yes, create challan'}</button>
+        </>}>
+          <p className="text-sm">{newLines.length} line{newLines.length === 1 ? '' : 's'} for {customerOptions.find((c) => c.value === customerId)?.label ?? 'this customer'} will leave stock now. No order or invoice is made and nothing is charged. The items are added to this customer&apos;s next sale.</p>
+        </Modal>
+      )}
 
       {advancePrompt && (
         <Modal title="Apply customer advance?" onClose={() => setAdvancePrompt(false)} footer={<>

@@ -35,6 +35,7 @@ export function successMessage(spec: Spec, data: Data): string | undefined {
   if (type === 'purchases.create' && data?.purchaseNumber) return `Purchase ${String(data.purchaseNumber)} received`
   if (type === 'purchases.update' && data?.purchaseNumber) return `Purchase ${String(data.purchaseNumber)} updated`
   if (type === 'sales.booker' && data?.invoiceNumber) return `Invoice ${String(data.invoiceNumber)} now belongs to ${String(data.orderBookerName ?? '')}`
+  if (type === 'delivery-challans.create' && data?.challanNumber) return `Delivery challan ${String(data.challanNumber)} created`
   if (type === 'challans.cancel' && data?.challanNumber) return `Delivery challan ${String(data.challanNumber)} cancelled, stock put back`
   if (type === 'locations.post') return request.path.includes('territor') ? 'Territory created' : 'City created'
   if (type === 'orders.confirm' || type === 'orders.reject') {

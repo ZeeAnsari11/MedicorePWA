@@ -31,6 +31,9 @@ export type SaleLine = {
   unitPrice: number
   discountPercent?: number
   taxPercent?: number
+  /** From a delivery challan put into this sale: the stock is already out, so the line is locked and the sale takes none for it. */
+  fromChallan?: boolean
+  challanNumber?: string
 }
 
 /** Batches that can still be sold: stock left and not expired, nearest expiry first. */

@@ -41,11 +41,17 @@ function ExportButtons({ pdfPath, xlsxPath, filename, disabled }: { pdfPath: str
   const online = useOnline()
   const [error, setError] = useState<string | null>(null)
   const run = (fn: () => Promise<void>) => { setError(null); fn().catch((e) => setError(errText(e))) }
+  const [open, setOpen] = useState(false)
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button className={btn} disabled={disabled || !online} onClick={() => run(() => openPdf(pdfPath))}>PDF</button>
-      <button className={btn} disabled={disabled || !online} onClick={() => run(() => downloadFile(xlsxPath, `${filename}.xlsx`))}>Excel (.xlsx)</button>
-      {error && <span role="alert" className="text-sm text-red-600">{error}</span>}
+    <div className="relative">
+      <button className={btn} aria-haspopup="menu" aria-expanded={open} disabled={disabled || !online} onClick={() => setOpen((o) => !o)}>Download Report</button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-44 rounded-lg border border-neutral-300 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+          <button role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800" onClick={() => { setOpen(false); run(() => openPdf(pdfPath)) }}>PDF</button>
+          <button role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800" onClick={() => { setOpen(false); run(() => downloadFile(xlsxPath, `${filename}.xlsx`)) }}>Excel (.xlsx)</button>
+        </div>
+      )}
+      {error && <p role="alert" className="absolute right-0 mt-1 w-48 text-xs text-red-600">{error}</p>}
     </div>
   )
 }

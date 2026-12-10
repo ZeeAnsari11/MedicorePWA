@@ -58,7 +58,7 @@ export type SalePayment = { id: string; paymentDate: string; amount: number; met
 
 export type { Batch }
 
-const round2 = (n: number) => Number(n.toPrecision(15))
+const round2 = (n: number) => Math.round(n * 100) / 100
 
 /** Web rules for the list columns: net payable and what is still owed. */
 export const netOf = (s: Pick<Sale, 'grandTotal' | 'returnedTotal'>) => round2(s.grandTotal - (s.returnedTotal ?? 0))

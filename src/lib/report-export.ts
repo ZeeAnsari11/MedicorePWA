@@ -16,7 +16,7 @@ export function totalsRow(rows: ReportRow[], columns: string[] | undefined): Rep
   const row: ReportRow = {}
   Object.keys(rows[0]).forEach((h, i) => {
     if (columns.includes(h)) {
-      const sum = Number(rows.reduce((n, r) => n + toNumber(r[h]), 0).toPrecision(15))
+      const sum = Math.round(rows.reduce((n, r) => n + toNumber(r[h]), 0) * 100) / 100
       const decimals = hasDecimals(h) || (anyDecimals && rows.every((r) => r[h] === '' || r[h] == null))
       const amountText = !hasDecimals(h) && rows.some((r) => typeof r[h] === 'string' && /^-?[\d,]+$/.test(r[h] as string))
       row[h] = amountText ? moneyAmount(sum) : decimals ? sum.toFixed(2) : sum

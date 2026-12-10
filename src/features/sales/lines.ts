@@ -96,7 +96,7 @@ export function splitPaidAndBonus(allocations: Allocation[], paid: number): { ba
   })
 }
 
-export const round2 = (n: number) => Number(n.toPrecision(15))
+export const round2 = (n: number) => Math.round(n * 100) / 100
 
 /** The lowest price a line may be sold at: an order booker never below the dealer price (CP + 6%), an admin never below CP. */
 export const minPriceOf = (cp: number, isAdmin: boolean) => (isAdmin ? roundPrice(cp) : dealerPriceFromCp(cp))

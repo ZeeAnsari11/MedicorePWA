@@ -41,6 +41,7 @@ export function SsrPage() {
   const [search, setSearch] = useState('')
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [drill, setDrill] = useState<{ id: string; label: string } | null>(null)
+  const [reportMenu, setReportMenu] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
   const invalid = from > to
 
@@ -64,13 +65,20 @@ export function SsrPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">SSR</h1><p className="text-sm text-neutral-500">Secondary Sales Report: what was sold, by manufacturer, vendor and product.</p></div>
-        <div className="flex flex-wrap items-center gap-2">
-        <FilterToggle />
-        {can(record, 'ssr:export') && (
-          <>
-            {(['xlsx', 'csv', 'pdf'] as const).map((f) => <button key={f} className={btn} disabled={!report || invalid || !online} onClick={() => exp(f)}>{f === 'xlsx' ? 'Excel (.xlsx)' : f.toUpperCase()}</button>)}
-          </>
-        )}
+        <div className="relative flex flex-wrap items-center justify-end gap-2">
+          {can(record, 'ssr:export') && (
+            <>
+              <button className={btn} aria-haspopup="menu" aria-expanded={reportMenu} disabled={!report || invalid || !online} onClick={() => setReportMenu((o) => !o)}>Download Report</button>
+              {reportMenu && (
+                <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-44 rounded-lg border border-neutral-300 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+                  {(['xlsx', 'csv', 'pdf'] as const).map((f) => (
+                    <button key={f} role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800" onClick={() => { setReportMenu(false); exp(f) }}>{f === 'xlsx' ? 'Excel (.xlsx)' : f === 'csv' ? 'CSV' : 'PDF'}</button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          <FilterToggle />
         </div>
       </div>
       {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}
@@ -79,13 +87,13 @@ export function SsrPage() {
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Period">
         {presets.map((p) => <button key={p.key} aria-pressed={activePreset === p.key} className={`shrink-0 rounded-full border px-3 py-1 text-sm ${activePreset === p.key ? 'border-teal-700 bg-teal-700 text-white' : 'border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400'}`} onClick={() => { setFrom(p.from); setTo(p.to); setPage(1) }}>{p.label}</button>)}
       </div>
-      </FilterPanel>
       <div className="grid grid-cols-2 gap-2">
         <input className={inputCls} type="date" aria-label="From date" value={from} max={to} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value); setPage(1) }} />
         <input className={inputCls} type="date" aria-label="To date" value={to} min={from} onChange={(e) => { setTo(e.target.value); setPage(1) }} />
         {canPickBookers && <div className="col-span-2"><MultiSelect label="Order Booker" allLabel="All order bookers" selectAll={false} options={(bookers.data ?? []).map((o) => ({ value: o.id, label: o.name }))} value={salesmen} onChange={(v) => { setSalesmen(v); setPage(1) }} /></div>}
         <button className={`${btn} col-span-2`} disabled={!filtered} onClick={reset}>Clear filters</button>
       </div>
+      </FilterPanel>
 
       {invalid && <p role="alert" className="text-sm text-red-600">The From date must be on or before the To date.</p>}
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />

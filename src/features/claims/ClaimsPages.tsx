@@ -107,7 +107,6 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Period">
         {presets.map((p) => <button key={p.key} aria-pressed={activePreset === p.key} className={`shrink-0 rounded-full border px-3 py-1 text-sm ${activePreset === p.key ? 'border-teal-700 bg-teal-700 text-white' : 'border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400'}`} onClick={() => { setFrom(p.from); setTo(p.to) }}>{p.label}</button>)}
       </div>
-      </FilterPanel>
       <div className="grid grid-cols-2 gap-2">
         <input className={inputCls} type="date" aria-label="From date" value={from} max={to} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value) }} />
         <input className={inputCls} type="date" aria-label="To date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
@@ -116,6 +115,7 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
         <div className="col-span-2"><SearchSelect label="Product" value={productId || ALL} options={[{ value: ALL, label: 'All products' }, ...products.map((p) => ({ value: p.id, label: p.packing ? `${p.name} · ${p.packing}` : p.name }))]} onChange={(v) => setProductId(v === ALL ? '' : v)} placeholder="All products" /></div>
         <button className={`${btn} col-span-2`} disabled={!filtered} onClick={() => { setFrom(def.from); setTo(def.to); setManufacturerId(''); setProductId(''); setStatus('unclaimed') }}>Clear filters</button>
       </div>
+      </FilterPanel>
 
       {invalid && <p role="alert" className="text-sm text-red-600">The From date must be on or before the To date.</p>}
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />

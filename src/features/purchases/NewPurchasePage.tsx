@@ -247,7 +247,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
           <h1 className="text-xl font-semibold">{isEdit ? `Edit ${editPurchase!.purchaseNumber}` : 'New Purchase'}</h1>
           <p className="text-sm text-neutral-500">{isEdit ? `${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} · unpaid purchases can be edited until a payment or return exists` : branchId ? `Receiving into ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Receiving stock'}</p>
         </div>
-        <Link className={btn} to="/purchases">{isEdit ? 'Cancel' : 'Back'}</Link>
+        <Link className={btn} to="/purchases">{isEdit ? 'Cancel' : 'Back to Purchases'}</Link>
       </div>
       {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{isEdit ? 'You are offline. Changing a purchase moves stock at once, so it needs a connection; you can still prepare the lines.' : 'You are offline. The purchase is saved on this device and received when you are back online.'}</p>}
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
@@ -279,6 +279,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
           <select className={inputCls} aria-label="Rate basis" value={rateBasis} onChange={(e) => setRateBasis(e.target.value as 'TP' | 'CP')} disabled={lines.length > 0 && !isEdit}>
             <option value="TP">TP (trade price)</option><option value="CP">CP (cost price)</option>
           </select>
+          {lines.length > 0 && !isEdit && <span className="block text-xs text-neutral-500">Remove the lines to change it.</span>}
         </label>
       </div>
 
@@ -303,7 +304,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
             {err('quantity') && <span className="text-xs text-red-600">{errors.quantity}</span>}
           </label>
           <label className="block text-sm">Bonus
-            <input className={inputCls} type="number" inputMode="numeric" min={0} value={draft.bonusQuantity} onChange={(e) => set({ bonusQuantity: e.target.value })} />
+            <input className={inputCls} type="number" inputMode="numeric" min={0} title="Free units from the vendor: added to stock, not paid for" value={draft.bonusQuantity} onChange={(e) => set({ bonusQuantity: e.target.value })} />
           </label>
           <label className="block text-sm">Rate ({rateBasis})
             <input className={inputCls} type="number" inputMode="decimal" min={0} value={draft.purchasePrice} onChange={(e) => set({ purchasePrice: e.target.value })} aria-invalid={!!err('purchasePrice')} />
@@ -348,6 +349,19 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         </ul>
       )}
 
+      <p className="text-xs text-neutral-500">Press Enter in Tax % to add the line, Esc to clear the entry row.</p>
+      {advOffered && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-600/40 bg-teal-50 p-3 text-sm dark:bg-teal-900/20">
+          <p>
+            You have already paid this vendor <b className="tabular-nums">{money(advBalance)}</b> in advance.
+            {applyAdvance
+              ? <> <b className="tabular-nums">{money(advOffer)}</b> will be paid from it{advBalance - advOffer > 0.005 && <> and <b className="tabular-nums">{money(advBalance - advOffer)}</b> stays as advance</>}.</>
+              : <> Do you want to adjust it in this purchase?</>}
+          </p>
+          <button className={applyAdvance ? btn : btnPrimary} onClick={() => setChoice({ vendor: vendorId, apply: !applyAdvance, declined: false })}>{applyAdvance ? "Don't apply" : 'Apply advance'}</button>
+        </div>
+      )}
+
       <div className={`${cardCls} space-y-2`}>
         {!isEdit && <div className="grid grid-cols-2 gap-2">
           <label className="block text-sm">Payment status
@@ -359,7 +373,6 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
             <input className={inputCls} type="number" inputMode="decimal" min={0} readOnly={status !== 'PARTIAL'} value={amountPaid} onChange={(e) => setPartialAmount(e.target.value)} />
           </label>
         </div>}
-        {advOffered && <p className="text-xs text-neutral-500">{vendorOptions.find((v) => v.value === vendorId)?.label} has an advance of {money(advBalance)}; you are asked about using it when you receive.</p>}
         <div className="flex items-center justify-between">
           <p className="text-sm">Grand total <b className="tabular-nums">{money(grandTotal)}</b></p>
           <button className={btnPrimary} disabled={saving || (isEdit && !online) || lines.length === 0 || !branchId} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Receiving…') : isEdit ? 'Save changes' : 'Receive purchase'}</button>
@@ -376,8 +389,8 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         </Modal>
       )}
       {pendingVendor && (
-        <Modal title="Change vendor?" onClose={() => setPendingVendor(null)} footer={<><button className={btn} onClick={() => setPendingVendor(null)}>Keep vendor</button><button className={btnPrimary} onClick={() => { setVendorId(pendingVendor); setLines([]); clearEntry(); setPendingVendor(null) }}>Change vendor</button></>}>
-          <p className="text-sm">The lines you added are only for the current vendor. Changing the vendor clears them.</p>
+        <Modal title="Change vendor?" onClose={() => setPendingVendor(null)} footer={<><button className={btn} onClick={() => setPendingVendor(null)}>Keep current vendor</button><button className={btnPrimary} onClick={() => { setVendorId(pendingVendor); setLines([]); clearEntry(); setPendingVendor(null) }}>Change vendor</button></>}>
+          <p className="text-sm">Changing the vendor will clear all line items you have added.</p>
         </Modal>
       )}
       {priceRows && (

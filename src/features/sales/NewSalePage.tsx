@@ -72,7 +72,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
   const bookers = useApiQuery<OrderBooker[]>(canPickBooker && branchId ? '/sales/order-bookers' : null, { branchId })
   const pendingCustomers = usePendingOps('customers', 'customers.create')
 
-  const [customerId, setCustomerId] = useState(editSale?.customerId ?? '') // '' = walk-in
+  const [customerId, setCustomerId] = useState(editSale?.customerId ?? '') // '' = not chosen yet; an order always names a customer (the Walk-in Customer for a walk-in)
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [detailsCollapsed, setDetailsCollapsed] = useState(false)
   const [status, setStatus] = useState<PaymentStatus>('UNPAID')
@@ -113,6 +113,8 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
   // The invoice total is a whole amount (1,012.2 becomes 1,012); the lines keep their decimals.
   const grandTotal = Math.round(lines.reduce((s, l) => s + lineTotal(l), 0))
   // Paid = the whole total, Unpaid = nothing; only Partial takes a typed amount (as the web form does).
+  const walkIn = !isEdit && !!(customers.data ?? []).find((c) => c.id === customerId)?.isWalkIn
+  useEffect(() => { if (walkIn && status !== 'PAID') setStatus('PAID') }, [walkIn, status])
   const amountPaid = status === 'PAID' ? wholeAmount(grandTotal) : status === 'UNPAID' ? '0' : partialAmount
 
   // The customer's unspent advance can pay this invoice (online only; the server decides how much).
@@ -178,7 +180,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
   }
 
   const submit = async (apply?: boolean) => {
-    if (!branchId || lines.length === 0 || saving) return
+    if (!branchId || !customerId || lines.length === 0 || saving) return
     setSaving(true)
     setError(null)
     // Challan lines are not sent as lines: the server adds them from their challans without taking the stock again.
@@ -370,7 +372,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
           {isEdit && isAdmin(record) && <p className="col-span-2 text-sm text-neutral-500">Unpaid invoice: payment is recorded separately after saving.</p>}
           {isAdmin(record) && !isEdit && <>
           <label className="block text-sm">Payment status
-            <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
+            <select className={inputCls} value={status} disabled={walkIn} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
               <option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option>
             </select>
           </label>
@@ -394,7 +396,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
         {!isEdit && can(record, 'delivery_challan:create') && (
           <button className={btn} disabled={saving || !online || !branchId || !customerId || !!pendingCustomerOp || newLines.length === 0} title={!customerId ? 'Choose a customer first' : !online ? 'Needs a connection' : undefined} onClick={() => setChallanPrompt(true)}>Delivery Challan</button>
         )}
-        <button className={btnPrimary} disabled={saving || (isEdit && !online) || !branchId || lines.length === 0} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Selling…') : isEdit ? 'Save Changes' : 'Complete Sale'}</button>
+        <button className={btnPrimary} disabled={saving || (isEdit && !online) || !branchId || !customerId || lines.length === 0} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Selling…') : isEdit ? 'Save Changes' : 'Complete Sale'}</button>
       </div>
 
       {challanPrompt && (

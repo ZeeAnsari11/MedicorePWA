@@ -1,5 +1,7 @@
 /** Response shapes of the existing endpoints (packages/shared-types `Customer`, `Branch`, location types). */
 export type CustomerRow = {
+  /** The branch's walk-in customer: always pays in full. */
+  isWalkIn?: boolean
   id: string
   tenantId?: string
   branchId?: string

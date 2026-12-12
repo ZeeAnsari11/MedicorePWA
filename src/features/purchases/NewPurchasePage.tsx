@@ -133,7 +133,8 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
       purchasePrice: Number(draft.purchasePrice),
       // There is no separate sale price any more: the batch's selling price is the rate (TP) entered.
       sellingPrice: Number(draft.purchasePrice),
-      discountPercent: draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
+      // A TP-rate line with no Disc % carries the branch's percentage: it comes off the total as well as making the CP.
+      discountPercent: rateBasis === 'TP' ? (cpPct > 0 ? cpPct : undefined) : draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
       taxPercent: draft.taxPercent === '' ? undefined : Number(draft.taxPercent),
     }
     // The edited line keeps what ties it to its current batch (unless the product itself changed).
@@ -319,7 +320,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
             <input className={inputCls} type="number" inputMode="decimal" min={0} max={100} value={draft.taxPercent} onChange={(e) => set({ taxPercent: e.target.value })} />
             {err('taxPercent') && <span className="text-xs text-red-600">{errors.taxPercent}</span>}
           </label>
-          <p className="self-end text-sm tabular-nums">Line total <b>{money(lineTotal({ quantity: Number(draft.quantity) || 0, purchasePrice: Number(draft.purchasePrice) || 0, discountPercent: Number(draft.discountPercent) || 0, taxPercent: Number(draft.taxPercent) || 0 }))}</b></p>
+          <p className="self-end text-sm tabular-nums">Line total <b>{money(lineTotal({ quantity: Number(draft.quantity) || 0, purchasePrice: Number(draft.purchasePrice) || 0, discountPercent: rateBasis === 'TP' ? cpPct : Number(draft.discountPercent) || 0, taxPercent: Number(draft.taxPercent) || 0 }))}</b></p>
         </div>
         <div className="flex gap-2">
           <button className={btnPrimary} disabled={!vendorId} onClick={() => commit()}>{editingKey ? 'Update line' : 'Add line'}</button>

@@ -1,4 +1,4 @@
-import { roundMoney } from '@/lib/money'
+import { roundMoney, wholeAmount } from '@/lib/money'
 import { useDialogDraft } from '@/lib/form-draft'
 import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useMemo, useRef, useState } from 'react'
@@ -29,7 +29,7 @@ import {
 type Pending = { kind: 'create' | 'update' | 'delete'; opId: string; status: OutboxOp['status']; error?: string }
 type Item = { row: CustomerRow; pending?: Pending }
 
-const money = (n?: number) => (typeof n === 'number' ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—')
+const money = (n?: number) => (typeof n === 'number' ? wholeAmount(n) : '—')
 const bodyOf = (op: OutboxOp) => ((op.payload as QueuedPayload).request.body ?? {}) as Record<string, unknown>
 
 /** Customers screen: same fields, rules and permissions as the web app; works from saved data offline. */
@@ -38,8 +38,13 @@ export default function CustomersPage() {
   const online = useOnline()
   const engine = useSyncEngine()
   const db = authStore.db()
-  const customers = useApiQuery<CustomerRow[]>('/customers')
+  // Balances as they stood at the end of this day (empty: today), like the web.
+  const [asOf, setAsOf] = useState('')
+  const customers = useApiQuery<CustomerRow[]>('/customers', asOf ? { asOf } : undefined)
   const [search, setSearch] = useState('')
+  // Ticked customers: the report carries only these (none ticked means every customer shown).
+  const [ticked, setTicked] = useState<Set<string>>(new Set())
+  const toggleTick = (id: string) => setTicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const [cityFilter, setCityFilter] = useState<string[]>([])
   const [territoryFilter, setTerritoryFilter] = useState<string[]>([])
   const locCities = useApiQuery<CityRow[]>('/locations/cities')
@@ -74,7 +79,7 @@ export default function CustomersPage() {
     const q = search.trim().toLowerCase()
     return [...out.values()]
       .filter((i) => (cityFilter.length === 0 || cityFilter.includes(i.row.city?.trim() ?? '')) && (territoryFilter.length === 0 || territoryFilter.includes(i.row.territory?.trim() ?? '')))
-      .filter((i) => !q || i.row.name.toLowerCase().includes(q) || (i.row.phone ?? '').toLowerCase().includes(q) || (i.row.code ?? '').toLowerCase().includes(q))
+      .filter((i) => !q || [i.row.name, i.row.code, i.row.phone, i.row.address, i.row.city, i.row.territory, i.row.customerNumber].some((v) => v && String(v).toLowerCase().includes(q)))
       .sort((a, b) => a.row.name.localeCompare(b.row.name))
   }, [customers.data, ops, search, cityFilter, territoryFilter])
 
@@ -83,6 +88,14 @@ export default function CustomersPage() {
     [...new Set([...listed, ...(customers.data ?? []).map((c) => used(c)?.trim() ?? '').filter(Boolean)])].sort((a, b) => a.localeCompare(b)).map((v) => ({ value: v, label: v }))
   const cityOptions = useMemo(() => placeOptions((locCities.data ?? []).filter((c) => c.isActive !== false).map((c) => c.name), (c) => c.city), [customers.data, locCities.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const territoryOptions = useMemo(() => placeOptions((locTerritories.data ?? []).filter((t) => t.isActive !== false).map((t) => t.name), (c) => c.territory), [customers.data, locTerritories.data]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const reportItems = ticked.size > 0 ? items.filter((i) => ticked.has(i.row.id)) : items
+  const boxes: [string, string][] = [
+    ['Customers', String(items.length)],
+    ['Total sold', wholeAmount(items.reduce((n, i) => n + (i.row.totalSold ?? 0), 0))],
+    ['Received', wholeAmount(items.reduce((n, i) => n + (i.row.totalReceived ?? 0), 0))],
+    ['Receivable', wholeAmount(items.reduce((n, i) => n + Math.max(i.row.outstandingBalance ?? 0, 0), 0))],
+  ]
 
   if (!db || !record) return <ErrorState title="No account is open" />
   const canCreate = can(record, 'customers:create')
@@ -117,18 +130,22 @@ export default function CustomersPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Customers</h1><p className="text-sm text-neutral-500">Customer records and outstanding balances</p></div>
         <div className="flex flex-wrap justify-end gap-2">
-          <ReportButton title="Customers" totalColumns={['Outstanding']}
-            rows={items.map(({ row: c }) => ({ Name: c.name, Code: c.code ?? '', Phone: c.phone ?? '', Territory: c.territory ?? '', City: c.city ?? '', Address: c.address ?? '', Type: c.isDealer ? 'Dealer' : 'Retail', Outstanding: roundMoney(c.outstandingBalance ?? 0).toLocaleString('en-US') }))} />
+          <ReportButton title="Customers" subtitle={asOf ? `As of ${asOf.split('-').reverse().join('/')}` : undefined} totalColumns={['Outstanding']}
+            rows={reportItems.map(({ row: c }) => ({ Name: c.name, Code: c.code ?? '', Phone: c.phone ?? '', Territory: c.territory ?? '', City: c.city ?? '', Address: c.address ?? '', Outstanding: roundMoney(c.outstandingBalance ?? 0).toLocaleString('en-US') }))} />
           {canCreate && <button className={btnPrimary} onClick={() => setForm({ editing: null })}>New Customer</button>}
           <FilterToggle />
         </div>
       </div>
       <input className={inputCls} type="search" aria-label="Search customers" placeholder="Search customers..." value={search} onChange={(e) => setSearch(e.target.value)} />
-      <FilterPanel activeCount={(cityFilter.length > 0 ? 1 : 0) + (territoryFilter.length > 0 ? 1 : 0)}>
+      <FilterPanel activeCount={(cityFilter.length > 0 ? 1 : 0) + (territoryFilter.length > 0 ? 1 : 0) + (asOf ? 1 : 0)}>
         <MultiSelect label="City" allLabel="All cities" selectAll={false} options={cityOptions} value={cityFilter} onChange={setCityFilter} />
         <MultiSelect label="Territory" allLabel="All territories" selectAll={false} options={territoryOptions} value={territoryFilter} onChange={setTerritoryFilter} />
-        <button className={btn} disabled={cityFilter.length === 0 && territoryFilter.length === 0} onClick={() => { setCityFilter([]); setTerritoryFilter([]) }}>Clear filters</button>
+        <label className="block text-sm">Balance as of<input className={inputCls} type="date" aria-label="Balance as of date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>
+        <button className={btn} disabled={cityFilter.length === 0 && territoryFilter.length === 0 && !asOf} onClick={() => { setCityFilter([]); setTerritoryFilter([]); setAsOf('') }}>Clear filters</button>
       </FilterPanel>
+      <dl className="grid grid-cols-2 gap-2 text-center text-sm" data-testid="customers-summary">
+        {boxes.map(([k, v]) => <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>)}
+      </dl>
       <DataNotice fromCache={customers.fromCache} cachedAt={customers.cachedAt} />
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
 
@@ -144,9 +161,11 @@ export default function CustomersPage() {
             <li key={it.row.id} className={`${cardCls} ${it.pending?.kind === 'delete' ? 'opacity-60' : ''}`} data-testid={`customer-${it.row.id}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium">{it.row.name} <span className="ml-1 rounded bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">{it.row.isDealer ? 'Dealer' : 'Retail'}</span></p>
+                  <p className="flex items-center gap-2 font-medium"><input type="checkbox" className="size-5 shrink-0" aria-label={`Include ${it.row.name} in the report`} checked={ticked.has(it.row.id)} onChange={() => toggleTick(it.row.id)} />{it.row.name}</p>
                   <p className="text-neutral-500">{[it.row.code, it.row.city, it.row.territory].filter(Boolean).join(' · ')}</p>
                   {it.row.phone && <p className="text-neutral-500">{it.row.phone}</p>}
+                  {it.row.address && <p className="text-neutral-500">{it.row.address}</p>}
+                  {it.row.branchId && <p className="text-neutral-500">{record.branches.find((b) => b.id === it.row.branchId)?.name ?? ''}</p>}
                   <p className="text-neutral-500">Balance {money(it.row.outstandingBalance)}</p>
                 </div>
                 {it.pending && <PendingBadge p={it.pending} />}
@@ -216,7 +235,7 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
   const e0 = editing?.row
   const [v, setV] = useState<CustomerForm>({
     name: e0?.name ?? '', phone: e0?.phone ?? '', address: e0?.address ?? '', code: e0?.code ?? '',
-    ntn: e0?.ntn ?? '', licenseNumber: e0?.licenseNumber ?? '', licenseExpiry: e0?.licenseExpiry ? e0.licenseExpiry.slice(0, 10) : '', showOutstandingOnInvoice: e0?.showOutstandingOnInvoice,
+    ntn: e0?.ntn ?? '', licenseNumber: e0?.licenseNumber ?? '', licenseExpiry: e0?.licenseExpiry ? e0.licenseExpiry.slice(0, 10) : '', showOutstandingOnInvoice: e0?.showOutstandingOnInvoice, showRemarksOnInvoice: e0?.showRemarksOnInvoice,
     territory: e0?.territory ?? '', city: e0?.city ?? '', isDealer: !!e0?.isDealer,
     branchId: e0?.branchId ?? (admin ? '' : (record?.branchId ?? '')),
   })
@@ -234,6 +253,8 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
   // A new customer starts with the branch's "Show previous balance on customer invoice" switch (on unless it was turned off).
   const branchShows = (id?: string) => (branches.data ?? []).find((b) => b.id === id)?.showPreviousBalance ?? true
   const showOnInvoice = v.showOutstandingOnInvoice ?? branchShows(v.branchId || e0?.branchId)
+  // ...and the branch's "Show Remarks on Sales Invoice" switch (on unless it was turned off).
+  const showRemarks = v.showRemarksOnInvoice ?? (branches.data ?? []).find((b) => b.id === (v.branchId || e0?.branchId))?.showInvoiceRemarks ?? true
   const branchCities = (cities.data ?? []).filter((c) => c.isActive && (!c.branchId || c.branchId === v.branchId))
   const cityRow = branchCities.find((c) => c.name === v.city)
   const cityTerritories = (territories.data ?? []).filter((t) => t.isActive && cityRow && t.cityId === cityRow.id)
@@ -268,13 +289,13 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
     setFailure(null)
     try {
       if (creating) {
-        const body: CustomerCreateBody = { name: v.name.trim(), branchId: v.branchId, phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, ntn: v.ntn?.trim() || undefined, licenseNumber: v.licenseNumber?.trim() || undefined, licenseExpiry: v.licenseExpiry || undefined, showOutstandingOnInvoice: showOnInvoice, territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer, clientOpId: opId.current }
+        const body: CustomerCreateBody = { name: v.name.trim(), branchId: v.branchId, phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, ntn: v.ntn?.trim() || undefined, licenseNumber: v.licenseNumber?.trim() || undefined, licenseExpiry: v.licenseExpiry || undefined, showOutstandingOnInvoice: showOnInvoice, ...(v.showRemarksOnInvoice !== undefined && { showRemarksOnInvoice: v.showRemarksOnInvoice }), territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer, clientOpId: opId.current }
         await performWrite({ label: `Add customer ${body.name}`, type: 'customers.create', entity: 'customers', clientId: opId.current, replaySafe: true, request: { method: 'POST', path: '/customers', body, idFrom: 'id' } })
       } else if (editing!.pending?.kind === 'create') {
         // Not on the server yet: change the queued request itself (the "edit an unsynced change" rule).
         const op = (await authStore.db()!.outbox.get(editing!.pending.opId))!
         const p = op.payload as QueuedPayload
-        const body = { ...(p.request.body as object), name: v.name.trim(), phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, ntn: v.ntn?.trim() || undefined, licenseNumber: v.licenseNumber?.trim() || undefined, licenseExpiry: v.licenseExpiry || undefined, showOutstandingOnInvoice: showOnInvoice, territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer }
+        const body = { ...(p.request.body as object), name: v.name.trim(), phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, ntn: v.ntn?.trim() || undefined, licenseNumber: v.licenseNumber?.trim() || undefined, licenseExpiry: v.licenseExpiry || undefined, showOutstandingOnInvoice: showOnInvoice, ...(v.showRemarksOnInvoice !== undefined && { showRemarksOnInvoice: v.showRemarksOnInvoice }), territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer }
         await engine!.editOp(op.opId, { payload: { ...p, label: `Add customer ${v.name.trim()}`, request: { ...p.request, body } } })
       } else {
         const patch = changedFields(editing!.row, v)
@@ -348,8 +369,8 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
         </div>
       )}
       {/* Not asked for when a customer is created (a new customer is retail); an existing customer can still be marked a dealer. */}
-      {!creating && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.isDealer} onChange={(e) => set('isDealer', e.target.checked)} /> Dealer (gets wholesale pricing)</label>}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showOnInvoice} onChange={(e) => set('showOutstandingOnInvoice', e.target.checked)} /> Show outstanding balance on invoice</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showRemarks} onChange={(e) => set('showRemarksOnInvoice', e.target.checked)} /> Show remarks, notes and stamp on invoice</label>
       {failure && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{failure}</p>}
     </Modal>
   )

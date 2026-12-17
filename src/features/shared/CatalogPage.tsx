@@ -1,3 +1,4 @@
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
@@ -29,6 +30,16 @@ export type CatalogConfig<T extends Row> = {
   updateKey: string
   removeKey?: string
   searchText: (r: T) => string
+  /** Text the search box matches when it covers more than `searchText` (which also orders the list). */
+  searchFields?: (r: T) => string
+  /** Label of a "balances as of" date that re-reads the list as it stood on that day (the web's vendors screen). */
+  asOfLabel?: string
+  /** A tick box on every row: the report then carries only the ticked rows (none ticked: all shown). */
+  selectable?: boolean
+  /** Summary boxes over the rows shown. */
+  summary?: (rows: T[]) => [string, string][]
+  /** Columns the report adds up in a total row. */
+  reportTotalColumns?: string[]
   /** Web shows a branch's rows (and, for manufacturers, hides branch-less ones) when a branch is selected. */
   matchesBranch?: (r: T, branch: string) => boolean
   card: (r: T) => ReactNode
@@ -51,7 +62,9 @@ export type CatalogConfig<T extends Row> = {
 export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
   const { record } = useAuth()
   const online = useOnline()
-  const q = useApiQuery<T[]>(cfg.listPath)
+  const [asOf, setAsOf] = useState('')
+  const [ticked, setTicked] = useState<Set<string>>(new Set())
+  const q = useApiQuery<T[]>(cfg.listPath, asOf ? { asOf } : undefined)
   const branch = useBranchScope()
   const [search, setSearch] = useState('')
   const [dialog, setDialog] = useState<{ row?: T } | null>(null)
@@ -61,7 +74,7 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
   const rows = useMemo(() => {
     const s = search.trim().toLowerCase()
     return (q.data ?? [])
-      .filter((r) => (!branch || !cfg.matchesBranch || cfg.matchesBranch(r, branch)) && (!s || cfg.searchText(r).toLowerCase().includes(s)))
+      .filter((r) => (!branch || !cfg.matchesBranch || cfg.matchesBranch(r, branch)) && (!s || (cfg.searchFields ?? cfg.searchText)(r).toLowerCase().includes(s)))
       .sort((a, b) => cfg.searchText(a).localeCompare(cfg.searchText(b)))
   }, [q.data, search, branch, cfg])
 
@@ -98,11 +111,23 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
           <p className="text-sm text-neutral-500">{cfg.subtitle}</p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          {cfg.report && <ReportButton title={cfg.title} rows={cfg.report(rows)} />}
+          {cfg.report && <ReportButton title={cfg.title} subtitle={asOf ? `As of ${asOf.split('-').reverse().join('/')}` : undefined} totalColumns={cfg.reportTotalColumns} rows={cfg.report(ticked.size > 0 ? rows.filter((r) => ticked.has(r.id)) : rows)} />}
           {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>{cfg.newLabel ?? `New ${cfg.noun}`}</button>}
+          {cfg.asOfLabel && <FilterToggle />}
         </div>
       </div>
       <input className={inputCls} type="search" aria-label={`Search ${cfg.title.toLowerCase()}`} placeholder={`Search ${cfg.title.toLowerCase()}...`} value={search} onChange={(e) => setSearch(e.target.value)} />
+      {cfg.asOfLabel && (
+        <FilterPanel activeCount={asOf ? 1 : 0}>
+          <label className="block text-sm">{cfg.asOfLabel}<input className={inputCls} type="date" aria-label={cfg.asOfLabel} value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>
+          <button className={btn} disabled={!asOf} onClick={() => setAsOf('')}>Clear filters</button>
+        </FilterPanel>
+      )}
+      {cfg.summary && (
+        <dl className="grid grid-cols-2 gap-2 text-center text-sm" data-testid={`${cfg.noun}-summary`}>
+          {cfg.summary(rows).map(([k, v]) => <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>)}
+        </dl>
+      )}
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">Changes here need a connection.</p>}
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
@@ -120,7 +145,10 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
           {rows.map((r) => (
             <li key={r.id} className={`${cardCls} ${r.isActive === false ? 'opacity-60' : ''}`} data-testid={`${cfg.noun}-${r.id}`}>
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">{cfg.card(r)}</div>
+                <div className="flex min-w-0 items-start gap-2">
+                  {cfg.selectable && <input type="checkbox" className="mt-0.5 size-5 shrink-0" aria-label={`Include ${cfg.searchText(r)} in the report`} checked={ticked.has(r.id)} onChange={() => setTicked((p) => { const n = new Set(p); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n })} />}
+                  <div className="min-w-0">{cfg.card(r)}</div>
+                </div>
                 {r.isActive !== undefined && (
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${r.isActive ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'}`}>{r.isActive ? 'Active' : 'Inactive'}</span>
                 )}

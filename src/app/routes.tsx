@@ -33,6 +33,9 @@ import EditPurchasePage from '@/features/purchases/EditPurchasePage'
 import NewPurchasePage from '@/features/purchases/NewPurchasePage'
 import PurchasesPage from '@/features/purchases/PurchasesPage'
 import EditSalePage from '@/features/sales/EditSalePage'
+import EditPendingOrderPage from '@/features/sales/EditPendingOrderPage'
+import EditQueuedOrderPage from '@/features/sales/EditQueuedOrderPage'
+import PendingOrdersPage from '@/features/sales/PendingOrdersPage'
 import NewSalePage from '@/features/sales/NewSalePage'
 import SalesPage from '@/features/sales/SalesPage'
 import VendorsPage from '@/features/vendors/VendorsPage'
@@ -70,6 +73,9 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomeRoute /> },
       { path: 'sales', element: guarded(['sales:read'], <SalesPage />) },
       { path: 'sales/new', element: guarded(['sales:create'], <NewSalePage />) },
+      { path: 'sales/pending-orders', element: guarded(['pending_orders:read'], <PendingOrdersPage />) },
+      { path: 'sales/pending-orders/queued/:opId', element: guarded(['pending_orders:read'], <EditQueuedOrderPage />) },
+      { path: 'sales/pending-orders/:id', element: guarded(['pending_orders:read'], <EditPendingOrderPage />) },
       { path: 'sales/:id/edit', element: guarded(['sales:edit_return'], <EditSalePage />) },
       { path: 'purchases', element: guarded(['purchases:read'], <PurchasesPage />) },
       { path: 'purchases/new', element: guarded(['purchases:create'], <NewPurchasePage />) },

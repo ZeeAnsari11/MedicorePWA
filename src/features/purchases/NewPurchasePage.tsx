@@ -234,7 +234,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
       if (lines.some(isBatchMove)) return setPendingMove(true)
       return void saveEdit()
     }
-    const rows = buildPriceRows(lines, activeLinks, new Map(scoped.map((p) => [p.id, p.name])))
+    const rows = buildPriceRows(lines, products.data ?? [], rateBasis, branchPct)
     if (rows.length > 0) return setPriceRows(rows)
     void submit()
   }
@@ -357,7 +357,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
           <p>
             You have already paid this vendor <b className="tabular-nums">{wholeAmount(advBalance)}</b> in advance.
             {applyAdvance
-              ? <> <b className="tabular-nums">{wholeAmount(advOffer)}</b> will be paid from it{advBalance - advOffer > 0.005 && <> and <b className="tabular-nums">{wholeAmount(advBalance - advOffer)}</b> stays as advance</>}.</>
+              ? <> <b className="tabular-nums">{wholeAmount(advOffer)}</b> will be paid from it{advBalance - advOffer > 0.005 && <> and <b className="tabular-nums">{moneyAmount(advBalance - advOffer)}</b> stays as advance</>}.</>
               : <> Do you want to adjust it in this purchase?</>}
           </p>
           <button className={applyAdvance ? btn : btnPrimary} onClick={() => setChoice({ vendor: vendorId, apply: !applyAdvance, declined: false })}>{applyAdvance ? "Don't apply" : 'Apply advance'}</button>
@@ -396,15 +396,16 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         </Modal>
       )}
       {priceRows && (
-        <Modal title="Purchase price decreased" onClose={() => setPriceRows(null)} footer={<>
+        <Modal title="Product prices will change" onClose={() => setPriceRows(null)} footer={<>
           <button className={btn} disabled={saving} onClick={() => setPriceRows(null)}>Cancel</button>
-          <button className={btn} disabled={saving} onClick={() => { const u = priceRows.map((r) => ({ productId: r.productId, updatePrices: false })); setPriceRows(null); void submit(u) }}>Save without updating prices</button>
-          <button className={btnPrimary} disabled={saving} onClick={() => { const u = priceRows.map((r) => ({ productId: r.productId, updatePrices: true })); setPriceRows(null); void submit(u) }}>Approve &amp; save</button>
+          <button className={btn} disabled={saving} onClick={() => { const u = priceRows.map((r) => ({ productId: r.productId, updatePrices: false })); setPriceRows(null); void submit(u) }}>Keep current prices</button>
+          <button className={btnPrimary} disabled={saving} onClick={() => { const u = priceRows.map((r) => ({ productId: r.productId, updatePrices: true })); setPriceRows(null); void submit(u) }}>Update prices &amp; save</button>
         </>}>
           {priceRows.map((r) => (
             <div key={r.productId} className="space-y-1 rounded border border-neutral-300 p-3 text-sm dark:border-neutral-700">
               <p className="font-medium">{r.name}</p>
-              <p className="text-neutral-500">Vendor price: {r.oldPrice} → {r.newPrice}</p>
+              {Math.abs(r.oldCp - r.newCp) > 0.005 && <p className="text-neutral-500">CP: {r.oldCp} → {r.newCp}</p>}
+              {Math.abs(r.oldTp - r.newTp) > 0.005 && <p className="text-neutral-500">TP: {r.oldTp} → {r.newTp}</p>}
             </div>
           ))}
         </Modal>
@@ -423,7 +424,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
           <button className={btn} onClick={() => { const p = advancePrompt; setAdvancePrompt(null); setChoice({ vendor: vendorId, apply: false, declined: true }); void submit(p.priceUpdates, false) }}>No, pay normally</button>
           <button className={btnPrimary} onClick={() => { const p = advancePrompt; setAdvancePrompt(null); setChoice({ vendor: vendorId, apply: true, declined: false }); void submit(p.priceUpdates, true) }}>Use {wholeAmount(advOffer)} advance</button>
         </>}>
-          <p className="text-sm">This vendor has an unspent advance of {wholeAmount(advBalance)}. Use {wholeAmount(advOffer)} of it to pay this purchase first? Whatever is left follows the payment fields above.</p>
+          <p className="text-sm">This vendor has an unspent advance of {moneyAmount(advBalance)}. Use {moneyAmount(advOffer)} of it to pay this purchase first? Whatever is left follows the payment fields above.</p>
         </Modal>
       )}
     </section>

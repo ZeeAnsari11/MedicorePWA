@@ -40,7 +40,7 @@ export function roleUpdate(role: Role, v: { name: string; description: string; a
 }
 
 /* ---------- users ---------- */
-export type UserValues = { username: string; fullName: string; phone: string; city: string; address: string; tenantRole: TenantRole; roleId: string | null; branchId: string }
+export type UserValues = { username: string; fullName: string; phone: string; city: string; address: string; password: string; tenantRole: TenantRole; roleId: string | null; branchId: string }
 export function userProblems(v: UserValues, mode: 'create' | 'edit'): Partial<Record<keyof UserValues, string>> {
   const e: Partial<Record<keyof UserValues, string>> = {}
   if (!v.branchId) e.branchId = 'Branch is required'
@@ -49,6 +49,7 @@ export function userProblems(v: UserValues, mode: 'create' | 'edit'): Partial<Re
     else if (v.username.length < 3) e.username = 'Username must be at least 3 characters'
     else if (!/^[a-zA-Z0-9._-]+$/.test(v.username)) e.username = 'Only letters, numbers, dots, dashes and underscores'
   }
+  if (mode === 'create' && v.password.trim() && v.password.trim().length < 6) e.password = 'Password must be at least 6 characters'
   if (!v.fullName) e.fullName = 'Full name is required'
   else if (v.fullName.length < 2) e.fullName = 'Name must be at least 2 characters'
   if (!v.city.trim()) e.city = 'City is required'
@@ -59,7 +60,7 @@ export function userProblems(v: UserValues, mode: 'create' | 'edit'): Partial<Re
 export const effectiveRoleId = (v: Pick<UserValues, 'tenantRole' | 'roleId'>) => (v.tenantRole === 'TENANT_SUPER_ADMIN' ? null : v.roleId)
 
 export function userCreateBody(v: UserValues) {
-  return { username: v.username, fullName: v.fullName, phone: v.phone || undefined, city: v.city.trim(), address: v.address.trim(), tenantRole: v.tenantRole, roleId: effectiveRoleId(v) || undefined, branchId: v.branchId }
+  return { username: v.username, fullName: v.fullName, phone: v.phone || undefined, city: v.city.trim(), address: v.address.trim(), tenantRole: v.tenantRole, roleId: effectiveRoleId(v) || undefined, branchId: v.branchId, password: v.password.trim() || undefined }
 }
 export function userUpdateBody(user: AdminUser, v: UserValues) {
   const dto: Record<string, unknown> = {}

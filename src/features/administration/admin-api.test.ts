@@ -23,13 +23,20 @@ describe('roles and users (same rules as the web app)', () => {
     expect(roleUpdate(role, { name: 'Boss', description: 'x', allowedModules: [] })).toEqual({ name: 'Boss', description: 'x', allowedModules: [] })
   })
 
-  const v: UserValues = { username: 'ali.hamza', fullName: 'Ali Hamza', phone: '', city: 'Lahore', address: 'Street 1', tenantRole: 'TENANT_USER', roleId: 'r1', branchId: 'b1' }
+  const v: UserValues = { username: 'ali.hamza', fullName: 'Ali Hamza', phone: '', city: 'Lahore', address: 'Street 1', password: '', tenantRole: 'TENANT_USER', roleId: 'r1', branchId: 'b1' }
   it('validates a user form', () => {
     expect(userProblems(v, 'create')).toEqual({})
     expect(userProblems({ ...v, username: 'a b' }, 'create').username).toMatch(/Only letters/)
     expect(userProblems({ ...v, username: 'ab' }, 'create').username).toMatch(/at least 3/)
     expect(userProblems({ ...v, username: '' }, 'edit')).toEqual({})
     expect(userProblems({ ...v, city: ' ', address: '', branchId: '', fullName: '' }, 'edit')).toEqual({ city: 'City is required', address: 'Address is required', branchId: 'Branch is required', fullName: 'Full name is required' })
+  })
+  it('a typed password needs 6 characters; left blank the server generates one', () => {
+    expect(userProblems({ ...v, password: '12345' }, 'create').password).toMatch(/at least 6/)
+    expect(userProblems({ ...v, password: 'secret1' }, 'create')).toEqual({})
+    expect(userProblems({ ...v, password: '123' }, 'edit')).toEqual({})
+    expect(userCreateBody(v).password).toBeUndefined()
+    expect(userCreateBody({ ...v, password: ' secret1 ' }).password).toBe('secret1')
   })
   it('an admin has no role', () => {
     expect(effectiveRoleId({ tenantRole: 'TENANT_SUPER_ADMIN', roleId: 'r1' })).toBeNull()

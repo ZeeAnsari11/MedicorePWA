@@ -1,6 +1,6 @@
 export type Cell = string | number | null | undefined
 export type ReportRow = Record<string, Cell>
-export type ReportHeader = { business: string; period: string; branch: string; info: string[]; preparedBy: string }
+export type ReportHeader = { business: string; period: string; branch: string; info: string[]; preparedBy: string; /** The branch's company logo (a data URL), printed top-left. */ logo?: string | null }
 
 export const esc = (v: Cell) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -46,8 +46,9 @@ export function reportHtml(title: string, header: ReportHeader, summary: Array<[
   const cls = (h: string) => (numCols.has(h) ? ' class="n"' : '')
   const date = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' }).replace(/ /g, '-')
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-body{font:12px/1.4 system-ui,sans-serif;margin:24px;color:#111}
-.biz{text-align:center;font-size:26px;margin:0}.ttl{text-align:center;font-size:18px;margin:4px 0 14px}
+body{font:12px/1.4 system-ui,sans-serif;margin:12px 24px 24px;color:#111}
+.hd{display:grid;grid-template-columns:130px 1fr 130px;align-items:center;margin-bottom:8px}.hd img{max-width:130px;max-height:64px;object-fit:contain;justify-self:start}
+.biz{text-align:center;font-size:26px;margin:0}.ttl{text-align:center;font-size:18px;margin:2px 0 0}
 .meta{display:flex;justify-content:space-between;gap:24px;font-size:13px;padding-bottom:8px;border-bottom:3px solid #000;margin-bottom:14px}.meta .r{text-align:right}
 .pf{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:16px;border-top:1px solid #999;padding-top:4px;font-size:10px;color:#555}
 .sum{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:12px}.sum div{border:1px solid #ccc;border-radius:4px;padding:6px 10px}
@@ -55,9 +56,9 @@ body{font:12px/1.4 system-ui,sans-serif;margin:24px;color:#111}
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top}
 tfoot td{font-weight:700;border-top:2px solid #999;border-bottom:none}
 th{background:#f3f4f6;font-size:11px}td.n,th.n{text-align:right;padding-left:18px}tr{break-inside:avoid}thead{display:table-header-group}
-.foot{margin-top:10px;color:#777;font-size:10px}@media print{body{margin:10mm 10mm 18mm}}
+.foot{margin-top:10px;color:#777;font-size:10px}@media print{body{margin:4mm 10mm 18mm}}
 </style></head><body>
-<h1 class="biz">${esc(header.business)}</h1><h2 class="ttl">${esc(title)}</h2>
+<div class="hd"><div>${header.logo ? `<img src="${esc(header.logo)}" alt="">` : ''}</div><div><h1 class="biz">${esc(header.business)}</h1><h2 class="ttl">${esc(title)}</h2></div><div></div></div>
 <div class="meta"><div>${header.info.map((l) => `<div>${esc(l)}</div>`).join('')}</div><div class="r"><div>${esc(header.period)}</div><div>${esc(header.branch)}</div></div></div>
 ${summary?.length ? `<div class="sum">${summary.map(([k, v]) => `<div><span>${esc(k)}</span><b>${show(v)}</b></div>`).join('')}</div>` : ''}
 <table><thead><tr>${heads.map((h) => `<th${cls(h)}>${esc(h)}</th>`).join('')}</tr></thead>

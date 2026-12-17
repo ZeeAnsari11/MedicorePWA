@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { wholeAmount } from '@/lib/money'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
@@ -6,7 +7,7 @@ import { btn } from '@/components/ui/Modal'
 import { CatalogPage, diff, type CatalogConfig } from '../shared/CatalogPage'
 import { useBranchChoice } from '../shared/branch'
 
-export type Vendor = { id: string; company: string; branchId?: string; distributorType?: string; contactName?: string; contactPhone?: string; address?: string; isActive: boolean }
+export type Vendor = { id: string; company: string; branchId?: string; distributorType?: string; contactName?: string; contactPhone?: string; address?: string; isActive: boolean; totalPurchased?: number; totalPaid?: number; outstandingBalance?: number }
 
 export default function VendorsPage() {
   const { record } = useAuth()
@@ -15,14 +16,23 @@ export default function VendorsPage() {
     title: 'Vendors', draft: true, subtitle: 'Distributors and suppliers you buy products from', noun: 'vendor', newLabel: 'New Vendor',
     listPath: '/vendors', readKey: 'vendors:read', createKey: 'vendors:create', updateKey: 'vendors:update',
     searchText: (v) => v.company,
+    searchFields: (v) => [v.company, v.distributorType, v.contactName, v.contactPhone, v.address].filter(Boolean).join(' '),
+    asOfLabel: 'Payable as of', selectable: true, reportTotalColumns: ['Payable'],
+    summary: (rows) => [
+      ['Vendors', String(rows.length)],
+      ['Total purchased', wholeAmount(rows.reduce((n, v) => n + (v.totalPurchased ?? 0), 0))],
+      ['Paid', wholeAmount(rows.reduce((n, v) => n + (v.totalPaid ?? 0), 0))],
+      ['Payable', wholeAmount(rows.reduce((n, v) => n + Math.max(v.outstandingBalance ?? 0, 0), 0))],
+    ],
     matchesBranch: (v, b) => !v.branchId || v.branchId === b,
-    report: (rows) => rows.map((v) => ({ Company: v.company, Branch: bc.active.find((b) => b.id === v.branchId)?.name ?? '', Type: v.distributorType ?? '', Contact: [v.contactName, v.contactPhone].filter(Boolean).join(' · '), Address: v.address ?? '', Status: v.isActive ? 'Active' : 'Inactive' })),
+    report: (rows) => rows.map((v) => ({ Company: v.company, Branch: bc.active.find((b) => b.id === v.branchId)?.name ?? '', Type: v.distributorType ?? '', Contact: [v.contactName, v.contactPhone].filter(Boolean).join(' · '), Address: v.address ?? '', Payable: wholeAmount(v.outstandingBalance ?? 0), Status: v.isActive ? 'Active' : 'Inactive' })),
     card: (v) => (
       <>
         <p className="font-medium">{v.company}{v.distributorType && <span className="ml-1 text-neutral-500">· {v.distributorType}</span>}</p>
         <p className="text-neutral-500">{[v.contactName, v.contactPhone].filter(Boolean).join(' · ')}</p>
         {v.address && <p className="text-neutral-500">{v.address}</p>}
         <p className="text-neutral-500">{v.branchId ? (record?.branches.find((b) => b.id === v.branchId)?.name ?? '') : ''}</p>
+        <p className="text-neutral-500">Payable {wholeAmount(v.outstandingBalance ?? 0)}</p>
       </>
     ),
     fields: (mode) => [

@@ -1,3 +1,4 @@
+import { moneyAmount } from '@/lib/money'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
@@ -21,7 +22,7 @@ import { useBranchChoice, useBranchScope } from '../shared/branch'
 import { ALL, expenseLedgerQuery, filterExpenses, PAYMENT_METHOD_LABEL, periods, summarize, type Expense, type ExpenseCategory } from './expenses-api'
 import { paymentAccountId, paymentAccounts, type Account } from './payments-api'
 
-const money = (n: number) => n.toFixed(0)
+const money = moneyAmount
 const todayIso = () => new Date().toISOString().slice(0, 10)
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 const METHODS: PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER']

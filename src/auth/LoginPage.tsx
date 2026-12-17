@@ -22,6 +22,7 @@ export default function LoginPage({ lockedUsername }: { lockedUsername?: string 
   const [password, setPassword] = useState('')
   const [organization, setOrganization] = useState('')
   const [showOrg, setShowOrg] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -62,22 +63,22 @@ export default function LoginPage({ lockedUsername }: { lockedUsername?: string 
           Password
           <input
             className={inputCls}
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
           />
         </label>
-        {showOrg ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="size-5" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
+          Show password
+        </label>
+        {showOrg && (
           <label className="block text-sm">
             Organization code
             <input className={inputCls} autoCapitalize="none" value={organization} onChange={(e) => setOrganization(e.target.value)} required />
           </label>
-        ) : (
-          <button type="button" className="text-sm text-teal-700 underline dark:text-teal-400" onClick={() => setShowOrg(true)}>
-            I have an organization code
-          </button>
         )}
         {error && <FieldError>{error}</FieldError>}
         <button className={primaryBtn} disabled={busy || !online}>

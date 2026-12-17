@@ -1,3 +1,4 @@
+import { moneyAmount } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
 import { useDialogDraft } from '@/lib/form-draft'
@@ -16,7 +17,7 @@ import { performWrite } from '@/offline/write'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
 import { dateWiseRows, statementReport, FUNDS_LABEL, loanTotals, paymentProblem, type FundsAccount, type Lender } from './loans-api'
 
-const money = (n: number) => n.toFixed(0)
+const money = moneyAmount
 const todayIso = () => new Date().toISOString().slice(0, 10)
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString()
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error).message)

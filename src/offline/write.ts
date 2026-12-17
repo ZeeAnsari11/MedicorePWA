@@ -22,6 +22,8 @@ export type WriteSpec = {
   /** Local id of the thing being created (the `clientOpId`), used to show it as pending and to map its server id. */
   clientId?: string
   dependsOn?: string[]
+  /** Extra detail kept with a queued request so it can be edited later; never sent to the server. */
+  meta?: unknown
 }
 
 export type WriteResult<T> = { status: 'done'; data: T } | { status: 'queued'; opId: string; clientId: string }
@@ -52,7 +54,7 @@ export async function performWrite<T>(spec: WriteSpec, opts: { db?: UserDb | nul
     if (!spec.replaySafe) throw new OfflineWriteError()
     const { tenantId, userId } = scopeFor(db)
     const clientId = spec.clientId ?? uuidv7()
-    const payload: QueuedPayload = { request: spec.request, label: spec.label }
+    const payload: QueuedPayload = { request: spec.request, label: spec.label, ...(spec.meta === undefined ? {} : { meta: spec.meta }) }
     const op: OutboxOp = newOp({
       type: spec.type, entity: spec.entity, clientId, payload, tenantId, ownerUserId: userId, deviceId: await db!.deviceId(),
       branchId: spec.request.branch ?? null, dependsOn: spec.dependsOn,

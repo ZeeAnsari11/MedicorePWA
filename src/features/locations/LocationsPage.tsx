@@ -27,8 +27,9 @@ export default function LocationsPage() {
   const [message, setMessage] = useState<string | null>(null)
   const canCreate = can(record, 'locations:create')
   const canUpdate = can(record, 'locations:update')
-  const city = (cities.data ?? []).find((c) => c.id === cityId)
-  const places = (territories.data ?? []).filter((t) => t.cityId === cityId)
+  // Like the web: the first city is open until another is picked, so its territories and Add territory show straight away.
+  const city = (cities.data ?? []).find((c) => c.id === cityId) ?? (cities.data ?? [])[0]
+  const places = (territories.data ?? []).filter((t) => t.cityId === city?.id)
   const branchName = (id?: string) => record?.branches.find((b) => b.id === id)?.name
 
   const send = async (label: string, method: 'POST' | 'PATCH', path: string, body: unknown) => {
@@ -83,7 +84,7 @@ export default function LocationsPage() {
               <h2 className="text-sm font-medium text-neutral-500">Cities</h2>
               {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDlg({ kind: 'city' })}>Add city</button>}
             </div>
-            {(cities.data ?? []).length === 0 ? <EmptyState title="No cities yet" hint="Add a city, then the territories inside it" /> : <ul className="space-y-2">{(cities.data ?? []).map((c) => row('city', c, c.id === cityId))}</ul>}
+            {(cities.data ?? []).length === 0 ? <EmptyState title="No cities yet" hint="Add a city, then the territories inside it" /> : <ul className="space-y-2">{(cities.data ?? []).map((c) => row('city', c, c.id === city?.id))}</ul>}
           </div>
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -100,7 +101,7 @@ export default function LocationsPage() {
           title={`${dlg.row ? 'Rename' : 'Add'} ${dlg.kind === 'city' ? 'City' : 'Territory'}`}
           fields={[
             { name: 'name', label: 'Name', required: 'Name is required' },
-            { name: 'branchId', label: 'Branch', type: 'select', required: 'Branch is required', disabled: !bc.canChoose, hidden: !!dlg.row || dlg.kind === 'territory', options: bc.active.map((b) => ({ value: b.id, label: b.name })) },
+            { name: 'branchId', label: 'Branch', type: 'choice', required: 'Branch is required', disabled: !bc.canChoose, hidden: !!dlg.row || dlg.kind === 'territory', options: bc.active.map((b) => ({ value: b.id, label: b.name })) },
           ]}
           initial={{ name: dlg.row?.name ?? '', branchId: bc.defaultBranchId }}
           onClose={() => setDlg(null)}
@@ -108,7 +109,7 @@ export default function LocationsPage() {
             const name = v.name.trim()
             if (dlg.row) await send(`Rename ${dlg.kind}`, 'PATCH', `/locations/${dlg.kind === 'city' ? 'cities' : 'territories'}/${dlg.row.id}`, { name })
             else if (dlg.kind === 'city') await send('Add city', 'POST', '/locations/cities', { name, branchId: v.branchId })
-            else await send('Add territory', 'POST', '/locations/territories', { cityId, name })
+            else await send('Add territory', 'POST', '/locations/territories', { cityId: city?.id, name })
             setDlg(null)
           }}
         />

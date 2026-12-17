@@ -9,6 +9,7 @@ import { NavDrawer } from './NavDrawer'
 import { Toaster } from '@/components/ui/Toaster'
 import { ConnectionChip, SyncChip } from './StatusChips'
 import { PwaPrompts } from './PwaPrompts'
+import { LicenseBanner } from './LicenseBanner'
 import { useSyncRuntime } from '@/sync/runtime'
 import { useApiQuery } from '@/offline/query'
 
@@ -63,6 +64,7 @@ export default function Shell() {
       <NavDrawer open={menuOpen} onClose={() => setMenuOpen(false)} pendingOrders={pendingOrders} />
 
       <main className="mx-auto w-full min-w-0 max-w-3xl flex-1 px-4 pb-28 pt-4">
+        <div className="mb-3 empty:hidden"><LicenseBanner /></div>
         <Outlet />
       </main>
 

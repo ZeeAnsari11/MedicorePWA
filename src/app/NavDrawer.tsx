@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
+import { useCompanyLogo } from '@/features/shared/company-logo'
 import { GROUP_ORDER, ITEM_ORDER, MODULES, type ModuleEntry } from './modules'
 
 /** The sections of the sidebar the signed-in user may open (same permissions and order as the web sidebar). */
@@ -13,6 +14,7 @@ export function visibleSections(has: (k: string) => boolean, modules: ModuleEntr
 /** Slide-out menu with every screen, grouped like the web sidebar. */
 export function NavDrawer({ open, onClose, pendingOrders = 0 }: { open: boolean; onClose: () => void; pendingOrders?: number }) {
   const { record } = useAuth()
+  const logo = useCompanyLogo()
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   useEffect(() => {
     if (!open) return
@@ -28,7 +30,9 @@ export function NavDrawer({ open, onClose, pendingOrders = 0 }: { open: boolean;
       <div aria-hidden className="absolute inset-0 bg-black/50" onClick={onClose} />
       <aside role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col bg-white shadow-xl dark:bg-neutral-900" style={{ paddingTop: 'var(--safe-top)' }}>
         <div className="flex items-center justify-between px-4 py-3">
-          <span className="text-lg font-semibold text-teal-700 dark:text-teal-400">Medicore</span>
+          {logo
+            ? <img src={logo} alt="Company logo" className="max-h-10 max-w-40 object-contain" />
+            : <span className="text-lg font-semibold text-teal-700 dark:text-teal-400">Medicore</span>}
           <button aria-label="Close menu" className="min-h-11 min-w-11 rounded-lg text-xl" onClick={onClose}>×</button>
         </div>
         <nav aria-label="All screens" className="flex-1 overflow-y-auto px-2 pb-4">

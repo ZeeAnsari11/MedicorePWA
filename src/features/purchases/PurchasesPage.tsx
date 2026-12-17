@@ -1,4 +1,4 @@
-import { moneyAmount, wholeAmount } from '@/lib/money'
+import { wholeAmount } from '@/lib/money'
 import { useState } from 'react'
 import { apiFetch } from '@/api/client'
 import { ReportButton } from '@/components/ui/ReportButton'
@@ -17,7 +17,6 @@ import { balanceOf, type PaginatedPurchases, type Purchase } from './api'
 import { PurchaseDetailDialog } from './PurchaseDetailDialog'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
-const money = moneyAmount
 const NO_FILTERS = { vendorId: '', paymentStatus: '', returnStatus: '', status: '', dateFrom: '', dateTo: '', search: '' }
 
 const statusClass = (s: string) =>
@@ -101,7 +100,7 @@ export default function PurchasesPage() {
       {paged?.summary && (
         <dl className="grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-4" data-testid="purchases-summary">
           {([['Total purchased', paged.summary.billed], ['Paid', paged.summary.paid], ...(paged.summary.returned !== undefined ? [['Returned', paged.summary.returned]] : []), ['Outstanding', paged.summary.outstanding]] as [string, number][]).map(([k, v]) => (
-            <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{money(v)}</dd></div>
+            <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{wholeAmount(v)}</dd></div>
           ))}
         </dl>
       )}

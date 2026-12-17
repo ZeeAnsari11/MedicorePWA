@@ -22,4 +22,11 @@ describe('report export (same output as the web Download Report)', () => {
     expect(html).toContain('Prepared By: ali')
     expect(html).toContain('<tfoot>')
   })
+
+  it('prints the branch logo top-left when there is one, and none otherwise', () => {
+    const head = { business: 'Demo Pharmacy', period: 'All dates', branch: 'Main Branch', info: [], preparedBy: 'admin' }
+    const withLogo = reportHtml('Inventory', { ...head, logo: 'data:image/png;base64,AAAA' }, undefined, [{ A: 1 }], null)
+    expect(withLogo).toContain('<img src="data:image/png;base64,AAAA"')
+    expect(reportHtml('Inventory', head, undefined, [{ A: 1 }], null)).not.toContain('<img')
+  })
 })

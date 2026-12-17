@@ -1,3 +1,4 @@
+import { wholeAmount } from '@/lib/money'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { apiBlob } from '@/api/client'
@@ -9,7 +10,7 @@ import { useOnline } from '@/hooks/useOnline'
 import { openPdf } from '../sales/openPdf'
 import { defaultRange, descriptionParts, documentHref, invoiceHref, PRESETS, type LedgerPage, type LedgerRow, type PartyKind } from './ledger-api'
 
-export const money = (n: number) => n.toFixed(0)
+export const money = wholeAmount
 
 /** Period presets and From / To dates, in the page's collapsible filter card (opened by the ☰ button in the page header). */
 export function LedgerFilters({ from, to, onChange }: { from: string; to: string; onChange: (patch: { from: string; to: string }) => void }) {

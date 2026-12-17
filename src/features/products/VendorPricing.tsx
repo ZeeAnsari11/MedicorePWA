@@ -49,7 +49,7 @@ export function VendorPricing({ productId }: { productId: string }) {
               <button className={btn} onClick={() => setEditing(null)}>Cancel</button>
             </>
           ) : (
-            <button className="tabular-nums underline" disabled={!online} onClick={() => setEditing({ id: l.id, price: String(l.purchasePrice) })}>{moneyAmount(l.purchasePrice)}</button>
+            <button className="tabular-nums underline" disabled={!online} onClick={() => setEditing({ id: l.id, price: String(l.purchasePrice) })}>{l.purchasePrice > 0 ? moneyAmount(l.purchasePrice) : 'Not set'}</button>
           )}
           <button className={btn} disabled={!online || l.isPreferred} onClick={() => void send('Prefer vendor', 'PATCH', `/vendor-products/${l.id}`, { isPreferred: true })}>{l.isPreferred ? '★ Preferred' : '☆ Prefer'}</button>
           <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={l.isActive} disabled={!online} onChange={(e) => void send('Set vendor active', 'PATCH', `/vendor-products/${l.id}`, { isActive: e.target.checked })} /> Active</label>
@@ -61,8 +61,8 @@ export function VendorPricing({ productId }: { productId: string }) {
           <option value="">Select vendor</option>
           {available.map((v) => <option key={v.id} value={v.id}>{v.company}</option>)}
         </select>
-        <input className={`${inputCls} w-28`} type="number" step="0.01" min={0} placeholder="Price" aria-label="New vendor price" value={price} onChange={(e) => setPrice(e.target.value)} />
-        <button className={btnPrimary} disabled={!online} onClick={async () => { if (!vendorId || !valid(price)) return setMessage('Pick a vendor and enter a valid price'); if (await send('Link vendor', 'POST', '/vendor-products', { vendorId, productId, purchasePrice: Number(price) })) { setVendorId(''); setPrice('') } }}>Add</button>
+        <input className={`${inputCls} w-28`} type="number" step="0.01" min={0} placeholder="Price (optional)" aria-label="New vendor price" value={price} onChange={(e) => setPrice(e.target.value)} />
+        <button className={btnPrimary} disabled={!online} onClick={async () => { if (!vendorId || (price.trim() !== '' && !valid(price))) return setMessage(vendorId ? 'Enter a valid price, or leave it empty' : 'Pick a vendor'); if (await send('Link vendor', 'POST', '/vendor-products', { vendorId, productId, ...(price.trim() !== '' ? { purchasePrice: Number(price) } : {}) })) { setVendorId(''); setPrice('') } }}>Add</button>
       </div>
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
     </section>

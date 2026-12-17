@@ -1,4 +1,4 @@
-import { roundMoney } from '@/lib/money'
+import { roundMoney, moneyAmount, wholeAmount } from '@/lib/money'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
@@ -7,6 +7,7 @@ import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
+import { CardIcon, type CardIconName } from '@/components/ui/CardIcon'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { ReportButton } from '@/components/ui/ReportButton'
@@ -19,7 +20,7 @@ import { useBranchChoice, useBranchScope } from '../shared/branch'
 import { receiptBody, visibleReceipts, type JournalEntry, type ReceiptKind } from './journal-api'
 import type { Account } from './payments-api'
 
-const money = (n: number) => n.toFixed(0)
+const money = moneyAmount
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
 export function GeneralReceiptsPage() {
@@ -161,20 +162,20 @@ function NewReceipt({ cashId, accounts, defaultBranchId, onClose }: { cashId: st
   )
 }
 
-const LINKS: { title: string; description: string; to: string; key: string }[] = [
-  { title: 'Customer Ledger', description: 'Per-customer running balance: invoices, payments, advances.', to: '/accounting/customer-ledger', key: 'acc_customer_ledger' },
-  { title: 'Vendor Ledger', description: 'Per-vendor payable history and advances.', to: '/accounting/vendor-ledger', key: 'acc_vendor_ledger' },
-  { title: 'Sale Receipts', description: 'Money received from customers against invoices.', to: '/accounting/receipts', key: 'acc_payments' },
-  { title: 'Payments', description: 'Money paid to vendors against purchases.', to: '/accounting/payments', key: 'acc_payments' },
-  { title: 'Expenses', description: 'Record operating expenses and bank charges.', to: '/accounting/expenses', key: 'acc_expenses' },
-  { title: 'Returns', description: 'Sale and purchase returns with cumulative quantity tracking.', to: '/accounting/returns', key: 'acc_returns' },
-  { title: 'Journal Ledger', description: 'Transaction history for any account.', to: '/accounting/general-ledger', key: 'acc_general_ledger' },
-  { title: 'General Receipts', description: 'Record money received that is not a sale, plus every posted entry.', to: '/accounting/journal-entries', key: 'acc_journal_entries' },
-  { title: 'Profit & Loss', description: 'Revenue vs expenses for a date range.', to: '/accounting/profit-loss', key: 'acc_profit_loss' },
-  { title: 'Loans', description: 'Money borrowed, repayments and interest.', to: '/accounting/loans', key: 'acc_loans' },
-  { title: 'Fixed Assets', description: 'Assets you own, depreciation and disposal.', to: '/accounting/assets', key: 'acc_assets' },
-  { title: 'Cash Flow', description: 'Cash and bank in and out for any date range.', to: '/accounting/cash-flow', key: 'acc_cash_flow' },
-  { title: 'Balance Sheet', description: 'Assets, liabilities, and equity as of a date.', to: '/accounting/balance-sheet', key: 'acc_balance_sheet' },
+const LINKS: { title: string; description: string; to: string; key: string; icon: CardIconName }[] = [
+  { title: 'Customer Ledger', description: 'Per-customer running balance: invoices, payments, advances.', to: '/accounting/customer-ledger', key: 'acc_customer_ledger', icon: 'users' },
+  { title: 'Vendor Ledger', description: 'Per-vendor payable history and advances.', to: '/accounting/vendor-ledger', key: 'acc_vendor_ledger', icon: 'wallet' },
+  { title: 'Sale Receipts', description: 'Money received from customers against invoices.', to: '/accounting/receipts', key: 'acc_payments', icon: 'handCoins' },
+  { title: 'Payments', description: 'Money paid to vendors against purchases.', to: '/accounting/payments', key: 'acc_payments', icon: 'creditCard' },
+  { title: 'Expenses', description: 'Record operating expenses and bank charges.', to: '/accounting/expenses', key: 'acc_expenses', icon: 'receipt' },
+  { title: 'Returns', description: 'Sale and purchase returns with cumulative quantity tracking.', to: '/accounting/returns', key: 'acc_returns', icon: 'rotateCcw' },
+  { title: 'Journal Ledger', description: 'Transaction history for any account.', to: '/accounting/general-ledger', key: 'acc_general_ledger', icon: 'clipboardList' },
+  { title: 'General Receipts', description: 'Record money received that is not a sale, plus every posted entry.', to: '/accounting/journal-entries', key: 'acc_journal_entries', icon: 'fileText' },
+  { title: 'Profit & Loss', description: 'Revenue vs expenses for a date range.', to: '/accounting/profit-loss', key: 'acc_profit_loss', icon: 'chartLine' },
+  { title: 'Loans', description: 'Money borrowed, repayments and interest.', to: '/accounting/loans', key: 'acc_loans', icon: 'landmark' },
+  { title: 'Fixed Assets', description: 'Assets you own, depreciation and disposal.', to: '/accounting/assets', key: 'acc_assets', icon: 'building' },
+  { title: 'Cash Flow', description: 'Cash and bank in and out for any date range.', to: '/accounting/cash-flow', key: 'acc_cash_flow', icon: 'arrowLeftRight' },
+  { title: 'Balance Sheet', description: 'Assets, liabilities, and equity as of a date.', to: '/accounting/balance-sheet', key: 'acc_balance_sheet', icon: 'scale' },
 ]
 
 type Overview = { totalReceivable: number; totalPayable: number; cashAndBankBalance: number; netIncomeThisMonth: number; netIncome?: number }
@@ -196,26 +197,32 @@ export function AccountingOverviewPage() {
   ]
   return (
     <section className="space-y-4">
-      <div><h1 className="text-xl font-semibold">Accounting</h1><p className="text-sm text-neutral-500">Double-entry ledger, payments, and financial statements.</p></div>
+      <div className="flex items-start justify-between gap-2">
+        <div><h1 className="text-xl font-semibold">Accounting</h1><p className="text-sm text-neutral-500">Double-entry ledger, payments, and financial statements.</p></div>
+        {canOverview && <FilterToggle />}
+      </div>
       {canOverview && (
         <>
-          <div className="grid grid-cols-2 gap-2">
-            <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
-            <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />
-          </div>
+          <FilterPanel activeCount={ranged ? 1 : 0}>
+            <div className="grid grid-cols-2 gap-2">
+              <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
+              <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+              <button className={`${btn} col-span-2`} disabled={!ranged} onClick={() => setRange({ from: '', to: '' })}>Clear filters</button>
+            </div>
+          </FilterPanel>
           <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
           <dl className="grid grid-cols-2 gap-2 md:grid-cols-4">
             {stats.map(([k, v, href]) => {
-              const body = <><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-xl font-semibold tabular-nums">{money(v)}</dd></>
+              const body = <><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-xl font-semibold tabular-nums">{wholeAmount(v)}</dd></>
               return href ? <Link key={k} to={href} className={cardCls}>{body}</Link> : <div key={k} className={cardCls}>{body}</div>
             })}
           </dl>
-          <p className="text-xs text-neutral-500">{ranged ? 'Showing what moved within the dates above.' : 'Totals to date. Pick dates to see a period.'}</p>
+          <p className="text-xs text-neutral-500">{ranged ? 'Showing what moved within the selected dates.' : 'Totals to date. Pick dates to see a period.'}</p>
         </>
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {LINKS.filter((l) => can(record, `${l.key}:read`)).map((l) => (
-          <Link key={l.to} to={l.to} className={`${cardCls} block hover:bg-neutral-50 dark:hover:bg-neutral-900`}><p className="font-medium">{l.title}</p><p className="text-neutral-500">{l.description}</p></Link>
+          <Link key={l.to} to={l.to} className={`${cardCls} block hover:bg-neutral-50 dark:hover:bg-neutral-900`}><CardIcon name={l.icon} className="mb-2 h-6 w-6 text-teal-700 dark:text-teal-300" /><p className="font-medium">{l.title}</p><p className="text-neutral-500">{l.description}</p></Link>
         ))}
       </div>
     </section>

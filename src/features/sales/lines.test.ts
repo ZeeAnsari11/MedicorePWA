@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  allocateAcrossBatches, eligibleBatches, EMPTY_DRAFT, lineTotal, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
+  allocateAcrossBatches, eligibleBatches, EMPTY_DRAFT, lineTotal, mergeIdenticalSaleLines, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
   type Batch, type SaleLine,
 } from './lines'
 
@@ -77,5 +77,29 @@ describe('entry validation (web messages)', () => {
   it('discount and tax are 0–100', () => {
     expect(validateEntry(d({ discountPercent: '101' }), ctx()).discountPercent).toBe('Disc % must be 0-100')
     expect(validateEntry(d({ taxPercent: '-1' }), ctx()).taxPercent).toBe('Tax % must be 0-100')
+  })
+})
+
+describe('identical lines merge (same as the web app)', () => {
+  const l = (key: string, over: Partial<SaleLine> = {}): SaleLine => ({ key, groupId: key, productId: 'p', productName: 'Cetirizine', batchId: 'b1', batchNumber: 'B1', quantity: 1, bonus: 0, unitPrice: 40, ...over })
+  it('the same product, batch, price, discount and tax become one line with the quantity added', () => {
+    const out = mergeIdenticalSaleLines([l('a', { quantity: 1 }), l('b', { quantity: 2, bonus: 1 })])
+    expect(out).toHaveLength(1)
+    expect(out[0]).toMatchObject({ key: 'a', quantity: 3, bonus: 1 })
+  })
+  it('a different batch, price, discount or tax stays a separate line', () => {
+    expect(mergeIdenticalSaleLines([l('a'), l('b', { batchId: 'b2' })])).toHaveLength(2)
+    expect(mergeIdenticalSaleLines([l('a'), l('b', { unitPrice: 41 })])).toHaveLength(2)
+    expect(mergeIdenticalSaleLines([l('a'), l('b', { discountPercent: 5 })])).toHaveLength(2)
+    expect(mergeIdenticalSaleLines([l('a'), l('b', { taxPercent: 5 })])).toHaveLength(2)
+  })
+  it('an unset and a zero discount or tax are the same', () => {
+    expect(mergeIdenticalSaleLines([l('a'), l('b', { discountPercent: 0, taxPercent: 0 })])).toHaveLength(1)
+  })
+  it('a delivery challan line never merges', () => {
+    expect(mergeIdenticalSaleLines([l('a', { fromChallan: true }), l('b')])).toHaveLength(2)
+  })
+  it('does not change the lines it was given', () => {
+    const a = l('a'); mergeIdenticalSaleLines([a, l('b')]); expect(a.quantity).toBe(1)
   })
 })

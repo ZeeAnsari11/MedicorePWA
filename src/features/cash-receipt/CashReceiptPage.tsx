@@ -12,6 +12,7 @@ import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import { uuidv7 } from '@/sync/ids'
 import { openPdf } from '../sales/openPdf'
+import { LumpVendorPayment, lumpEditOf, type LumpEdit } from './LumpVendorPayment'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
 import {
   amountError, KIND_TEXT, lookupOf, normalizeTransactionNumber, num, RECEIPT_KIND, resultOf, round2, rowErrorsOf, rowOfInvoice, rowsOfTransaction, runningBalances, summaryOf, todayIso, transactionOf, VOIDED,
@@ -42,6 +43,9 @@ export default function CashReceiptPage() {
   const [batchId, setBatchId] = useState(() => uuidv7()) // one id per sheet: a retry or a double tap cannot save it twice
   const [saved, setSaved] = useState<{ result: CashReceiptResult; kind: ReceiptKind; branchId: string | null; queued?: boolean } | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
+  // A saved lump-sum transaction open in the Vendor Payments screen (edited by vendor, not row by row).
+  const [lumpEdit, setLumpEdit] = useState<LumpEdit | null>(null)
+  const branchCfg = useApiQuery<{ id: string; vendorPaymentMode?: string }[]>('/branches')
   const [readOnly, setReadOnly] = useState(false)
   const [highlight, setHighlight] = useState<string | null>(null)
   const [txInput, setTxInput] = useState<string>(txPrefix)
@@ -134,6 +138,16 @@ export default function CashReceiptPage() {
   const removeRow = (key: string) => !readOnly && setRows((p) => p.filter((r) => r.key !== key))
 
   const openTransaction = (tx: CashTransaction) => {
+    const lump = tx as CashTransaction & { lump?: boolean }
+    if (lump.lump) {
+      setReadOnly(false); setHighlight(null); setRows([]); setEditing(null)
+      setLumpEdit(lumpEditOf(lump as never))
+      setTxInput(tx.transactionNumber); setSaved(null)
+      if (admin) setPicked(tx.branchId)
+      resetForm()
+      return
+    }
+    setLumpEdit(null)
     setReadOnly(false); setHighlight(null)
     setRows(rowsOfTransaction(tx))
     setEditing({ number: tx.transactionNumber, version: tx.version, voucherNumber: tx.voucherNumber })
@@ -179,7 +193,7 @@ export default function CashReceiptPage() {
     })()
   }, [restored, linkNumber]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const exitEditing = () => { setReadOnly(false); setHighlight(null); setEditing(null); setTxInput(lastNumber ?? txPrefix); setLoadError(null); setRows([]); resetForm() }
+  const exitEditing = () => { setLumpEdit(null); setReadOnly(false); setHighlight(null); setEditing(null); setTxInput(lastNumber ?? txPrefix); setLoadError(null); setRows([]); resetForm() }
   const switchKind = (k: ReceiptKind) => { setKind(k); setTxInput(RECEIPT_KIND[k].prefix); setSaved(null); setLoadError(null); setFindBy('voucher'); setPartyId(''); setTicked(new Set()); resetForm() }
 
   const applyRowErrors = (e: unknown): boolean => {
@@ -246,6 +260,8 @@ export default function CashReceiptPage() {
 
   const partyOptions = (parties.data ?? []).map((p) => ({ value: p.id, label: kind === 'sale' && p.territory?.trim() ? `${p.name} (${p.territory.trim()})` : p.name, hint: `${p.openInvoices} ${p.openInvoices === 1 ? 'invoice' : 'invoices'} · ${money(p.due)}` }))
   const needBranch = admin && !branchId
+  // Configurations > Vendor payment mode: lump sum turns the purchase sheet into "pay a vendor one amount"; a saved lump transaction always opens this way.
+  const lumpMode = kind === 'purchase' && !editing && rows.length === 0 && (!!lumpEdit || (branchCfg.data ?? []).find((b) => b.id === branchId)?.vendorPaymentMode === 'LUMP_SUM')
   const perm = `${RECEIPT_KIND[kind].permission}:${editing ? 'update' : 'create'}`
 
   return (
@@ -257,7 +273,7 @@ export default function CashReceiptPage() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-neutral-300 p-0.5 dark:border-neutral-700" role="group" aria-label="Receipt type">
           {(['sale', 'purchase'] as const).map((k) => (
-            <button key={k} type="button" aria-pressed={kind === k} className={`rounded-md px-3 py-1.5 text-sm disabled:opacity-50 ${kind === k ? 'bg-teal-700 text-white' : ''}`} disabled={rows.length > 0 || !!editing || !can(record, `${RECEIPT_KIND[k].permission}:read`)} onClick={() => switchKind(k)}>{k === 'sale' ? 'Sales' : 'Purchase'}</button>
+            <button key={k} type="button" aria-pressed={kind === k} className={`rounded-md px-3 py-1.5 text-sm disabled:opacity-50 ${kind === k ? 'bg-teal-700 text-white' : ''}`} disabled={rows.length > 0 || !!editing || !!lumpEdit || !can(record, `${RECEIPT_KIND[k].permission}:read`)} onClick={() => switchKind(k)}>{k === 'sale' ? 'Sales' : 'Purchase'}</button>
           ))}
         </div>
         {!bc.canChoose && <input className={`${inputCls} w-auto`} aria-label="Branch" readOnly disabled value={bc.active.find((b) => b.id === branchId)?.name ?? (record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} />}
@@ -290,6 +306,16 @@ export default function CashReceiptPage() {
         </p>
       )}
 
+      {lumpMode ? (
+        <LumpVendorPayment
+          branchId={branchId} online={online} needBranch={needBranch}
+          canCreate={can(record, 'cash_payment:create')} canUpdate={can(record, 'cash_payment:update')}
+          editing={lumpEdit} onEdited={setLumpEdit} onExit={exitEditing}
+          txInput={txInput} onTxInput={setTxInput} onLoad={() => void handleLoad()}
+          onSaved={(result) => { setSaved({ result, kind: 'purchase', branchId }); setNotice(null) }}
+          onQueued={() => setNotice('Vendor Payments saved on this device. It is sent when you are back online.')}
+        />
+      ) : (<>
       {!readOnly && (
         <div className={`${cardCls} space-y-3`}>
           <div className="relative">
@@ -430,6 +456,7 @@ export default function CashReceiptPage() {
           <button className={btnPrimary} onClick={() => void save()} disabled={!can(record, perm) || rows.length === 0 || saving || (!!editing && !online)}>{saving ? 'Saving...' : editing ? 'Save edits' : 'Save'}</button>
         </div>
       )}
+      </>)}
     </section>
   )
 }

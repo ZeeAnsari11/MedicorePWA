@@ -21,7 +21,7 @@ import { SaleDetailDialog } from './SaleDetailDialog'
 import { SupplyReportsDialog } from './SupplyReportsDialog'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
-const EMPTY_FILTERS = { customerId: '', orderBookerId: '', paymentStatus: '', returnStatus: '', hasRemarks: '', hasAdvance: '', startDate: '', endDate: '', search: '' }
+const EMPTY_FILTERS = { customerId: '', orderBookerId: '', paymentStatus: '', returnStatus: '', hasRemarks: '', hasAdvance: '', hasChallan: '', startDate: '', endDate: '', search: '' }
 const money = moneyAmount
 
 const statusClass = (s: string) =>
@@ -112,6 +112,7 @@ export default function SalesPage() {
         </select>
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-neutral-300 px-3 text-sm dark:border-neutral-700"><input type="checkbox" aria-label="Have Remarks" checked={f.hasRemarks !== ''} onChange={(e) => set({ hasRemarks: e.target.checked ? 'true' : '' })} /> Have Remarks</label>
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-neutral-300 px-3 text-sm dark:border-neutral-700"><input type="checkbox" aria-label="Advance" checked={f.hasAdvance !== ''} onChange={(e) => set({ hasAdvance: e.target.checked ? 'true' : '' })} /> Advance</label>
+        <label className="flex min-h-11 items-center gap-2 rounded-lg border border-neutral-300 px-3 text-sm dark:border-neutral-700"><input type="checkbox" aria-label="DC" checked={f.hasChallan !== ''} onChange={(e) => set({ hasChallan: e.target.checked ? 'true' : '' })} /> DC</label>
         <div className="flex gap-2">
           <input className={inputCls} type="date" aria-label="From date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           <input className={inputCls} type="date" aria-label="To date" value={f.endDate} onChange={(e) => set({ endDate: e.target.value })} />
@@ -130,7 +131,7 @@ export default function SalesPage() {
       {paged?.summary && (
         <dl className="grid grid-cols-3 gap-2 text-center text-sm" data-testid="sales-summary">
           {([['Orders', paged.summary.orders], ['Gross Sale', paged.summary.gross], ['Sale Return', paged.summary.returned], ['Net Sale / Payable', paged.summary.net], ['Paid', paged.summary.paid], ['Remaining Bal', paged.summary.remaining]] as const).map(([k, v]) => (
-            <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{k === 'Orders' ? v : money(v)}</dd></div>
+            <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{k === 'Orders' ? v : wholeAmount(v)}</dd></div>
           ))}
         </dl>
       )}
@@ -154,6 +155,7 @@ export default function SalesPage() {
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className={`rounded-full px-2 py-0.5 text-xs ${statusClass(s.paymentStatus)}`}>{s.status === 'PENDING' ? 'Pending order' : s.paymentStatus}</span>
+                    {(s.advanceApplied ?? 0) > 0 && <span className="rounded-full border border-neutral-300 px-2 py-0.5 text-xs" title="Paid partly from the customer's advance">Advance</span>}
                     {s.returnStatus === 'PARTIAL' && <span className="text-xs text-neutral-500">Partially returned</span>}
                     {s.returnStatus === 'FULL' && <span className="text-xs text-neutral-500">Fully returned</span>}
                   </div>

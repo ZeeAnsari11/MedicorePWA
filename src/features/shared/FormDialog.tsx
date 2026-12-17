@@ -7,7 +7,7 @@ export type FieldOption = { value: string; label: string }
 export type Field = {
   name: string
   label: string
-  type?: 'text' | 'tel' | 'number' | 'select' | 'checkbox' | 'url'
+  type?: 'text' | 'tel' | 'number' | 'select' | 'choice' | 'checkbox' | 'url'
   options?: FieldOption[]
   placeholder?: string
   required?: string // the message shown when empty
@@ -76,6 +76,19 @@ export function FormDialog({
       {draft.resumed && <DraftNotice what={draftName ?? ''} onDiscard={() => { draft.clear(); setV(initial); setErrors({}) }} />}
       {fields.filter((f) => !f.hidden).map((f) => (
         <div key={f.name}>
+          {f.type === 'choice' ? (
+            <div className="block text-sm">
+              {f.label}
+              {/* Buttons instead of a native dropdown: a short list (branches) stays inside the dialog on a phone. */}
+              <div role="radiogroup" aria-label={f.label} className="mt-1 flex flex-wrap gap-2">
+                {f.options?.map((o) => (
+                  <button key={o.value} type="button" role="radio" aria-checked={v[f.name] === o.value} disabled={f.disabled}
+                    className={`min-h-11 rounded-lg border px-3 text-sm disabled:opacity-60 ${v[f.name] === o.value ? 'border-teal-700 bg-teal-700 text-white' : 'border-neutral-300 dark:border-neutral-700'}`}
+                    onClick={() => set(f.name, o.value)}>{o.label}</button>
+                ))}
+              </div>
+            </div>
+          ) : (
           <label className={f.type === 'checkbox' ? 'flex items-center gap-2 text-sm' : 'block text-sm'}>
             {f.type === 'checkbox' ? (
               <><input type="checkbox" checked={v[f.name] === 'true'} disabled={f.disabled} onChange={(e) => set(f.name, String(e.target.checked))} /> {f.label}</>
@@ -93,6 +106,7 @@ export function FormDialog({
               </>
             )}
           </label>
+          )}
           {f.help && <span className="block text-xs text-neutral-500">{f.help}</span>}
           {errors[f.name] && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{errors[f.name]}</span>}
         </div>

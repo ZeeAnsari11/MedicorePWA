@@ -5,3 +5,5 @@ dev-dist
 *.local
 coverage
 .DS_Store
+.vercel
+.env*

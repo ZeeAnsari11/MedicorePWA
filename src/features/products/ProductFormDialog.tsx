@@ -143,7 +143,7 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
         {can(record, 'products:create') && <button className={btn} disabled={!online} onClick={() => setQuick('category')}>+ New category</button>}
         {text('barcode', 'Barcode', { placeholder: 'Optional' })}
         {text('unit', 'Unit', { placeholder: 'e.g., tablet' })}
-        {text('packing', 'Packing', { placeholder: 'e.g., 10x10' })}
+        {text('packing', 'Packing', { placeholder: "12's" })}
         <label className="block text-sm">Description (optional)
           <input className={inputCls} maxLength={500} placeholder="Shown on sale invoices" value={v.description} onChange={(e) => set('description', e.target.value)} />
         </label>

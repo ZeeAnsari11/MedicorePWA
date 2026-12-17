@@ -1,5 +1,6 @@
+export type InvoiceRemarksConfig = { total: number; enabled: number; allEnabled: boolean; branchEnabled: boolean }
 export type InvoiceBalanceConfig = { total: number; enabled: number; allEnabled: boolean; branchEnabled: boolean }
-export type ConfigBranch = { id: string; name: string; isMain?: boolean; cpPercentEnabled?: boolean; cpPercent?: number; expiryAlertEnabled?: boolean; expiryAlertDays?: number }
+export type ConfigBranch = { id: string; name: string; isMain?: boolean; cpPercentEnabled?: boolean; cpPercent?: number; expiryAlertEnabled?: boolean; expiryAlertDays?: number; showInvoiceRemarks?: boolean; vendorPaymentMode?: 'INVOICE_WISE' | 'LUMP_SUM'; invoiceNotes?: string; invoiceRemarks?: string; invoiceNotes2?: string; stampTitle?: string; stampName?: string; hasStampImage?: boolean }
 
 /** Calculate CP / TP on %: on by default with 15%, per branch. */
 export const cpSettings = (b?: ConfigBranch) => ({ enabled: b?.cpPercentEnabled ?? true, percent: b?.cpPercent ?? 15 })

@@ -138,3 +138,21 @@ export function validateEntry(
   }
   return e
 }
+
+/** Identical sale lines: the same product, batch, price, discount and tax (quantity and bonus are what get added). */
+const sameSaleLine = (a: SaleLine, b: SaleLine) =>
+  a.productId === b.productId && a.batchId === b.batchId && a.unitPrice === b.unitPrice &&
+  (a.discountPercent ?? 0) === (b.discountPercent ?? 0) && (a.taxPercent ?? 0) === (b.taxPercent ?? 0)
+
+/** Identical lines become one: the first keeps its place and takes the others' quantity and bonus (same as the web). */
+export function mergeIdenticalSaleLines(lines: SaleLine[]): SaleLine[] {
+  const merged: SaleLine[] = []
+  for (const line of lines) {
+    // A challan line is locked: it never merges with, or absorbs, another line.
+    const twin = line.fromChallan ? undefined : merged.find((m) => !m.fromChallan && sameSaleLine(m, line))
+    if (!twin) { merged.push({ ...line }); continue }
+    twin.quantity += line.quantity
+    twin.bonus += line.bonus
+  }
+  return merged
+}

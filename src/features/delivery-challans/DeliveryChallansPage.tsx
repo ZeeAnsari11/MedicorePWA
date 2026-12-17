@@ -1,3 +1,4 @@
+import { moneyAmount } from '@/lib/money'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '@/api/client'
@@ -25,7 +26,7 @@ const TONE: Record<Status, string> = {
   INVOICED: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200',
   CANCELLED: 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300',
 }
-const money = (n: number) => n.toFixed(0)
+const money = moneyAmount
 const qtyOf = (c: Challan) => c.items.reduce((n, i) => n + i.quantity + (i.bonusQuantity ?? 0), 0)
 const batchesOf = (i: SaleItem) => [...i.batchAllocations, ...(i.bonusAllocations ?? [])].map((a) => a.batchNumber).filter((b, n, all) => all.indexOf(b) === n).join(', ')
 

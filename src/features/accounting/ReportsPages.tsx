@@ -1,6 +1,9 @@
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
+import { roundMoney, wholeAmount } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
+import { ReportButton } from '@/components/ui/ReportButton'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
 import { useApiQuery, type ApiQuery } from '@/offline/query'
@@ -9,10 +12,10 @@ import { openPdf } from '../sales/openPdf'
 import { useBranchScope } from '../shared/branch'
 import { balanceSheetSides, bracket, breakdownTotals, cashFlowSides, daysAgoISO, GROUPS, profitPercent, statementQuery, todayISO, type BalanceRow, type SheetGroup, type BalanceSheet, type Breakdown, type CashFlow, type ProfitGroupBy, type ProfitLoss, type ProfitStatement } from './reports-api'
 
-const money = (n: number) => n.toFixed(0)
+const money = wholeAmount
 
 function Head({ title, description }: { title: string; description: string }) {
-  return <div><h1 className="text-xl font-semibold">{title}</h1><p className="text-sm text-neutral-500">{description}</p></div>
+  return <div className="flex items-start justify-between gap-2"><div><h1 className="text-xl font-semibold">{title}</h1><p className="text-sm text-neutral-500">{description}</p></div><FilterToggle /></div>
 }
 
 /** Shared loading / error / stale-copy handling of a report. */
@@ -53,14 +56,25 @@ export function CashFlowPage() {
   return (
     <section className="space-y-4">
       <Head title="Cash Flow" description="Cash and bank money in and out, grouped by what moved it." />
-      <div className="grid grid-cols-2 gap-2">
-        <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
-        <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />
-      </div>
+      <FilterPanel activeCount={dated ? 1 : 0}>
+        <div className="grid grid-cols-2 gap-2">
+          <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
+          <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+          <button className={`${btn} col-span-2`} disabled={!dated} onClick={() => setRange({ from: '', to: '' })}>Clear filters</button>
+        </div>
+      </FilterPanel>
       <Report q={q} what="the cash flow">{(cf) => {
         const { receipts, payments } = cashFlowSides(cf)
         return (
           <>
+            <div className="flex justify-end">
+              <ReportButton title="Cash Flow" subtitle={dated ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'}
+                summary={[['Opening cash', money(cf.openingCash)], ['Cash in', money(cf.totalInflow)], ['Cash out', money(cf.totalOutflow)], ['Closing cash', money(cf.closingCash)]]}
+                rows={[
+                  ...receipts.map((r) => ({ Type: 'Receipts', Activity: r.label, Amount: money(r.inflow) })),
+                  ...payments.map((r) => ({ Type: 'Payments', Activity: r.label, Amount: money(r.outflow) })),
+                ]} />
+            </div>
             <Stats items={[['Opening cash', money(cf.openingCash), dated && range.from ? `Before ${range.from}` : 'Start'], ['Cash in', money(cf.totalInflow)], ['Cash out', money(cf.totalOutflow)], ['Closing cash', money(cf.closingCash), range.to ? `End of ${range.to}` : 'Today']]} />
             <p className="text-xs text-neutral-500">Cash and Bank accounts together. Voided entries are reversed, not hidden.</p>
             <div className="grid gap-4 lg:grid-cols-2">
@@ -112,10 +126,23 @@ export function BalanceSheetPage() {
   return (
     <section className="space-y-4">
       <Head title="Balance Sheet" description="Assets, liabilities, and equity as of a date." />
-      <div className="flex gap-2"><input className={inputCls} type="date" aria-label="As of date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /><button className={btn} disabled={asOf === todayISO()} onClick={() => setAsOf(todayISO())}>Clear filters</button></div>
+      <FilterPanel activeCount={asOf !== todayISO() ? 1 : 0}>
+        <div className="flex gap-2"><input className={inputCls} type="date" aria-label="As of date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /><button className={btn} disabled={asOf === todayISO()} onClick={() => setAsOf(todayISO())}>Clear filters</button></div>
+      </FilterPanel>
       <Report q={q} what="balance sheet">{(b) => (
         <>
-          <p className="text-right"><span className={`rounded-full border px-3 py-1 text-xs ${b.isBalanced ? 'border-neutral-300 dark:border-neutral-600' : 'border-red-500 text-red-600'}`}>{b.isBalanced ? 'Balanced (Assets = Liabilities + Equity)' : 'Out of balance'}</span></p>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <ReportButton title={`Balance Sheet as of ${asOf}`} rows={[
+              ...b.assets.map((r) => ({ Section: 'Assets', Account: r.accountName, Amount: roundMoney(r.amount) })),
+              { Section: 'Assets', Account: 'Total assets', Amount: roundMoney(b.totalAssets) },
+              ...b.liabilities.map((r) => ({ Section: 'Liabilities', Account: r.accountName, Amount: roundMoney(r.amount) })),
+              { Section: 'Liabilities', Account: 'Total liabilities', Amount: roundMoney(b.totalLiabilities) },
+              ...b.equity.map((r) => ({ Section: 'Equity', Account: r.accountName, Amount: roundMoney(r.amount) })),
+              { Section: 'Equity', Account: 'Net income (included in equity)', Amount: roundMoney(b.netIncome) },
+              { Section: 'Equity', Account: 'Total equity', Amount: roundMoney(b.totalEquity) },
+            ]} />
+            <span className={`rounded-full border px-3 py-1 text-xs ${b.isBalanced ? 'border-neutral-300 dark:border-neutral-600' : 'border-red-500 text-red-600'}`}>{b.isBalanced ? 'Balanced (Assets = Liabilities + Equity)' : 'Out of balance'}</span>
+          </div>
           <BalanceSheetSides b={b} />
         </>
       )}</Report>
@@ -136,11 +163,13 @@ export function ProfitLossPage() {
   return (
     <section className="space-y-4">
       <Head title="Profit & Loss" description="Revenue vs expenses, or gross profit by customer, vendor, manufacturer, order booker, city, territory or product, for a date range." />
-      <div className="grid grid-cols-2 gap-2">
-        <input className={inputCls} type="date" aria-label="From date" value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value) }} />
-        <input className={inputCls} type="date" aria-label="To date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
-        <button className={`${btn} col-span-2`} disabled={!changed} onClick={() => { setFrom(daysAgoISO(30)); setTo(todayISO()) }}>Clear filters</button>
-      </div>
+      <FilterPanel activeCount={changed ? 1 : 0}>
+        <div className="grid grid-cols-2 gap-2">
+          <input className={inputCls} type="date" aria-label="From date" value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value) }} />
+          <input className={inputCls} type="date" aria-label="To date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+          <button className={`${btn} col-span-2`} disabled={!changed} onClick={() => { setFrom(daysAgoISO(30)); setTo(todayISO()) }}>Clear filters</button>
+        </div>
+      </FilterPanel>
       <div className="flex gap-2 overflow-x-auto pb-1">
         <button className={pill(!groupBy && !margin)} onClick={() => mode(null, false)}>Statement</button>
         <button className={pill(margin)} onClick={() => mode(null, true)}>Margin statement</button>
@@ -175,7 +204,12 @@ function BreakdownView({ branchId, group, from, to }: { branchId: string | null;
       const t = breakdownTotals(b, shown)
       return (
         <div className={`${cardCls} space-y-3`}>
-          <h2 className="text-base font-semibold">Gross profit by {group.label.toLowerCase()}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Gross profit by {group.label.toLowerCase()}</h2>
+            <ReportButton title={`Gross profit by ${group.label.toLowerCase()}`} subtitle={`${from} to ${to}`} totalColumns={['Units', 'Net sales', 'Cost', 'Gross profit']}
+              summary={[['Profit', profitPercent(t.grossProfit, t.netSales)]]}
+              rows={shown.map((r) => ({ [group.column]: r.label, Invoices: r.invoices, Units: r.netUnits, 'Net sales': Math.round(r.netSales), Cost: Math.round(r.cogs), 'Gross profit': Math.round(r.grossProfit), Profit: profitPercent(r.grossProfit, r.netSales) }))} />
+          </div>
           <p className="text-xs text-neutral-500">Gross profit = net sales after returns, excluding tax, less the purchase cost of what was sold. Profit = gross profit as a percentage of net sales.</p>
           <input className={inputCls} type="search" aria-label={`Search ${group.label.toLowerCase()}`} placeholder={`Search ${group.label.toLowerCase()}...`} value={search} onChange={(e) => setSearch(e.target.value)} />
           {shown.length === 0 ? <EmptyState title="No sales in this period." /> : (

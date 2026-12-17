@@ -1,4 +1,4 @@
-import { priceAmount } from '@/lib/money'
+import { formatRs, priceAmount, wholeAmount } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
@@ -13,7 +13,6 @@ import { useProductBatches } from '../sales/data'
 import { AdjustStockDialog } from './AdjustStockDialog'
 import { expiryState, matchesStockFilter, stockFilters, type BranchConfig, type InventoryRollup, type ProductVendorSummary, type StockFilter } from './api'
 
-const money = (n: number) => n.toFixed(0)
 const TONE = {
   expired: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
   warn: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100',
@@ -73,6 +72,8 @@ export default function InventoryPage() {
   const q = useApiQuery<InventoryRollup[]>('/inventory', { from: range.from || undefined, to: range.to || undefined })
   const vendors = useApiQuery<ProductVendorSummary[]>('/vendor-products/summary')
   const branches = useApiQuery<BranchConfig[]>('/branches')
+  // Stock values (cost / trade) come from the inventory report, as on the web.
+  const report = useApiQuery<{ summary: { totalCostValue: number; totalRetailValue: number } }>('/reports/inventory')
   const vendorsByProduct = useMemo(() => new Map((vendors.data ?? []).map((r) => [r.productId, r.vendors])), [vendors.data])
   const rollup = useMemo(() => q.data ?? [], [q.data])
 
@@ -146,8 +147,11 @@ export default function InventoryPage() {
             {stats.map(([k, v, hint]) => (
               <div key={k} className={cardCls}><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-xl font-semibold tabular-nums">{v}</dd>{hint && <p className="text-xs text-neutral-500">{hint}</p>}</div>
             ))}
+            {report.data && ([['Stock value (cost)', report.data.summary.totalCostValue], ['Stock value (trade)', report.data.summary.totalRetailValue]] as const).map(([k, v]) => (
+              <div key={k} className={cardCls}><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-xl font-semibold tabular-nums">{wholeAmount(v)}</dd></div>
+            ))}
           </dl>
-          {dated && <p className="text-xs text-neutral-500">Stock is rebuilt from the stock movements. Expiry details only exist for today.</p>}
+          {dated && <p className="text-xs text-neutral-500">Stock is rebuilt from the stock movements. Expiry details only exist for today. Stock values are as of now.</p>}
         </>
       )}
 
@@ -163,7 +167,7 @@ export default function InventoryPage() {
                     <div className="min-w-0">
                       <p className="font-medium">{r.productName} <span className="text-neutral-500">· {r.unit}</span></p>
                       {r.barcode && <p className="text-neutral-500">{r.barcode}</p>}
-                      {(vendorsByProduct.get(r.productId) ?? []).length > 0 && <p className="truncate text-neutral-500">{(vendorsByProduct.get(r.productId) ?? []).map((v) => `${v.company} ${money(v.purchasePrice)}`).join(' · ')}</p>}
+                      {(vendorsByProduct.get(r.productId) ?? []).length > 0 && <p className="text-neutral-500">{(vendorsByProduct.get(r.productId) ?? []).map((v, i, all) => <span key={v.vendorId} className={i === 0 && all.length > 1 ? 'font-semibold' : undefined}>{i > 0 && ', '}{v.company}: {formatRs(v.purchasePrice)}</span>)}</p>}
                       {range.from && <p className="text-neutral-500 tabular-nums">Opening {r.openingQuantity ?? 0} · Received {r.receivedQuantity ?? 0} · Sold {r.soldQuantity ?? 0}</p>}
                       {!dated && r.nearestExpiryDate && <p className="flex items-center gap-2 text-neutral-500">Nearest expiry {new Date(r.nearestExpiryDate).toLocaleDateString()} <ExpiryBadge date={r.nearestExpiryDate} warnDays={expiryEnabled ? expiryDays : 30} /></p>}
                     </div>

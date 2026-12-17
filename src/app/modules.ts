@@ -27,10 +27,11 @@ export const MODULES: ModuleEntry[] = [
   { to: '/purchases', label: 'Purchases', group: 'Operations', anyOf: ['purchases:read'], built: true },
   { to: '/inventory', label: 'Inventory', group: 'Operations', anyOf: ['inventory:read'], built: true },
   { to: '/sales', label: 'Sales', group: 'Operations', anyOf: ['sales:read'], built: true },
+  { to: '/sales/pending-orders', label: 'Pending Orders', group: 'Operations', anyOf: ['pending_orders:read'], built: true },
   { to: '/sales/process-orders', label: 'Process Orders', group: 'Operations', anyOf: ['process_orders:read'], built: true },
   { to: '/delivery-challans', label: 'Delivery Challan', group: 'Operations', anyOf: ['delivery_challan:read'], built: true },
-  { to: '/sales/cash-receipt', label: 'Cash Receipt', group: 'Operations', anyOf: ['cash_receipt:read', 'cash_payment:read'], built: true },
-  { to: '/sales/cash-receipt-transactions', label: 'Cash Receipt Transactions', group: 'Operations', anyOf: ['cash_receipt:read', 'cash_payment:read'], built: true },
+  { to: '/sales/cash-receipt', label: 'Receipts & Payments', group: 'Operations', anyOf: ['cash_receipt:read', 'cash_payment:read'], built: true },
+  { to: '/sales/cash-receipt-transactions', label: 'Receipts & Payments Log', group: 'Operations', anyOf: ['cash_receipt:read', 'cash_payment:read'], built: true },
   { to: '/customers', label: 'Customers', group: 'Catalog & Masters', anyOf: ['customers:read'], built: true },
   { to: '/reports/ssr', label: 'SSR', group: 'Reports & Insights', anyOf: ['ssr:read'], built: true },
   { to: '/reports/claim-bonus', label: 'Bonus Claim', group: 'Reports & Insights', anyOf: ['claim_bonus:read'], built: true },
@@ -48,7 +49,7 @@ export const GROUP_ORDER = ['Overview', 'Operations', 'Catalog & Masters', 'Repo
 /** Order of the screens inside the sidebar (same as the web sidebar); screens not listed follow, in module order. */
 export const ITEM_ORDER = [
   '/', '/accounting',
-  '/sales', '/sales/process-orders', '/delivery-challans', '/purchases', '/inventory', '/accounting/returns', '/sales/cash-receipt', '/sales/cash-receipt-transactions',
+  '/sales', '/sales/pending-orders', '/sales/process-orders', '/delivery-challans', '/purchases', '/inventory', '/accounting/returns', '/sales/cash-receipt', '/sales/cash-receipt-transactions',
   '/products', '/manufacturers', '/vendors', '/customers', '/locations',
   '/reports/ssr', '/reports/claim-bonus', '/reports/claim-discount',
   '/accounting/customer-ledger', '/accounting/vendor-ledger', '/accounting/receipts', '/accounting/payments', '/accounting/journal-entries', '/accounting/expenses', '/accounting/general-ledger', '/accounting/loans', '/accounting/assets', '/accounting/profit-loss', '/accounting/balance-sheet', '/accounting/cash-flow',

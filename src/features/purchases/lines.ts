@@ -111,26 +111,36 @@ export const branchCpPercent = (b?: { cpPercentEnabled?: boolean; cpPercent?: nu
 export function priceHint(rateBasis: 'TP' | 'CP', rate: number, cpPercent: number): string | null {
   if (!(rate > 0) || !(cpPercent > 0)) return null
   return rateBasis === 'CP'
-    ? `TP ${priceAmount(roundPrice(rate / (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(rate)))}`
+    ? `TP ${priceAmount(roundPrice(rate * (1 + cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(rate)))}`
     : `CP ${priceAmount(roundPrice(rate * (1 - cpPercent / 100)))} · DP ${priceAmount(dealerPriceFromCp(roundPrice(rate * (1 - cpPercent / 100))))}`
 }
 
-export type PriceChangeRow = { productId: string; name: string; oldPrice: number; newPrice: number }
+/** A product whose TP or CP this purchase would change. */
+export type PriceChangeRow = { productId: string; name: string; oldCp: number; newCp: number; oldTp: number; newTp: number }
 
-/** Decreases vs the vendor's linked price (the highest rate entered per product); the server applies increases itself. */
+/**
+ * Products whose TP or CP this purchase would change; the last line of a product sets them. Rate is CP: TP is the CP plus the
+ * branch %. Rate is TP: CP is the rate less the line's Disc % (or the branch % when it has none).
+ */
 export function buildPriceRows(
-  lines: Pick<PurchaseLine, 'productId' | 'purchasePrice'>[],
-  links: { productId: string; purchasePrice: number }[],
-  names: Map<string, string>,
+  lines: Pick<PurchaseLine, 'productId' | 'purchasePrice' | 'discountPercent'>[],
+  products: { id: string; name: string; tp?: number; cp?: number }[],
+  rateBasis: 'TP' | 'CP',
+  branchPercent: number,
 ): PriceChangeRow[] {
-  const highest = new Map<string, number>()
-  for (const l of lines) highest.set(l.productId, Math.max(highest.get(l.productId) ?? 0, Number(l.purchasePrice)))
+  const last = new Map<string, (typeof lines)[number]>()
+  for (const l of lines) last.set(l.productId, l)
   const rows: PriceChangeRow[] = []
-  for (const [productId, newPrice] of highest) {
-    const link = links.find((vp) => vp.productId === productId)
-    const name = names.get(productId)
-    if (!link || name === undefined || newPrice >= link.purchasePrice) continue
-    rows.push({ productId, name, oldPrice: link.purchasePrice, newPrice })
+  for (const [productId, l] of last) {
+    const product = products.find((p) => p.id === productId)
+    if (!product) continue
+    const rate = Number(l.purchasePrice)
+    const pct = Number(l.discountPercent) > 0 ? Number(l.discountPercent) : branchPercent
+    const newCp = rateBasis === 'CP' ? roundPrice(rate) : roundPrice(rate * (1 - pct / 100))
+    const newTp = rateBasis === 'TP' ? roundPrice(rate) : roundPrice(newCp * (1 + branchPercent / 100))
+    const oldCp = product.cp ?? 0
+    const oldTp = product.tp ?? 0
+    if (Math.abs(newCp - oldCp) > 0.005 || Math.abs(newTp - oldTp) > 0.005) rows.push({ productId, name: product.name, oldCp, newCp, oldTp, newTp })
   }
   return rows
 }

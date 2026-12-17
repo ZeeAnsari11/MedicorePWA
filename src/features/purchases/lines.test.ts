@@ -34,9 +34,13 @@ describe('purchase lines (same rules as the web app)', () => {
     expect(priceHint('TP', 100, 0)).toBeNull()
   })
 
-  it('lists only price decreases against the vendor link, by the highest rate entered', () => {
-    const rows = buildPriceRows([line({ purchasePrice: 80 }), line({ key: 'z', purchasePrice: 95 }), line({ key: 'y', productId: 'p2', purchasePrice: 120 })], [{ productId: 'p1', purchasePrice: 100 }, { productId: 'p2', purchasePrice: 100 }], new Map([['p1', 'Panadol'], ['p2', 'Brufen']]))
-    expect(rows).toEqual([{ productId: 'p1', name: 'Panadol', oldPrice: 100, newPrice: 95 }])
+  it('lists products whose TP or CP the purchase would change', () => {
+    const products = [{ id: 'p1', name: 'Panadol', tp: 100, cp: 85 }, { id: 'p2', name: 'Brufen', tp: 100, cp: 85 }]
+    // TP rate 100 at 15%: CP 85, TP 100: p1 is unchanged. p2 at TP 120: CP 102, TP 120.
+    const rows = buildPriceRows([line({ purchasePrice: 100 }), line({ key: 'y', productId: 'p2', purchasePrice: 120 })], products, 'TP', 15)
+    expect(rows).toEqual([{ productId: 'p2', name: 'Brufen', oldCp: 85, newCp: 102, oldTp: 100, newTp: 120 }])
+    // CP rate 130 at 15%: TP 149.5
+    expect(buildPriceRows([line({ productId: 'p1', purchasePrice: 130 })], products, 'CP', 15)).toEqual([{ productId: 'p1', name: 'Panadol', oldCp: 85, newCp: 130, oldTp: 100, newTp: 149.5 }])
   })
 
   it('edit: quantity cannot drop below what is sold, and a fully sold batch cannot move', () => {

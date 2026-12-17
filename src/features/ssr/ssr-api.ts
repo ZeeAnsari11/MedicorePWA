@@ -1,3 +1,4 @@
+import { moneyAmount, wholeAmount } from '@/lib/money'
 import { karachiDay, monthStart } from '../claims/claims-api'
 
 export type SsrView = 'manufacturer' | 'vendor' | 'product' | 'grouped'
@@ -49,14 +50,14 @@ export const columnsFor = (report: Pick<SsrReport, 'canViewCost' | 'totals'>) =>
 export const ssrColumnKeys = (report: Pick<SsrReport, 'canViewCost' | 'totals'>) => columnsFor(report).map((c) => c.key)
 
 const qty = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
-const money = (n: number | null | undefined) => (n === null || n === undefined ? '-' : n.toFixed(0))
+const money = (n: number | null | undefined) => (n === null || n === undefined ? '-' : wholeAmount(n))
 const yes = (v: string | null) => (v === 'yes' ? 'Yes' : v === 'no' ? 'No' : v === 'vendor' ? 'Vendor' : '')
 
 /** One cell of a row as text (the same figures the web table shows). */
 export function cellText(key: string, r: SsrRow): string {
   switch (key) {
     case 'pack': return r.pack || ''
-    case 'rate': return r.rate === undefined ? '' : money(r.rate)
+    case 'rate': return r.rate === undefined ? '' : moneyAmount(r.rate)
     case 'opening': return qty(r.opening)
     case 'purchased': return qty(r.purchased)
     case 'totalStock': return qty(r.totalStock)

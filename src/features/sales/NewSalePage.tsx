@@ -14,6 +14,8 @@ import { formatRs, moneyAmount, priceAmount, wholeAmount } from '@/lib/money'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
+import type { OutboxOp } from '@/db'
+import type { QueuedPayload } from '@/offline/replay-transport'
 import { useSyncEngine } from '@/sync/runtime'
 import { uuidv7 } from '@/sync/ids'
 import { useBranchChoice } from '../shared/branch'
@@ -24,7 +26,7 @@ import type { ProductRow } from '../products/api'
 import { PAYMENT_METHODS, type CustomerAdvance, type LastPrice, type OrderBooker, type PaymentMethod, type PaymentStatus } from './api'
 import { bodyOf, usePendingOps, useProductBatches } from './data'
 import {
-  allocateAcrossBatches, belowFloor, eligibleBatches, EMPTY_DRAFT, lineTotal, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
+  allocateAcrossBatches, belowFloor, eligibleBatches, EMPTY_DRAFT, lineTotal, mergeIdenticalSaleLines, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
   type EntryDraft, type SaleLine,
 } from './lines'
 
@@ -51,8 +53,14 @@ const linesFromChallan = (c: OpenChallan) => linesFromItems(c.items, `dc-${c.id}
 
 
 /** New Sale: the web app's screen and rules, usable from saved data when offline (the server numbers and posts it later). */
-export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
-  const isEdit = !!editSale
+export default function NewSalePage({ editSale, queued }: { editSale?: Sale; queued?: OutboxOp } = {}) {
+  // A sale made offline that is still waiting to be sent: edited in place in the outbox.
+  const queuedBody = queued ? bodyOf<{ branchId?: string; customerId?: string; notes?: string }>(queued) : undefined
+  const queuedLines = queued ? ((queued.payload as QueuedPayload).meta as { lines?: SaleLine[] } | undefined)?.lines : undefined
+  const isEdit = !!editSale || !!queued
+  // An order still waiting in Process Orders: saved as an order (no invoice number), and back to Pending Orders afterwards.
+  const isPendingOrder = editSale?.status === 'PENDING' || !!queued
+  const backTo = isPendingOrder ? '/sales/pending-orders' : '/sales'
   const { record } = useAuth()
   const online = useOnline()
   const nav = useNavigate()
@@ -63,25 +71,25 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
   const canViewPrices = can(record, 'sales:view_prices')
 
   // The sale's branch is the form's own field: locked for branch users, the main branch by default for admins.
-  const [picked, setPicked] = useState(editSale?.branchId ?? '')
+  const [picked, setPicked] = useState(editSale?.branchId ?? queuedBody?.branchId ?? '')
   const main = (record?.branches ?? []).find((b) => b.isMain && b.isActive) ?? bc.active[0]
-  const branchId = editSale?.branchId ?? bc.lockedBranchId ?? (picked || main?.id || '')
+  const branchId = editSale?.branchId ?? queuedBody?.branchId ?? bc.lockedBranchId ?? (picked || main?.id || '')
 
   const customers = useApiQuery<CustomerRow[]>('/customers', undefined, { branch: branchId || null })
   const products = useApiQuery<ProductRow[]>('/products', undefined, { branch: branchId || null })
   const bookers = useApiQuery<OrderBooker[]>(canPickBooker && branchId ? '/sales/order-bookers' : null, { branchId })
   const pendingCustomers = usePendingOps('customers', 'customers.create')
 
-  const [customerId, setCustomerId] = useState(editSale?.customerId ?? '') // '' = not chosen yet; an order always names a customer (the Walk-in Customer for a walk-in)
+  const [customerId, setCustomerId] = useState(editSale?.customerId ?? queuedBody?.customerId ?? '') // '' = not chosen yet; an order always names a customer (the Walk-in Customer for a walk-in)
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [detailsCollapsed, setDetailsCollapsed] = useState(false)
   const [status, setStatus] = useState<PaymentStatus>('UNPAID')
   const [partialAmount, setPartialAmount] = useState('')
   const [pickedBooker, setPickedBooker] = useState('')
-  const [notes, setNotes] = useState(editSale?.notes ?? '')
+  const [notes, setNotes] = useState(editSale?.notes ?? queuedBody?.notes ?? '')
   // The original sale's stock counts as available again while it is being edited.
   const restoreByBatch = useMemo(() => usedByBatch(editSale ? linesFromItems(editSale.items, 'existing') : []), [editSale])
-  const [lines, setLines] = useState<SaleLine[]>(() => (editSale ? linesFromItems(editSale.items, 'existing') : []))
+  const [lines, setLines] = useState<SaleLine[]>(() => (editSale ? linesFromItems(editSale.items, 'existing') : queuedLines ?? []))
   // Delivery challans of the customer already put into this sale, and the confirm pop-up for making a new one.
   const [challanIds, setChallanIds] = useState<string[]>([])
   const [challanPrompt, setChallanPrompt] = useState(false)
@@ -157,13 +165,19 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
       setEditing(null)
       return
     }
-    setLines((prev) => {
+    if (lines.length === 0 && customerId) setDetailsCollapsed(true)
+    const withNew = (prev: SaleLine[]) => {
       const at = replaceGroupId ? prev.findIndex((l) => l.groupId === replaceGroupId) : -1
       if (at < 0) return [...prev, ...newLines]
       const rest = prev.filter((l) => l.groupId !== replaceGroupId)
       rest.splice(at, 0, ...newLines)
       return rest
-    })
+    }
+    // The same product, batch, price, discount and tax twice is one line: their quantities (and bonus) are added.
+    const combined = withNew(lines)
+    const next = mergeIdenticalSaleLines(combined)
+    if (next.length < combined.length) setNotice('Added to the identical line already in the list')
+    setLines(next)
     setEditing(null)
   }
   const onEdit = (line: SaleLine) => {
@@ -204,17 +218,32 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
       notes: notes.trim() || undefined,
       clientOpId: opId.current,
     }
+    if (queued) {
+      try {
+        const p = queued.payload as QueuedPayload
+        await engine!.editOp(queued.opId, {
+          payload: { ...p, label: `Order · ${customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · ${wholeAmount(grandTotal)}`, request: { ...p.request, body: { ...(p.request.body as object), customerId: customerId || undefined, notes: notes.trim() || undefined, items } }, meta: { lines } },
+        })
+        void engine?.syncNow()
+        nav(backTo)
+      } catch (e) {
+        setError((e as Error).message)
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
     if (editSale) {
       try {
         await performWrite({
-          label: `Edit invoice ${editSale.invoiceNumber}`, type: 'sales.update', entity: 'sales', replaySafe: false,
-          request: { method: 'PATCH', path: `/sales/${editSale.id}`, body: { customerId: customerId || undefined, notes: notes.trim(), items } },
+          label: isPendingOrder ? `Edit order ${editSale.orderNumber}` : `Edit invoice ${editSale.invoiceNumber}`, type: 'sales.update', entity: 'sales', replaySafe: false,
+          request: { method: 'PATCH', path: isPendingOrder ? `/sales/orders/${editSale.id}` : `/sales/${editSale.id}`, body: { customerId: customerId || undefined, notes: notes.trim(), items } },
         })
         invalidateApi()
-        nav('/sales')
+        nav(backTo)
       } catch (e) {
-        // A 409 means a payment or return landed meanwhile: the invoice is now locked, so go back to the list where it shows so.
-        if (e instanceof ApiError && e.status === 409) nav('/sales')
+        // A 409 means a payment or return landed meanwhile (or the order was processed): go back to the list where it shows so.
+        if (e instanceof ApiError && e.status === 409) nav(backTo)
         else setError(e instanceof ApiError ? e.message : (e as Error).message)
       } finally {
         setSaving(false)
@@ -227,6 +256,7 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
         type: 'sales.create', entity: 'sales', clientId: opId.current, replaySafe: true,
         dependsOn: pendingCustomerOp ? [pendingCustomerOp.opId] : undefined,
         request: { method: 'POST', path: '/sales', body, idFrom: 'id' },
+        meta: { lines },
       })
       invalidateApi()
       void engine?.syncNow()
@@ -282,10 +312,10 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">{isEdit ? `Edit Invoice ${editSale!.invoiceNumber}` : 'New Sale'}</h1>
-          <p className="text-sm text-neutral-500">{isEdit ? 'Payments and returns are blocked once money is recorded' : branchId ? `Selling from ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Selling'}</p>
+          <h1 className="text-xl font-semibold">{queued ? 'Edit Order (not sent yet)' : isPendingOrder ? `Edit Order ${editSale!.orderNumber}` : isEdit ? `Edit Invoice ${editSale!.invoiceNumber}` : 'New Sale'}</h1>
+          <p className="text-sm text-neutral-500">{queued ? 'Saved on this device; it is sent when you are online' : isPendingOrder ? 'Waiting in Process Orders; saving updates it there' : isEdit ? 'Payments and returns are blocked once money is recorded' : branchId ? `Selling from ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Selling'}</p>
         </div>
-        <Link className={btn} to="/sales">{isEdit ? 'Cancel' : 'Back to Sales'}</Link>
+        <Link className={btn} to={backTo}>{isEdit ? 'Cancel' : 'Back to Sales'}</Link>
       </div>
       {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">Offline: this sale is saved on the device and sent later. Stock shown is from the last time you were online.</p>}
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
@@ -293,10 +323,12 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
       {notice && <p role="status" className="rounded-lg bg-teal-50 p-2 text-sm text-teal-900 dark:bg-teal-900/30 dark:text-teal-100">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-neutral-300 px-3 text-left text-sm dark:border-neutral-700" aria-expanded={!detailsCollapsed} aria-controls="sale-details" onClick={() => setDetailsCollapsed((c) => !c)}>
-        <span className="min-w-0 truncate"><b>Sale details</b>{detailsCollapsed && <span className="text-neutral-500"> · {customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · {PAYMENT_METHODS.find((m) => m.value === method)?.label} · {bookerName}</span>}</span>
-        <span aria-hidden>{detailsCollapsed ? '▸' : '▾'}</span>
-      </button>
+      <section className={sectionCls} aria-label="Sale information">
+        <button type="button" className="flex min-h-11 w-full items-center gap-3 text-left" aria-expanded={!detailsCollapsed} aria-controls="sale-details" onClick={() => setDetailsCollapsed((c) => !c)}>
+          <SectionIcon><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></SectionIcon>
+          <span className="min-w-0 flex-1"><b className="text-base">Sale Information</b>{detailsCollapsed && <span className="block truncate text-xs text-neutral-500">{customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · {PAYMENT_METHODS.find((m) => m.value === method)?.label} · {bookerName}</span>}</span>
+          <span aria-hidden>{detailsCollapsed ? '▸' : '▾'}</span>
+        </button>
       <div id="sale-details" hidden={detailsCollapsed} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Customer
           <SearchSelect label="Customer" value={customerId} options={customerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
@@ -327,49 +359,68 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
           )}
         </label>
       </div>
+      </section>
 
-      <div className="space-y-2">
-        <h2 className="text-sm font-medium">Line items</h2>
+      <section className={sectionCls} aria-label="Add products">
+        <h2 className="flex items-center gap-3 text-base font-semibold">
+          <SectionIcon><path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></SectionIcon>
+          Add Products
+        </h2>
         <EntryRow
           key={`${editing?.groupId ?? 'new'}-${lines.length === 0 ? 'empty' : 'lines'}-${notice ?? ''}`}
           products={products.data ?? []} productsLoading={products.loading && !products.data} branchId={branchId} customerId={customerId && !pendingCustomerOp ? customerId : ''}
           lines={lines} restore={restoreByBatch} editing={editing} canViewPrices={canViewPrices} admin={isAdmin(record)} onCommit={onCommit} onCancelEdit={() => setEditing(null)}
         />
-        <ul className="space-y-1" aria-label="Sale lines">
+      </section>
+
+      <div className="space-y-2">
+        <div className="flex items-center gap-3 rounded-2xl bg-teal-50 p-3 dark:bg-teal-900/20">
+          <SectionIcon><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></SectionIcon>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold">Added Products</h2>
+            {lines.length === 0 && <p className="text-xs text-neutral-500">Search and add products to your sale.</p>}
+          </div>
+          <span role="status" aria-label="Item count" className="shrink-0 text-sm font-medium text-teal-700 dark:text-teal-300">{lines.length} {lines.length === 1 ? 'item' : 'items'}</span>
+        </div>
+        <ul className="flex flex-col-reverse gap-1" aria-label="Sale lines">
           {lines.map((l, i) => (
             <li key={l.key} className={`flex items-center justify-between gap-2 rounded-lg border border-neutral-300 p-2 text-sm dark:border-neutral-700 ${editing?.groupId === l.groupId ? 'border-teal-600' : ''}`} data-testid={`line-${i}`}>
+              <span aria-hidden className="w-6 shrink-0 text-right text-xs tabular-nums text-neutral-500">{i + 1}</span>
               <button className="min-w-0 flex-1 text-left" disabled={l.fromChallan} onClick={() => onEdit(l)}>
                 <span className="font-medium">{l.productName}{l.fromChallan && <span className="ml-2 rounded-full border border-neutral-300 px-2 text-xs font-normal" title={`From delivery challan ${l.challanNumber ?? ''}`}>DC</span>}</span>
-                <span className="block text-xs text-neutral-500">Batch {l.batchNumber} · {l.quantity}{l.bonus ? ` + ${l.bonus} free` : ''} × {moneyAmount(l.unitPrice)}{l.discountPercent ? ` · −${l.discountPercent}%` : ''}{l.taxPercent ? ` · +${l.taxPercent}% tax` : ''}</span>
+                <span className="block text-xs text-neutral-500">Batch {l.batchNumber} · <b className="font-semibold text-neutral-900 dark:text-neutral-100">{l.quantity}{l.bonus ? ` + ${l.bonus} free` : ''} × {moneyAmount(l.unitPrice)}</b>{l.discountPercent ? ` · −${l.discountPercent}%` : ''}{l.taxPercent ? ` · +${l.taxPercent}% tax` : ''}</span>
               </button>
               <span className="tabular-nums">{moneyAmount(lineTotal(l))}</span>
               {!l.fromChallan && <button className={`${btn} text-red-700 dark:text-red-400`} aria-label={`Remove ${l.productName}`} onClick={() => setLines((p) => p.filter((x) => x.key !== l.key))}>✕</button>}
             </li>
           ))}
         </ul>
-        {lines.length === 0 && <p className="py-3 text-center text-sm text-neutral-500">No items added yet. Search a product above to begin.</p>}
         {challanIds.length === 0 && openChallans.length > 0 && (
           <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
             {customerOptions.find((c) => c.value === customerId)?.label ?? 'This customer'} has delivery challan {openChallans.map((c) => c.challanNumber).join(', ')}. Its items are added, locked, when you enter the first product.
           </p>
         )}
-        <p className="text-xs text-neutral-500">Each line defaults to the nearest-expiry batch; a quantity beyond that batch's stock splits into the next batches. Press Enter in Tax % to add the line, Esc to clear the entry row.</p>
+        <p className="hidden text-xs text-neutral-500 sm:block">Each line defaults to the nearest-expiry batch; a quantity beyond that batch's stock splits into the next batches. Press Enter in Tax % to add the line, Esc to clear the entry row.</p>
       </div>
 
       {advOffered && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-600/40 bg-teal-50 p-3 text-sm dark:bg-teal-900/20">
           <p>
-            This customer has <b className="tabular-nums">{wholeAmount(advBalance)}</b> advance.{' '}
-            {applyAdvance ? <><b className="tabular-nums">{wholeAmount(advUsed)}</b> will be paid from it{advBalance - advUsed > 0.005 && <> and <b className="tabular-nums">{wholeAmount(advBalance - advUsed)}</b> stays as advance</>}.</> : 'Do you want to adjust it in this invoice?'}
+            This customer has <b className="tabular-nums">{moneyAmount(advBalance)}</b> advance.{' '}
+            {applyAdvance ? <><b className="tabular-nums">{wholeAmount(advUsed)}</b> will be paid from it{advBalance - advUsed > 0.005 && <> and <b className="tabular-nums">{moneyAmount(advBalance - advUsed)}</b> stays as advance</>}.</> : 'Do you want to adjust it in this invoice?'}
           </p>
           <button className={applyAdvance ? btn : btnPrimary} onClick={() => setApplyAdvance((v) => !v)}>{applyAdvance ? "Don't apply" : 'Apply advance'}</button>
         </div>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-neutral-300 p-3 dark:border-neutral-700">
+      <section className={sectionCls} aria-label="Payment information">
+        <h2 className="flex items-center gap-3 text-base font-semibold">
+          <SectionIcon><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></SectionIcon>
+          Payment Information
+        </h2>
         <div className="grid grid-cols-2 gap-3">
           {/* Payment status and Amount paid are for admins; everyone else books the order unpaid (as on the web). */}
-          {isEdit && isAdmin(record) && <p className="col-span-2 text-sm text-neutral-500">Unpaid invoice: payment is recorded separately after saving.</p>}
+          {isEdit && isAdmin(record) && <p className="col-span-2 text-sm text-neutral-500">{isPendingOrder ? 'Payment is recorded once the order is processed.' : 'Unpaid invoice: payment is recorded separately after saving.'}</p>}
           {isAdmin(record) && !isEdit && <>
           <label className="block text-sm">Payment status
             <select className={inputCls} value={status} disabled={walkIn} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
@@ -384,20 +435,27 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
             <input className={inputCls} placeholder="Optional" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
         </div>
-        <div className="text-right">
+        <div className="border-t border-neutral-200 pt-3 text-right dark:border-neutral-800">
           <p className="text-xs text-neutral-500">Grand total</p>
           <p className="text-2xl font-semibold tabular-nums" data-testid="grand-total">{wholeAmount(grandTotal)}</p>
           {!online && <p className="text-xs text-neutral-500">Estimate; the server calculates the final amount.</p>}
         </div>
-      </div>
+      </section>
 
-      <div className="flex justify-end gap-2">
-        <button className={btn} onClick={() => { draft.clear(); nav('/sales') }}>Cancel</button>
+      <div id="sale-actions" className="flex justify-end gap-2">
+        <button className={btn} onClick={() => { draft.clear(); nav(backTo) }}>Cancel</button>
         {!isEdit && can(record, 'delivery_challan:create') && (
           <button className={btn} disabled={saving || !online || !branchId || !customerId || !!pendingCustomerOp || newLines.length === 0} title={!customerId ? 'Choose a customer first' : !online ? 'Needs a connection' : undefined} onClick={() => setChallanPrompt(true)}>Delivery Challan</button>
         )}
-        <button className={btnPrimary} disabled={saving || (isEdit && !online) || !branchId || !customerId || lines.length === 0} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Selling…') : isEdit ? 'Save Changes' : 'Complete Sale'}</button>
+        <button className={btnPrimary} disabled={saving || (isEdit && !queued && !online) || !branchId || !customerId || lines.length === 0} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Selling…') : isEdit ? 'Save Changes' : 'Complete Sale'}</button>
       </div>
+
+      {lines.length > 0 && (
+        <div role="status" aria-label="Order summary" className="sticky z-10 -mx-4 flex items-center justify-between gap-3 border-t border-neutral-200 bg-white/95 px-4 py-2 text-sm shadow-[0_-2px_8px_rgba(0,0,0,0.06)] backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95" style={{ bottom: 'calc(4.75rem + var(--safe-bottom))' }}>
+          <span><b className="tabular-nums">{lines.length}</b> {lines.length === 1 ? 'item' : 'items'} · <b className="tabular-nums">{wholeAmount(grandTotal)}</b></span>
+          <button type="button" className={btn} onClick={() => document.getElementById('sale-actions')?.scrollIntoView({ behavior: 'smooth', block: 'end' })}>Finish ↓</button>
+        </div>
+      )}
 
       {challanPrompt && (
         <Modal title="Create delivery challan?" onClose={() => !saving && setChallanPrompt(false)} footer={<>
@@ -413,12 +471,19 @@ export default function NewSalePage({ editSale }: { editSale?: Sale } = {}) {
           <button className={btn} onClick={() => { setAdvancePrompt(false); setAdvanceDeclined(true); void submit(false) }}>No, keep unpaid</button>
           <button className={btnPrimary} onClick={() => { setAdvancePrompt(false); setApplyAdvance(true); void submit(true) }}>Apply advance</button>
         </>}>
-          <p className="text-sm">This customer has <b className="tabular-nums">{wholeAmount(advBalance)}</b> advance. Apply <b className="tabular-nums">{wholeAmount(advOffer)}</b> to this invoice?</p>
+          <p className="text-sm">This customer has <b className="tabular-nums">{moneyAmount(advBalance)}</b> advance. Apply <b className="tabular-nums">{moneyAmount(advOffer)}</b> to this invoice?</p>
         </Modal>
       )}
     </section>
   )
 }
+
+const iconCls = 'size-5'
+/** Round teal badge that leads each section card. */
+function SectionIcon({ children }: { children: React.ReactNode }) {
+  return <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-white"><svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg></span>
+}
+const sectionCls = 'space-y-3 rounded-2xl border border-neutral-200 bg-white p-3 shadow-sm dark:border-neutral-800 dark:bg-neutral-900'
 
 /** "Last sold to this customer: Rs. 425 (03/12/2026)" and how the price being typed compares (higher is good when selling). */
 function LastPriceHint({ last, current }: { last: LastPrice; current: number }) {
@@ -443,6 +508,10 @@ function EntryRow({
   const [draft, setDraft] = useState<EntryDraft>(editing?.draft ?? EMPTY_DRAFT)
   const [priceTouched, setPriceTouched] = useState(!!editing) // a typed price is never overwritten by auto-fill
   const [attempted, setAttempted] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const focusSearch = () => requestAnimationFrame(() => root.current?.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus())
+  // The first line remounts this row, so it takes the cursor back when it appears after one has been added.
+  useEffect(() => { if (lines.length > 0 && !editing) focusSearch() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const product = products.find((p) => p.id === draft.productId)
   const batches = useProductBatches(draft.productId || null, branchId || null)
   const available = useMemo(
@@ -481,6 +550,8 @@ function EntryRow({
       editing?.groupId ?? null,
     )
     setDraft(EMPTY_DRAFT); setPriceTouched(false); setAttempted(false)
+    // Ready for the next product: the booker adds 40-50 in a row, so the search box takes the cursor back.
+    focusSearch()
   }
 
   const preview = lineTotal({ quantity: Number(draft.quantity) || 0, unitPrice: Number(unitPrice) || 0, discountPercent: Number(draft.discountPercent) || 0, taxPercent: Number(draft.taxPercent) || 0 })
@@ -498,7 +569,7 @@ function EntryRow({
   )
 
   return (
-    <div role="group" aria-label="New line item" className="space-y-2 rounded-lg border border-neutral-300 bg-neutral-50 p-3 dark:border-neutral-700 dark:bg-neutral-900/50" onKeyDown={(e) => { if (e.key === 'Escape') clear() }}>
+    <div ref={root} role="group" aria-label="New line item" className="space-y-2" onKeyDown={(e) => { if (e.key === 'Escape') clear() }}>
       {editing && <p className="text-xs text-teal-700 dark:text-teal-300">Editing line {editing.serial}. Press Enter on Tax % to update, Esc to cancel.</p>}
       <div>
         <SearchSelect
@@ -516,7 +587,7 @@ function EntryRow({
         <BadgeSelect label="Expiry" value={batchId} disabled={!draft.productId || available.length === 0} placeholder="Auto (FEFO)"
           options={available.map((b) => ({ value: b.id, label: new Date(b.expiryDate).toLocaleDateString('en-GB') }))} onChange={(id) => set({ batchId: id })} />
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {num('Qty', 'quantity')}
         {num('Bonus', 'bonusQuantity')}
         {num('Unit price', 'unitPrice', unitPrice, (v) => { set({ unitPrice: v }); setPriceTouched(true) })}

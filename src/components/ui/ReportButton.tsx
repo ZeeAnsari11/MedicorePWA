@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { btn } from '@/components/ui/Modal'
+import { useCompanyLogo } from '@/features/shared/company-logo'
 import { csvText, reportHtml, slug, totalsRow, type Cell, type ReportRow } from '@/lib/report-export'
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
 /** "Download Report": the rows as an Excel/CSV file or a printable PDF. Works offline from the rows on screen. */
 export function ReportButton({ title, rows, subtitle, info, summary, totalColumns, disabled, getRows }: Props) {
   const { record } = useAuth()
+  const logo = useCompanyLogo()
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const load = async () => (getRows ? getRows() : rows)
@@ -35,7 +37,7 @@ export function ReportButton({ title, rows, subtitle, info, summary, totalColumn
         return
       }
       const branch = record?.selectedBranch && record.selectedBranch !== 'all' ? (record.branches.find((b) => b.id === record.selectedBranch)?.name ?? '') : 'All branches'
-      const html = reportHtml(title, { business: '', period: subtitle ?? `As of ${new Date().toLocaleDateString('en-GB')}`, branch, info: info ?? [], preparedBy: record?.username ?? '' }, typeof summary === 'function' ? summary(data) : summary, data, total)
+      const html = reportHtml(title, { business: '', logo, period: subtitle ?? `As of ${new Date().toLocaleDateString('en-GB')}`, branch, info: info ?? [], preparedBy: record?.username ?? '' }, typeof summary === 'function' ? summary(data) : summary, data, total)
       const win = window.open('', '_blank')
       if (!win) { setError('Allow pop-ups to print the report.'); return }
       win.document.write(html); win.document.close()

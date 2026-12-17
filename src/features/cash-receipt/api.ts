@@ -13,8 +13,8 @@ export const RECEIPT_KIND = {
 
 /** Wording of the two kinds of sheet. */
 export const KIND_TEXT = {
-  sale: { title: 'Cash Receipt', party: 'Customer', invoiceCol: 'S-Invoice', settledCol: 'S-I-Received', saved: 'receipt', branchHint: 'Select a branch to enter receipts.', balCol: 'Cust. Bal.', listTitle: 'Cash Receipt Transactions', numberCol: 'CR Transaction #', newLabel: 'New Cash Receipt' },
-  purchase: { title: 'Bulk Purchase Receipt', party: 'Vendor', invoiceCol: 'P-Invoice', settledCol: 'P-I-Paid', saved: 'payment', branchHint: 'Select a branch to enter payments.', balCol: 'Vendor Bal.', listTitle: 'Bulk Purchase Receipt Transactions', numberCol: 'CP Transaction #', newLabel: 'New Purchase Receipt' },
+  sale: { title: 'Cash Receipts', party: 'Customer', invoiceCol: 'S-Invoice', settledCol: 'S-I-Received', saved: 'receipt', branchHint: 'Select a branch to enter receipts.', balCol: 'Cust. Bal.', listTitle: 'Cash Receipts Logs', numberCol: 'CR Transaction #', newLabel: 'New Cash Receipt' },
+  purchase: { title: 'Vendor Payments', party: 'Vendor', invoiceCol: 'P-Invoice', settledCol: 'P-I-Paid', saved: 'payment', branchHint: 'Select a branch to enter payments.', balCol: 'Vendor Bal.', listTitle: 'Vendor Payments Logs', numberCol: 'CP Transaction #', newLabel: 'New Purchase Receipt' },
 } as const
 
 export type LookupInvoice = {
@@ -39,7 +39,7 @@ export type CashRowError = { invoiceId: string; reason: string }
 type LookupPurchase = { id: string; invoiceNumber: string; purchaseDate: string; vendorId: string; vendorName: string; grandTotal: number; netTotal: number; paid: number; balance: number; payable: boolean; vendorBalance: number }
 type PaymentResult = Omit<CashReceiptResult, 'rows'> & { rows: (Omit<CashReceiptResult['rows'][number], 'customerName'> & { vendorName: string })[] }
 type PaymentRow = Omit<CashTransactionRow, 'customerId' | 'customerName' | 'saleDate' | 'customerBalance' | 'received'> & { vendorId: string; vendorName: string; purchaseDate: string; vendorBalance: number; paid: number }
-type PaymentTransaction = Omit<CashTransaction, 'rows'> & { rows: PaymentRow[] }
+type PaymentTransaction = Omit<CashTransaction, 'rows'> & { rows: PaymentRow[]; lump?: boolean; lumpEntries?: Array<{ vendorId: string; vendorName: string; amount: number; reference?: string }> }
 type PaymentSummary = Omit<CashTransactionSummary, 'customers'> & { vendors: string[] }
 
 export const lookupOf = (p: LookupPurchase): LookupInvoice => ({ id: p.id, invoiceNumber: p.invoiceNumber, saleDate: p.purchaseDate, customerId: p.vendorId, customerName: p.vendorName, grandTotal: p.grandTotal, netTotal: p.netTotal, received: p.paid, balance: p.balance, payable: p.payable, customerBalance: p.vendorBalance })

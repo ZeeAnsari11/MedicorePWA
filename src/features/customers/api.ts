@@ -16,10 +16,15 @@ export type CustomerRow = {
   licenseNumber?: string
   licenseExpiry?: string
   showOutstandingOnInvoice?: boolean
+  /** Remarks, notes and pharmacist stamp on this customer's invoices (on unless switched off). */
+  showRemarksOnInvoice?: boolean
+  customerNumber?: string
   totalDue?: number
+  totalSold?: number
+  totalReceived?: number
   outstandingBalance?: number
 }
-export type BranchRow = { id: string; name: string; code: string; isMain?: boolean; isActive: boolean; showPreviousBalance?: boolean }
+export type BranchRow = { id: string; name: string; code: string; isMain?: boolean; isActive: boolean; showPreviousBalance?: boolean; showInvoiceRemarks?: boolean }
 export type CityRow = { id: string; name: string; isActive: boolean; branchId?: string }
 export type TerritoryRow = { id: string; name: string; cityId: string; isActive: boolean; branchId?: string }
 
@@ -37,6 +42,8 @@ export type CustomerCreateBody = {
   licenseNumber?: string
   licenseExpiry?: string
   showOutstandingOnInvoice?: boolean
+  /** Only sent when the box was touched; otherwise the server uses the branch's switch. */
+  showRemarksOnInvoice?: boolean
   clientOpId: string
 }
 export type CustomerForm = Omit<CustomerCreateBody, 'clientOpId' | 'branchId'> & { branchId: string }
@@ -55,9 +62,9 @@ export function validateCustomer(v: CustomerForm, creating: boolean): Record<str
 /** Only the fields that changed (the web app also sends a partial PATCH). */
 export function changedFields(before: CustomerRow, after: CustomerForm): Partial<CustomerForm> {
   const out: Record<string, unknown> = {}
-  for (const k of ['name', 'phone', 'address', 'code', 'ntn', 'licenseNumber', 'licenseExpiry', 'territory', 'city', 'isDealer', 'showOutstandingOnInvoice'] as const) {
-    if (k === 'showOutstandingOnInvoice' && after[k] === undefined) continue // untouched: keeps what the customer has
-    const a = (before[k] ?? (k === 'isDealer' || k === 'showOutstandingOnInvoice' ? false : '')) as unknown
+  for (const k of ['name', 'phone', 'address', 'code', 'ntn', 'licenseNumber', 'licenseExpiry', 'territory', 'city', 'isDealer', 'showOutstandingOnInvoice', 'showRemarksOnInvoice'] as const) {
+    if ((k === 'showOutstandingOnInvoice' || k === 'showRemarksOnInvoice') && after[k] === undefined) continue // untouched: keeps what the customer has
+    const a = (before[k] ?? (k === 'isDealer' || k === 'showOutstandingOnInvoice' ? false : k === 'showRemarksOnInvoice' ? true : '')) as unknown
     const b = after[k] as unknown
     if (typeof a === 'string' || typeof b === 'string' ? String(a ?? '').trim() !== String(b ?? '').trim() : a !== b) {
       // An emptied licence date is sent as "clear", like the web form.

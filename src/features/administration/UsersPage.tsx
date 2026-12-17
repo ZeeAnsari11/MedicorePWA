@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
-import { can } from '@/auth/permissions'
+import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { ReportButton } from '@/components/ui/ReportButton'
@@ -76,7 +76,7 @@ function UserDialog({ user, onClose, onCreated }: { user?: AdminUser; onClose: (
   const roles = useApiQuery<Role[]>('/roles')
   const main = (record?.branches ?? []).find((b) => b.isMain && b.isActive) ?? bc.active[0]
   const [v, setV] = useState<UserValues>({
-    username: user?.username ?? '', fullName: user?.fullName ?? '', phone: user?.phone ?? '', city: user?.city ?? '', address: user?.address ?? '',
+    username: user?.username ?? '', fullName: user?.fullName ?? '', phone: user?.phone ?? '', city: user?.city ?? '', address: user?.address ?? '', password: '',
     tenantRole: user?.tenantRole ?? 'TENANT_USER', roleId: user?.roleId ?? null, branchId: user?.branchId ?? bc.lockedBranchId ?? main?.id ?? '',
   })
   const set = <K extends keyof UserValues>(k: K, val: UserValues[K]) => setV((p) => ({ ...p, [k]: val }))
@@ -113,6 +113,7 @@ function UserDialog({ user, onClose, onCreated }: { user?: AdminUser; onClose: (
         </select>{err('branchId')}
       </label>
       <label className="block text-sm">Username *<input className={inputCls} autoComplete="off" placeholder="e.g. ali.hamza" disabled={mode === 'edit'} value={v.username} onChange={(e) => set('username', e.target.value)} />{err('username')}</label>
+      {mode === 'create' && <label className="block text-sm">Password<input className={inputCls} autoComplete="off" placeholder="Leave blank to generate one" value={v.password} onChange={(e) => set('password', e.target.value)} />{err('password')}<span className="text-xs text-neutral-500">Shown once after saving, to pass on to the user.</span></label>}
       <label className="block text-sm">Full Name *<input className={inputCls} placeholder="John Doe" value={v.fullName} onChange={(e) => set('fullName', e.target.value)} />{err('fullName')}</label>
       <label className="block text-sm">Phone<input className={inputCls} placeholder="Optional" inputMode="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} /></label>
       <label className="block text-sm">City *<input className={inputCls} placeholder="City" value={v.city} onChange={(e) => set('city', e.target.value)} />{err('city')}</label>
@@ -123,7 +124,44 @@ function UserDialog({ user, onClose, onCreated }: { user?: AdminUser; onClose: (
           <option value="">{isAdminRole ? 'Admin has access to all menus' : 'None'}</option>{(roles.data ?? []).filter((r) => r.isActive).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
       </label>
+      {user && isAdmin(record) && <ResetPassword userId={user.id} username={user.username} online={online} />}
     </Modal>
+  )
+}
+
+/** Admin only: gives the user a new password (typed, or generated when left blank) and shows it once, to copy. */
+function ResetPassword({ userId, username, online }: { userId: string; username: string; online: boolean }) {
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [result, setResult] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const tooShort = value.trim() !== '' && value.trim().length < 6
+  const reset = async () => {
+    setBusy(true); setError(null); setResult(null)
+    try {
+      const r = await performWrite<{ temporaryPassword: string }>({ label: `Reset password of ${username}`, type: 'users.reset-password', entity: 'users', replaySafe: false, request: { method: 'POST', path: `/users/${userId}/reset-password`, body: { password: value.trim() || undefined } } })
+      if (r.status === 'done') { setResult(r.data.temporaryPassword); setValue('') }
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+  const copy = () => { if (result) void navigator.clipboard?.writeText(result).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) }).catch(() => undefined) }
+  return (
+    <div className="space-y-2 rounded-lg border border-neutral-300 p-3 dark:border-neutral-700">
+      <p className="text-sm font-medium">Reset password</p>
+      <p className="text-xs text-neutral-500">Sets a new password for this user; leave it blank to generate one. Passwords are stored securely, so the current one cannot be shown.</p>
+      <div className="flex gap-2">
+        <input className={inputCls} aria-label="New password" autoComplete="off" placeholder="New password (optional)" value={value} onChange={(e) => setValue(e.target.value)} />
+        <button className={btn} disabled={busy || !online || tooShort} onClick={() => void reset()}>{busy ? 'Resetting...' : 'Reset'}</button>
+      </div>
+      {tooShort && <p className="text-xs text-red-600">Password must be at least 6 characters</p>}
+      {error && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {result && (
+        <div className="space-y-1">
+          <p className="text-xs text-neutral-500">New password (shown once; share it with the user):</p>
+          <div className="flex gap-2"><input className={`${inputCls} font-mono`} readOnly aria-label="New password result" value={result} onFocus={(e) => e.target.select()} /><button className={btn} onClick={copy}>{copied ? 'Copied' : 'Copy'}</button></div>
+        </div>
+      )}
+    </div>
   )
 }
 

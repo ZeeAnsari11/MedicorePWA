@@ -237,7 +237,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
                 <div className="flex justify-between font-bold"><span>Accumulative balance</span><span>{wholeAmount(s.customerOutstandingBalance)}</span></div>
               </>
             )}
-            {s.customerAdvanceBalance !== undefined && <div className="flex justify-between border-t border-neutral-200 pt-1 font-bold dark:border-neutral-800"><span>Remaining advance</span><span>{wholeAmount(s.customerAdvanceBalance)}</span></div>}
+            {s.customerAdvanceBalance !== undefined && <div className="flex justify-between border-t border-neutral-200 pt-1 font-bold dark:border-neutral-800"><span>Remaining advance</span><span>{moneyAmount(s.customerAdvanceBalance)}</span></div>}
           </div>
 
           {s.notes && <p className="text-sm"><span className="text-neutral-500">Remarks:</span> {s.notes}</p>}
@@ -253,7 +253,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
                       <tr key={p.id} className="border-t border-neutral-200 dark:border-neutral-800 [&>td]:px-2 [&>td]:py-1">
                         <td>{p.paymentNumber ?? <span className="text-neutral-500">—</span>}</td>
                         <td>{new Date(p.paymentDate).toLocaleDateString()}</td>
-                        <td className="tabular-nums">{p.isRefund ? '-' : ''}{moneyAmount(p.amount)}</td>
+                        <td className="tabular-nums">{p.isRefund ? '-' : ''}{wholeAmount(p.amount)}</td>
                         <td>{paymentLabel(p)}</td>
                         <td className="text-neutral-500">{p.reference ?? '—'}</td>
                         <td className="text-neutral-500">{p.recordedBy ?? '—'}</td>

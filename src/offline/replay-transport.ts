@@ -14,7 +14,7 @@ export type QueuedRequest = {
   /** A DELETE that finds nothing on replay means it already happened. */
   missingIsDone?: boolean
 }
-export type QueuedPayload = { request: QueuedRequest; label: string }
+export type QueuedPayload = { request: QueuedRequest; label: string; /** What the form needs to reopen the request for editing (never sent). */ meta?: unknown }
 
 const TRANSIENT = new Set([408, 425, 429, 500, 502, 503, 504])
 

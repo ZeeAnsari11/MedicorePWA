@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { authStore } from '@/auth/auth-store'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
@@ -41,7 +42,6 @@ export default function SyncCenterPage() {
   const ops = useLiveQuery(() => (db ? db.outbox.index() : []), [db])
   const conflicts = useLiveQuery(() => (db ? db.entities.conflicts().catch(() => [] as EntityRow[]) : []), [db])
   const [resolving, setResolving] = useState<EntityRow | null>(null)
-  const [editing, setEditing] = useState<OpMeta | null>(null)
   const [discarding, setDiscarding] = useState<OpMeta | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [result, setResult] = useState<string | null>(null)
@@ -91,7 +91,7 @@ export default function SyncCenterPage() {
                       Retry
                     </button>
                   )}
-                  <button className={btn} onClick={() => setEditing(o)}>Edit</button>
+                  {o.type === 'sales.create' && <Link className={btn} to={`/sales/pending-orders/queued/${o.opId}`}>Edit</Link>}
                   <button className={`${btn} text-red-700 dark:text-red-400`} onClick={() => setDiscarding(o)}>Discard</button>
                 </div>
               )}
@@ -129,7 +129,7 @@ export default function SyncCenterPage() {
         {message && <p role="alert" className="text-red-600 dark:text-red-400">{message}</p>}
       </div>
 
-      {ops.length === 0 && <EmptyState title="No changes waiting" hint="Changes you make offline will show up here." />}
+      {unconfirmed === 0 && !conflicts?.length && <EmptyState title="No changes waiting" hint="Changes you make offline will show up here." />}
       {conflicts && conflicts.length > 0 && (
         <section aria-label="Conflicts">
           <h2 className="mb-2 text-sm font-medium text-neutral-500">Conflicts ({conflicts.length})</h2>
@@ -148,20 +148,8 @@ export default function SyncCenterPage() {
       )}
       {section('Needs attention', groups.attention, 'attention')}
       {section('Waiting to send', groups.waiting, 'waiting')}
-      {section('Confirmed', groups.done.slice(-20).reverse(), 'done')}
 
       {resolving && engine && <ConflictDialog row={resolving} engine={engine} onClose={() => setResolving(null)} />}
-
-      {editing && engine && (
-        <EditDialog
-          op={editing}
-          onClose={() => setEditing(null)}
-          onSave={async (payload) => {
-            await engine.editOp(editing.opId, { payload })
-            void engine.syncNow()
-          }}
-        />
-      )}
 
       {discarding && engine && (
         <div role="dialog" aria-modal="true" aria-label="Discard change" className="fixed inset-0 z-30 flex items-end justify-center bg-black/40 p-4 sm:items-center">
@@ -186,61 +174,5 @@ export default function SyncCenterPage() {
         </div>
       )}
     </section>
-  )
-}
-
-function EditDialog({ op, onClose, onSave }: { op: OpMeta; onClose: () => void; onSave: (payload: unknown) => Promise<void> }) {
-  const [text, setText] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let live = true
-    authStore
-      .db()
-      ?.outbox.get(op.opId)
-      .then((o) => live && setText(JSON.stringify(o?.payload ?? null, null, 2)))
-      .catch((e: Error) => live && setError(e.message))
-    return () => {
-      live = false
-    }
-  }, [op.opId])
-
-  const save = async () => {
-    let payload: unknown
-    try {
-      payload = JSON.parse(text ?? '')
-    } catch {
-      setError('This is not valid JSON.')
-      return
-    }
-    try {
-      await onSave(payload)
-      onClose()
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  return (
-    <div role="dialog" aria-modal="true" aria-label="Edit change" className="fixed inset-0 z-30 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-      <div className="w-full max-w-lg space-y-3 rounded-lg bg-white p-4 dark:bg-neutral-900">
-        <h2 className="text-lg font-semibold">Edit {op.type}</h2>
-        {text === null && !error ? (
-          <LoadingState />
-        ) : (
-          <textarea
-            aria-label="Change details"
-            className="h-56 w-full rounded-lg border border-neutral-300 p-2 font-mono text-xs dark:border-neutral-700 dark:bg-neutral-950"
-            value={text ?? ''}
-            onChange={(e) => setText(e.target.value)}
-          />
-        )}
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button className={btn} onClick={onClose}>Cancel</button>
-          <button className={primary} disabled={text === null} onClick={save}>Save and retry</button>
-        </div>
-      </div>
-    </div>
   )
 }

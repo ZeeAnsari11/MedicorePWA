@@ -12,7 +12,7 @@ import { useApiQuery } from '@/offline/query'
 import { useBranchScope } from '../shared/branch'
 import { KIND_TEXT, RECEIPT_KIND, summaryOf, type CashTransactionSummary, type PaginatedTransactions, type PaymentSummary, type ReceiptKind } from './api'
 
-const PAGE = 20
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
 const money = wholeAmount
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB')
 
@@ -27,28 +27,29 @@ export default function CashReceiptTransactionsPage() {
   const [input, setInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const text = KIND_TEXT[kind]
   useEffect(() => { const t = setTimeout(() => setSearch(input.trim()), 300); return () => clearTimeout(t) }, [input])
-  useEffect(() => setPage(1), [startDate, endDate, search, kind])
+  useEffect(() => setPage(1), [startDate, endDate, search, kind, pageSize])
 
   const q = useApiQuery<PaginatedTransactions | { items: PaymentSummary[]; total: number; page: number; limit: number }>(RECEIPT_KIND[kind].root, {
-    page, limit: PAGE, q: search || undefined, startDate: startDate || undefined, endDate: endDate || undefined, ...(scope ? { branchId: scope } : {}),
+    page, limit: pageSize, q: search || undefined, startDate: startDate || undefined, endDate: endDate || undefined, ...(scope ? { branchId: scope } : {}),
   })
-  const items = useMemo<CashTransactionSummary[]>(() => (q.data?.items ?? []).map((t) => (kind === 'purchase' ? summaryOf(t as PaymentSummary) : (t as CashTransactionSummary))), [q.data, kind])
+  const items = useMemo<CashTransactionSummary[]>(() => (q.data?.items ?? []).map((t) => ('vendors' in t ? summaryOf(t as PaymentSummary) : (t as CashTransactionSummary))), [q.data])
   const total = q.data?.total ?? 0
   const filtered = !!(startDate || endDate || search)
-  const pages = Math.max(Math.ceil(total / PAGE), 1)
+  const pages = Math.max(Math.ceil(total / pageSize), 1)
 
   return (
     <section className="space-y-4">
-      <Link className="inline-block text-sm text-teal-700 underline-offset-4 hover:underline dark:text-teal-300" to="/sales/cash-receipt">← Back to Cash Receipt</Link>
+      <Link className="inline-block text-sm text-teal-700 underline-offset-4 hover:underline dark:text-teal-300" to="/sales/cash-receipt">← Back to Receipts & Payments</Link>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{text.listTitle}</h1>
           <p className="text-sm text-neutral-500">{kind === 'purchase' ? 'Saved vendor payments. Open one to view or edit it' : 'Saved cash receipts. Open one to view or edit it'}</p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <ReportButton title={kind === 'purchase' ? 'Bulk Purchase Receipt Transactions' : 'Cash Receipt Transactions'} subtitle={`Page ${page}${filtered ? ' · filtered' : ''}`}
+          <ReportButton title={kind === 'purchase' ? 'Vendor Payments Logs' : 'Cash Receipts Logs'} subtitle={`Page ${page}${filtered ? ' · filtered' : ''}`}
             rows={items.map((t) => ({ [kind === 'purchase' ? 'CP Transaction #' : 'CR Transaction #']: t.transactionNumber, Date: new Date(t.date).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), [kind === 'purchase' ? 'Vendors' : 'Customers']: t.customers.join(', '), Entries: t.count, Total: roundMoney(t.total) }))} />
           <Link className={btnPrimary} to="/sales/cash-receipt">{text.newLabel}</Link>
           <FilterToggle />
@@ -91,6 +92,9 @@ export default function CashReceiptTransactionsPage() {
               ))}
               {items.length === 0 && <EmptyState title="No transactions match the current filters." />}
             </ul>
+            <label className="flex items-center justify-end gap-2 text-sm text-neutral-500">Rows per page
+              <select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+            </label>
             <div className="flex items-center justify-between text-sm">
               <button className={btn} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
               <span className="text-neutral-500">Page {page} of {pages} · {total}</span>

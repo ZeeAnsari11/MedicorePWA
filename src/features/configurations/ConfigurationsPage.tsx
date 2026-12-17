@@ -8,6 +8,8 @@ import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
+import { CompanyLogoCard } from './CompanyLogoCard'
+import { InvoiceRemarksCard } from './InvoiceRemarksCard'
 import { configBranchId, cpSettings, daysValid, expirySettings, percentValid, type ConfigBranch, type InvoiceBalanceConfig } from './config-api'
 
 function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
@@ -61,6 +63,21 @@ export function ConfigurationsPage() {
           <p className="text-neutral-500">Turns "Show outstanding balance on invoice" on or off for every customer of the selected branch. Each invoice then shows the customer's Previous Balance and the Accumulative Balance next to its totals.{b && b.total > 0 && b.branchEnabled && !b.allEnabled && <> On for {b.enabled} of {b.total} customers; the others were turned off one by one.</>}</p>
         </div>
         <Switch label="Show previous balance on customer invoice" checked={!!b?.branchEnabled} disabled={off || balance.loading} onChange={(on) => void save('invoice-balance', 'Invoice balance setting', '/customers/invoice-balance-config', { branchId, enabled: on }, on ? 'Turned on for every customer of this branch' : 'Turned off for every customer of this branch')} />
+      </div>
+
+      <CompanyLogoCard canEdit={canEdit} online={online} />
+      <InvoiceRemarksCard branchId={branchId} branch={branch} canEdit={canEdit} online={online} />
+
+      <div className={`${cardCls} space-y-3`}>
+        <div className="space-y-1">
+          <p className="font-medium">Vendor payment mode</p>
+          <p className="text-neutral-500">Invoice-wise: a vendor payment is applied only to the bills you choose. Lump sum: a payment with no bills chosen is applied to the vendor's open bills, oldest first (e.g. 3,000 settles bills of 500, 1,000 and 1,500); anything over stays as an advance. The vendor ledger shows it as one payment naming each bill it settled. You can switch at any time; payments already made are not changed.</p>
+        </div>
+        <select className={`${inputCls} max-w-xs`} aria-label="Vendor payment mode" value={branch?.vendorPaymentMode ?? 'INVOICE_WISE'} disabled={off}
+          onChange={(e) => void save('payment-mode', 'Vendor payment mode', `/branches/${branchId}/payment-mode`, { mode: e.target.value }, 'Saved')}>
+          <option value="INVOICE_WISE">Invoice-wise</option>
+          <option value="LUMP_SUM">Lump sum</option>
+        </select>
       </div>
 
       <div className={`${cardCls} space-y-3`}>

@@ -1,3 +1,4 @@
+import { wholeAmount } from '@/lib/money'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { apiBlob } from '@/api/client'
@@ -14,7 +15,7 @@ import { openPdf } from '../sales/openPdf'
 import { useBranchScope } from '../shared/branch'
 import { cellText, columnsFor, ssrColumnKeys, ssrParams, ssrPresets, ssrQuery, VIEWS, type SsrInvoice, type SsrReport, type SsrRow, type SsrView } from './ssr-api'
 
-const money = (n: number) => n.toFixed(0)
+const money = wholeAmount
 const errText = (e: unknown) => (e as Error).message
 
 async function downloadFile(path: string, filename: string) {
@@ -40,6 +41,9 @@ export function SsrPage() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [hidden, setHidden] = useState<Set<string>>(new Set())
+  // Ticked top-level rows of the current view: an export carries only these (none ticked: everything), as on the web.
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  useEffect(() => setSelected(new Set()), [view])
   const [drill, setDrill] = useState<{ id: string; label: string } | null>(null)
   const [reportMenu, setReportMenu] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -52,7 +56,7 @@ export function SsrPage() {
   const params = ssrParams({ from, to, branchId: scope, salesmanIds: salesmen, view, sort, search, page })
   const q = useApiQuery<SsrReport>(invalid ? null : '/reports/ssr', params)
   const report = q.data
-  const exportParams = { ...params, columns: report ? ssrColumnKeys(report).filter((k) => !hidden.has(k)).join(',') : undefined }
+  const exportParams = { ...params, rowKeys: selected.size > 0 ? [...selected].join(',') : undefined, columns: report ? ssrColumnKeys(report).filter((k) => !hidden.has(k)).join(',') : undefined }
   const filters = { from, to, branchId: scope ?? undefined, salesmanIds: salesmen.join(',') || undefined }
   const activePreset = presets.find((p) => p.from === from && p.to === to)?.key
   const filtered = from !== def.from || to !== def.to || salesmen.length > 0 || !!searchInput
@@ -108,7 +112,7 @@ export function SsrPage() {
             <Controls report={report} search={searchInput} onSearch={setSearchInput} sort={sort} onSort={(s) => { setSort(s); setPage(1) }} hidden={hidden} onHidden={setHidden} />
             {report.rows.length === 0 ? <EmptyState title={search ? `No results for "${search}".` : 'No sales found for these filters.'} /> : (
               <>
-                <ul className="space-y-2">{report.rows.map((r) => <RowCard key={`${r.kind}:${r.key}`} row={r} depth={0} report={report} hidden={hidden} onInvoices={(id, label) => setDrill({ id, label })} />)}</ul>
+                <ul className="space-y-2">{report.rows.map((r) => <RowCard key={`${r.kind}:${r.key}`} row={r} depth={0} report={report} hidden={hidden} ticked={selected.has(r.key)} onTick={() => setSelected((p) => { const n = new Set(p); if (n.has(r.key)) n.delete(r.key); else n.add(r.key); return n })} onInvoices={(id, label) => setDrill({ id, label })} />)}</ul>
                 <div className={`${cardCls} border-2`}><p className="mb-1 font-semibold">{search ? 'Total (matching search)' : 'Grand total'}</p><Cells row={report.totals} report={report} hidden={hidden} /></div>
               </>
             )}
@@ -158,14 +162,17 @@ function Cells({ row, report, hidden }: { row: SsrRow; report: SsrReport; hidden
   return <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-3">{cols.map((c) => { const v = cellText(c.key, row); return v ? <div key={c.key} className="flex justify-between gap-2"><dt className="text-neutral-500">{c.label}</dt><dd className={`tabular-nums ${c.key === 'netSaleValue' ? 'font-bold' : ''}`}>{v}</dd></div> : null })}</dl>
 }
 
-function RowCard({ row, depth, report, hidden, onInvoices }: { row: SsrRow; depth: number; report: SsrReport; hidden: Set<string>; onInvoices: (id: string, label: string) => void }) {
+function RowCard({ row, depth, report, hidden, onInvoices, ticked, onTick }: { row: SsrRow; depth: number; report: SsrReport; hidden: Set<string>; onInvoices: (id: string, label: string) => void; ticked?: boolean; onTick?: () => void }) {
   const [open, setOpen] = useState(false)
   const subs = [...(row.children ?? []), ...(row.batches ?? [])]
   return (
     <li style={{ marginLeft: depth * 12 }}>
       <div className={`${cardCls} ${depth === 0 ? 'bg-neutral-50 dark:bg-neutral-900' : ''}`}>
         <div className="mb-1 flex items-center justify-between gap-2">
-          <p className={`min-w-0 font-medium ${row.kind === 'batch' ? 'text-neutral-500' : ''}`}>{row.kind === 'batch' ? `Batch ${row.label}` : row.label}</p>
+          <p className={`flex min-w-0 items-center gap-2 font-medium ${row.kind === 'batch' ? 'text-neutral-500' : ''}`}>
+            {onTick && <input type="checkbox" className="size-5 shrink-0" aria-label={`Include ${row.label} in the export`} checked={!!ticked} onChange={onTick} />}
+            <span className="min-w-0">{row.kind === 'batch' ? `Batch ${row.label}` : row.label}</span>
+          </p>
           <span className="flex shrink-0 gap-1">
             {row.kind === 'product' && <button className={btn} aria-label={`Show invoices of ${row.label}`} onClick={() => onInvoices(row.key, row.label)}>Invoices</button>}
             {subs.length > 0 && <button className={btn} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${row.label}`} onClick={() => setOpen((o) => !o)}>{open ? '−' : '+'}</button>}

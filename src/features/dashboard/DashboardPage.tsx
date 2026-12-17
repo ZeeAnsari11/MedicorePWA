@@ -1,4 +1,4 @@
-import { roundMoney } from '@/lib/money'
+import { roundMoney, wholeAmount } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
@@ -14,7 +14,7 @@ import { useRealtime } from './useRealtime'
 import { AreaTrend, Bars, Donut } from './charts'
 import { canOpenHref, csv, dashboardAccess, dashboardPresets, isTodayPeriod, summaryRange, type DashboardSummary, type InventoryReport, type Overview, type SalesReport } from './dashboard-api'
 
-const money = (n: number) => n.toFixed(0)
+const money = wholeAmount
 
 function Stat({ title, value, hint, to }: { title: string; value: string | number; hint?: string; to?: string }) {
   const body = <><dt className="text-xs uppercase tracking-wide text-neutral-500">{title}</dt><dd className="truncate text-xl font-semibold tabular-nums">{value}</dd>{hint && <p className="truncate text-xs text-neutral-500">{hint}</p>}</>

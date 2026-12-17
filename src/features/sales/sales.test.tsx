@@ -77,8 +77,10 @@ describe('New sale: the web rules', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
     const lines = screen.getByRole('list', { name: 'Sale lines' })
     expect(within(lines).getAllByRole('listitem')).toHaveLength(2) // 5 from A-SOON, 3 from B-LATE
-    expect(within(lines).getByText(/Batch A-SOON · 5 × 12/)).toBeInTheDocument()
-    expect(within(lines).getByText(/Batch B-LATE · 3 × 12/)).toBeInTheDocument()
+    expect(within(lines).getByText('5 × 12.00')).toBeInTheDocument() // quantity × price is the bold part
+    expect(within(lines).getByText(/Batch A-SOON/)).toBeInTheDocument()
+    expect(within(lines).getByText('3 × 12.00')).toBeInTheDocument()
+    expect(within(lines).getByText(/Batch B-LATE/)).toBeInTheDocument()
     expect(screen.getByTestId('grand-total')).toHaveTextContent('96')
   })
 
@@ -104,8 +106,18 @@ describe('New sale: the web rules', () => {
     await setNum('Qty', '0')
     await setNum('Bonus', '3')
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
-    expect(within(screen.getByRole('list', { name: 'Sale lines' })).getByText(/0 \+ 3 free/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Sale lines' })).getByText(/0 \+ 3 free × /)).toBeInTheDocument()
     expect(screen.getByTestId('grand-total')).toHaveTextContent('0')
+  })
+
+  it('keeps a running item count and total in view, and returns the cursor to product search after each line', async () => {
+    await openApp('/sales/new', SELL, base, { heading: 'New Sale' })
+    expect(screen.queryByRole('status', { name: 'Order summary' })).not.toBeInTheDocument()
+    await addLine('2')
+    const summary = await screen.findByRole('status', { name: 'Order summary' })
+    expect(summary).toHaveTextContent('1 item')
+    expect(screen.getByRole('status', { name: 'Item count' })).toHaveTextContent('1 item')
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Product' })).toHaveFocus())
   })
 
   it('completes online with the exact request the web sends (plus clientOpId) and no order booker for a plain user', async () => {

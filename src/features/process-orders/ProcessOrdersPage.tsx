@@ -1,3 +1,4 @@
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
@@ -36,11 +37,17 @@ export default function ProcessOrdersPage() {
 
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Process Orders</h1>
-        <p className="text-sm text-neutral-500">Confirm or reject the orders placed by each Order Booker.</p>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold">Process Orders</h1>
+          <p className="text-sm text-neutral-500">Confirm or reject the orders placed by each Order Booker.</p>
+        </div>
+        <FilterToggle />
       </div>
-      <input className={inputCls} type="date" aria-label="Order date" value={date} max={karachiToday()} onChange={(e) => { setDate(e.target.value || karachiToday()); setBookerId(null) }} />
+      <FilterPanel activeCount={date !== karachiToday() ? 1 : 0}>
+        <input className={inputCls} type="date" aria-label="Order date" value={date} max={karachiToday()} onChange={(e) => { setDate(e.target.value || karachiToday()); setBookerId(null) }} />
+        <button className={btn} disabled={date === karachiToday()} onClick={() => { setDate(karachiToday()); setBookerId(null) }}>Clear filters</button>
+      </FilterPanel>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {q.error && !q.data ? <ErrorState title="Failed to load pending orders" detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState label="Loading…" />
@@ -131,9 +138,9 @@ function BookerOrders({ date, booker, scope, onBack }: { date: string; booker: B
                     <button className="font-medium text-teal-700 underline-offset-4 hover:underline dark:text-teal-300" onClick={() => setViewing(o.id)}>{o.orderNumber}</button>
                     <p>{o.customerName ?? 'Walk-in customer'}</p>
                     <p className="text-neutral-500">{timeOf(o.placedAt)} · {o.itemCount} {o.itemCount === 1 ? 'item' : 'items'}</p>
-                    {o.advanceWouldCover !== undefined && <span className="mt-1 inline-block rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900/40 dark:text-teal-200">{o.advanceWouldCover >= o.grandTotal - 0.005 ? 'Paid from advance' : `Advance ${wholeAmount(o.advanceWouldCover)} applied`}</span>}
+                    {o.advanceWouldCover !== undefined && <span className="mt-1 inline-block rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900/40 dark:text-teal-200">{o.advanceWouldCover >= o.grandTotal - 0.005 ? 'Paid from advance' : `Advance ${money(o.advanceWouldCover)} applied`}</span>}
                   </div>
-                  <b className="tabular-nums">{wholeAmount(o.grandTotal)}</b>
+                  <b className="tabular-nums">{money(o.grandTotal)}</b>
                 </div>
               </li>
             ))}
@@ -152,7 +159,7 @@ function BookerOrders({ date, booker, scope, onBack }: { date: string; booker: B
               {advanceOrders.map((o) => (
                 <label key={o.id} className="flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-1" aria-label={`Adjust advance in ${o.orderNumber}`} checked={!noAdvance.has(o.id)} onChange={() => toggleNoAdvance(o.id)} />
-                  <span><b>{o.orderNumber}</b> · {o.customerName ?? 'Customer'}<span className="block text-xs text-neutral-500">Advance {wholeAmount(o.customerAdvance ?? o.advanceWouldCover ?? 0)}. Adjusts {wholeAmount(o.advanceWouldCover ?? 0)} of the {wholeAmount(o.grandTotal)} invoice.</span></span>
+                  <span><b>{o.orderNumber}</b> · {o.customerName ?? 'Customer'}<span className="block text-xs text-neutral-500">Advance {money(o.customerAdvance ?? o.advanceWouldCover ?? 0)}. Adjusts {wholeAmount(o.advanceWouldCover ?? 0)} of the {wholeAmount(o.grandTotal)} invoice.</span></span>
                 </label>
               ))}
             </div>
@@ -254,8 +261,8 @@ function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null;
           )}
           <dl className="ml-auto w-56 space-y-1 text-sm tabular-nums">
             {([['Subtotal', sale.subtotal], ['Discount', sale.discountTotal], ['Tax', sale.taxTotal]] as const).map(([k, v]) => <div key={k} className="flex justify-between"><dt className="text-neutral-500">{k}</dt><dd>{money(v)}</dd></div>)}
-            <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{wholeAmount(sale.grandTotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-neutral-500">Paid</dt><dd>{wholeAmount(sale.amountPaid)}</dd></div>
+            <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{money(sale.grandTotal)}</dd></div>
+            <div className="flex justify-between"><dt className="text-neutral-500">Paid</dt><dd>{money(sale.amountPaid)}</dd></div>
           </dl>
           {sale.notes && <p className="text-sm text-neutral-500">{sale.notes}</p>}
         </>
@@ -280,7 +287,7 @@ function Preview({ title, date, bookerId, onClose }: { title: string; date: stri
             <p className="text-xs text-neutral-500">{timeOf(s.saleDate)} · {s.customerName ?? 'Walk-in customer'}</p>
           </div>
           <OrderLines items={s.items} />
-          <p className="text-right text-sm"><span className="text-neutral-500">Paid {wholeAmount(s.amountPaid)} · </span><b>Order total {wholeAmount(s.grandTotal)}</b></p>
+          <p className="text-right text-sm"><span className="text-neutral-500">Paid {money(s.amountPaid)} · </span><b>Order total {money(s.grandTotal)}</b></p>
         </section>
       ))}
     </Modal>

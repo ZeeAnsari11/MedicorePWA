@@ -1,8 +1,9 @@
+import { wholeAmount } from '@/lib/money'
 import { useId } from 'react'
 
 const COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d']
 const W = 320, H = 160, PAD = { l: 8, r: 8, t: 8, b: 22 }
-const money = (n: number) => n.toFixed(0)
+const money = wholeAmount
 const nice = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}k` : String(Math.round(n)))
 
 /** Dependency-free charts: small inline SVG that scale to the screen and work offline. */

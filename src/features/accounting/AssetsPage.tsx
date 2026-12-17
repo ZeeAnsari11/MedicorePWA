@@ -1,3 +1,4 @@
+import { moneyAmount } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
 import { useDialogDraft } from '@/lib/form-draft'
@@ -15,7 +16,7 @@ import { performWrite } from '@/offline/write'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
 import { assetTotals, disposalGainLoss, matchesAsset, SOURCE_LABEL, type AssetSource, type FixedAsset } from './assets-api'
 
-const money = (n: number) => n.toFixed(0)
+const money = moneyAmount
 const todayIso = () => new Date().toISOString().slice(0, 10)
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString()
 

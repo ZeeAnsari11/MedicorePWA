@@ -1,4 +1,4 @@
-import { roundMoney } from '@/lib/money'
+import { roundMoney, moneyAmount } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError, apiBlob } from '@/api/client'
@@ -19,7 +19,7 @@ import { useBranchScope } from '../shared/branch'
 import { CLAIM_TEXT, claimCellLabel, claimsBase, claimToast, isPickable, PRESETS, reportQuery, selectedRows, type ClaimCreated, type ClaimDetail, type ClaimFilters, type ClaimKind, type ClaimReport, type ClaimStatus, type ClaimSummary } from './claims-api'
 
 const ALL = '__all__'
-const money = (n?: number) => (n === undefined ? '—' : n.toFixed(0))
+const money = (n?: number) => (n === undefined ? '—' : moneyAmount(n))
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi' })
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error).message)
 const qs = (o: Record<string, string>) => new URLSearchParams(o).toString()

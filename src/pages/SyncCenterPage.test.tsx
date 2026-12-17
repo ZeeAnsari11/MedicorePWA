@@ -39,36 +39,28 @@ describe('Sync center', () => {
     const api = mockApi({ 'POST /sales': { status: 201, body: { id: 's1' } } })
     await userEvent.click(screen.getByRole('button', { name: 'Sync now' }))
     expect(await screen.findByText(/Sync finished/)).toBeInTheDocument()
-    expect(api.calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /sales'])
+    expect(api.calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`)).toEqual(['POST /sales'])
     const counts = await authStore.db()!.outbox.counts()
     expect(counts).toMatchObject({ pending: 0, applied: 1, rejected: 1 }) // the refused one is still there for the user
   })
 
-  it('edits an unsent op from its stored payload', async () => {
+  it('never shows the request body; only an unsent sale offers Edit, which opens the order form', async () => {
     await open()
-    const op = makeOp({ payload: { name: 'Old' } })
-    await act(async () => authStore.db()!.outbox.add(op))
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    const box = await screen.findByRole('textbox', { name: 'Change details' })
-    await waitFor(() => expect((box as HTMLTextAreaElement).value).toContain('Old'))
-    await userEvent.clear(box)
-    await userEvent.click(box)
-    await userEvent.paste('{"name":"New"}')
-    await userEvent.click(screen.getByRole('button', { name: 'Save and retry' }))
-    await waitFor(async () => expect((await authStore.db()!.outbox.get(op.opId))!.payload).toEqual({ name: 'New' }))
+    await seed({ type: 'customers.create', status: 'pending', payload: { name: 'Old' } })
+    await seed({ type: 'sales.create', status: 'pending', payload: { label: 'Sale', request: { method: 'POST', path: '/sales', body: {} } } })
+    const waiting = await screen.findByRole('region', { name: 'Waiting to send' })
+    expect(await within(waiting).findAllByRole('link', { name: 'Edit' })).toHaveLength(1)
+    expect(within(waiting).getByText('sales.create')).toBeInTheDocument()
+    expect(within(waiting).getByText('customers.create')).toBeInTheDocument()
+    expect(within(waiting).queryByText(/"name"/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Change details' })).not.toBeInTheDocument()
   })
 
-  it('rejects invalid JSON without changing the op', async () => {
+  it('does not list confirmed changes', async () => {
     await open()
-    const op = makeOp({ payload: { name: 'Old' } })
-    await act(async () => authStore.db()!.outbox.add(op))
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    const box = await screen.findByRole('textbox', { name: 'Change details' })
-    await waitFor(() => expect((box as HTMLTextAreaElement).value).toContain('Old'))
-    await userEvent.type(box, '{{{{')
-    await userEvent.click(screen.getByRole('button', { name: 'Save and retry' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('not valid JSON')
-    expect((await authStore.db()!.outbox.get(op.opId))!.payload).toEqual({ name: 'Old' })
+    await seed({ type: 'sales.create', status: 'applied' })
+    expect(await screen.findByText('Everything on this device is confirmed.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Confirmed/ })).not.toBeInTheDocument()
   })
 
   it('discard needs a confirmation that says the change is lost; "Keep it" keeps it', async () => {

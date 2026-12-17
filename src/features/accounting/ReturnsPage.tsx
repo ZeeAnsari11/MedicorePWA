@@ -1,3 +1,5 @@
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
+import { moneyAmount } from '@/lib/money'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
@@ -19,7 +21,7 @@ import type { Sale } from '../sales/api'
 import { useBranchScope } from '../shared/branch'
 import { clampQty, inRange, returnBody, returnRows, returnTotals, settlementLabel, type ReturnablePurchaseItem, type ReturnableSaleItem, type ReturnKind, type ReturnRecord } from './returns-api'
 
-const money = (n: number) => n.toFixed(0)
+const money = moneyAmount
 const todayIso = () => new Date().toISOString().slice(0, 10)
 
 /** Sale and purchase returns: pick a document, enter quantities per batch, and browse the recorded returns. */
@@ -76,9 +78,12 @@ export function ReturnsPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Returns</h1><p className="text-sm text-neutral-500">Return sold or purchased stock, with cumulative quantity tracking so the same stock can never be returned twice.</p></div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
         <ReportButton title={mode === 'sale' ? 'Sale Returns' : 'Purchase Returns'} subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} totalColumns={['Total']}
           summary={[[mode === 'sale' ? 'Sale returns' : 'Purchase returns', totals.count], ['Total returned', Math.round(totals.returned)], ['Cancelled by void', Math.round(totals.cancelled)]]}
           rows={list.map((r) => ({ 'Return #': r.returnNumber ?? '', Date: new Date(r.returnDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), Invoice: (mode === 'sale' ? r.invoiceNumber : r.purchaseNumber) ?? '', [mode === 'sale' ? 'Customer' : 'Vendor']: (mode === 'sale' ? r.customerName : r.vendorName) ?? '', Total: Math.round(r.total ?? 0), Type: r.kind === 'CANCELLATION' ? 'Cancelled by void' : 'Return', Reason: r.reason ?? '' }))} />
+        <FilterToggle />
+        </div>
       </div>
       {draft.resumed && <DraftNotice what="return" onDiscard={discard} />}
       <div className="inline-flex rounded-lg border border-neutral-300 p-0.5 dark:border-neutral-700" role="group" aria-label="Return type">
@@ -113,10 +118,13 @@ export function ReturnsPage() {
       )}
 
       <h2 className="pt-2 text-sm font-medium">Recorded {mode} returns</h2>
-      <div className="grid grid-cols-2 gap-2">
-        <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
-        <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />
-      </div>
+      <FilterPanel activeCount={range.from || range.to ? 1 : 0}>
+        <div className="grid grid-cols-2 gap-2">
+          <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
+          <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+          <button className={`${btn} col-span-2`} disabled={!range.from && !range.to} onClick={() => setRange({ from: '', to: '' })}>Clear filters</button>
+        </div>
+      </FilterPanel>
       <dl className="grid grid-cols-3 gap-2">
         {([[`${mode === 'sale' ? 'Sale' : 'Purchase'} returns`, String(totals.count)], ['Total returned', money(totals.returned)], ['Cancelled by void', money(totals.cancelled)]] as const).map(([k, v]) => <div key={k} className={cardCls}><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-lg font-semibold tabular-nums">{v}</dd></div>)}
       </dl>

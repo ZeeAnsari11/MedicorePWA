@@ -279,7 +279,7 @@ function MarginStatement({ branchId, from, to }: { branchId: string | null; from
             <Line label="Claimable Discounts" amount={s.discountNotClaimed} bold />
             <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />
             <Line label="Total Claim Value (ZZ)" amount={0} bold />
-            <Line label="Total Other Income (CC)" amount={0} bold />
+            <Line label="Total Other Income (CC)" amount={s.otherIncome ?? 0} bold />
             <Line label="Net Profit Before Tax G-H (I)" amount={s.netProfit} bold />
           </div>
         )}</Report>

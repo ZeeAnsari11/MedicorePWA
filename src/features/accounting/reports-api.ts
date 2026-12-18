@@ -8,7 +8,7 @@ export type BreakdownRow = { key: string; label: string; invoices: number; netUn
 export type Breakdown = { rows: BreakdownRow[]; totals: { invoices: number; netUnits: number; netSales: number; cogs: number; grossProfit: number } }
 export type ProfitStatement = {
   manufacturerName?: string; excludeReturns: boolean; grossSales: number; salesTax: number; returns: number; netSales: number; openingStock: number; purchases: number; totalStock: number
-  closingStock: number; cogs: number; grossProfit: number; totalExpenses: number; bonusClaimedCp: number; bonusNotClaimedCp: number; discountClaimed: number; discountNotClaimed: number; netProfit: number
+  closingStock: number; cogs: number; grossProfit: number; totalExpenses: number; bonusClaimedCp: number; bonusNotClaimedCp: number; discountClaimed: number; discountNotClaimed: number; otherIncome?: number; netProfit: number
 }
 
 export const GROUPS: { value: ProfitGroupBy; label: string; column: string }[] = [

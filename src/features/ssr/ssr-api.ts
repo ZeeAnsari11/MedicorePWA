@@ -6,7 +6,7 @@ export type SsrRow = {
   key: string; label: string; kind: 'manufacturer' | 'vendor' | 'product' | 'batch' | 'customer'
   opening: number; purchased: number; totalStock: number; grossSale: number; bonus: number; bonusClaimed: 'yes' | 'no' | 'vendor' | null; bonusClaimedQty?: number; discountClaimed: 'yes' | 'no' | null; discountClaimedAmount?: number
   netSale: number; netSaleValue: number; closingQty: number; closingValue: number; closingValueCp: number
-  pack?: string; rate?: number; prevNetSales?: number | null; changePct?: number | null
+  pack?: string; rate?: number; cpRate?: number; prevNetSales?: number | null; changePct?: number | null
   children?: SsrRow[]; batches?: SsrRow[]
 }
 export type SsrReport = {
@@ -57,7 +57,7 @@ const yes = (v: string | null) => (v === 'yes' ? 'Yes' : v === 'no' ? 'No' : v =
 export function cellText(key: string, r: SsrRow): string {
   switch (key) {
     case 'pack': return r.pack || ''
-    case 'rate': return r.rate === undefined ? '' : moneyAmount(r.rate)
+    case 'rate': return r.rate === undefined ? '' : r.cpRate === undefined ? moneyAmount(r.rate) : `${moneyAmount(r.rate)} · CP ${moneyAmount(r.cpRate)}`
     case 'opening': return qty(r.opening)
     case 'purchased': return qty(r.purchased)
     case 'totalStock': return qty(r.totalStock)

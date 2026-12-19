@@ -26,6 +26,7 @@ describe('SSR (same rules as the web app)', () => {
     expect(cellText('discountClaimed', row({ discountClaimed: 'no' }))).toBe('No')
     expect(cellText('changePct', row({ changePct: -5 }))).toBe('▼ 5%')
     expect(cellText('rate', row())).toBe('')
+    expect(cellText('rate', row({ rate: 200, cpRate: 170 }))).toBe('200.00 · CP 170.00')
   })
   it('builds the query and pages only the product view', () => {
     const base = { from: 'a', to: 'b', salesmanIds: ['u1', 'u2'], sort: 's:desc', search: ' x ', page: 3 }

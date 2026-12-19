@@ -23,11 +23,12 @@ import { dealerPriceFromCp } from '../purchases/lines'
 import type { CustomerRow } from '../customers/api'
 import type { Sale, SaleItem } from './api'
 import type { ProductRow } from '../products/api'
+import type { ConfigBranch } from '../configurations/config-api'
 import { PAYMENT_METHODS, type CustomerAdvance, type LastPrice, type OrderBooker, type PaymentMethod, type PaymentStatus } from './api'
 import { bodyOf, usePendingOps, useProductBatches } from './data'
 import {
-  allocateAcrossBatches, belowFloor, eligibleBatches, EMPTY_DRAFT, lineTotal, mergeIdenticalSaleLines, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
-  type EntryDraft, type SaleLine,
+  allocateAcrossBatches, belowFloor, eligibleBatches, EMPTY_DRAFT, lineTotal, mergeIdenticalSaleLines, saleCost, saleRate, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
+  type Batch, type EntryDraft, type SaleLine, type SaleRateMode,
 } from './lines'
 
 let seq = 0
@@ -522,12 +523,17 @@ function EntryRow({
   const last = useApiQuery<LastPrice[]>(customerId && draft.productId ? '/sales/last-price' : null, { customerId, productIds: draft.productId, branchId })
   const lastRow = (last.data ?? []).find((r) => r.productId === draft.productId)
   // The unit price always starts at TP. What the customer paid last time is shown under the field, never put in it.
-  const priceFor = () => product?.tp ?? 0
-  const unitPrice = priceTouched || !draft.productId ? draft.unitPrice : String(priceFor())
+  // The sale rate of the branch: Highest TP (default) or Batch Wise (each batch at its own TP / CP / DP).
+  const branchList = useApiQuery<ConfigBranch[]>('/branches')
+  const rateMode: SaleRateMode = (branchList.data ?? []).find((b) => b.id === branchId)?.saleRateMode ?? 'HIGHEST_TP'
+  const selectedBatch = available.find((b) => b.id === batchId)
+  const priceForBatch = (batch?: Batch) => saleRate(rateMode, batch, available, product?.tp ?? 0)
+  const unitPrice = priceTouched || !draft.productId ? draft.unitPrice : String(priceForBatch(selectedBatch))
+  const costNow = saleCost(rateMode, selectedBatch, product?.cp ?? 0)
   const stockKnown = !!draft.productId && !batches.loading && batches.data !== undefined
 
-  const errors = validateEntry(draft, { unitPrice, cp: product?.cp ?? 0, hasProduct: !!product, available, stockKnown, isAdmin: admin, canViewPrices })
-  const floorError = !!product && belowFloor(unitPrice, draft.discountPercent, product.cp, admin) ? errors.unitPrice : undefined
+  const errors = validateEntry(draft, { unitPrice, cp: costNow, hasProduct: !!product, available, stockKnown, isAdmin: admin, canViewPrices })
+  const floorError = !!product && belowFloor(unitPrice, draft.discountPercent, costNow, admin) ? errors.unitPrice : undefined
   const set = (patch: Partial<EntryDraft>) => setDraft((d) => ({ ...d, ...patch }))
   const clear = () => { setDraft(EMPTY_DRAFT); setPriceTouched(false); setAttempted(false); if (editing) onCancelEdit() }
 
@@ -543,7 +549,7 @@ function EntryRow({
     onCommit(
       splitPaidAndBonus(allocations, paid).map(({ batch, quantity, bonus }, i) => ({
         key: `${groupId}-${i}-${++seq}`, groupId, productId: draft.productId, productName: product?.name ?? '', batchId: batch.id, batchNumber: batch.batchNumber,
-        quantity, bonus, unitPrice: i === 0 || keepTyped ? entered : priceFor(),
+        quantity, bonus, unitPrice: keepTyped ? entered : priceForBatch(batch),
         discountPercent: draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
         taxPercent: draft.taxPercent === '' ? undefined : Number(draft.taxPercent),
       })),
@@ -578,7 +584,7 @@ function EntryRow({
           onChange={(id) => { set({ productId: id, batchId: '', unitPrice: '' }); setPriceTouched(false) }}
         />
         {err('product')}
-        {product && canViewPrices && <p className="mt-1 text-xs font-semibold leading-tight">TP {priceAmount(product.tp)} · CP {priceAmount(product.cp)} · DP {priceAmount(dealerPriceFromCp(product.cp))}{product.rp !== undefined ? ` · RP ${moneyAmount(product.rp)}` : ''}</p>}
+        {product && canViewPrices && <p className="mt-1 text-xs font-semibold leading-tight">TP {priceAmount(priceForBatch(selectedBatch))} · CP {priceAmount(costNow)} · DP {priceAmount(dealerPriceFromCp(costNow))}{product.rp !== undefined ? ` · RP ${moneyAmount(product.rp)}` : ''}</p>}
       </div>
       <div className="grid grid-cols-2 gap-2">
         {/* One choice, two views: picking a batch picks its expiry and the other way round. */}

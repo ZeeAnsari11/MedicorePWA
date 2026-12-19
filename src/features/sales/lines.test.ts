@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  allocateAcrossBatches, eligibleBatches, EMPTY_DRAFT, lineTotal, mergeIdenticalSaleLines, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
+  allocateAcrossBatches, eligibleBatches, EMPTY_DRAFT, lineTotal, mergeIdenticalSaleLines, saleCost, saleRate, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
   type Batch, type SaleLine,
 } from './lines'
 
@@ -101,5 +101,49 @@ describe('identical lines merge (same as the web app)', () => {
   })
   it('does not change the lines it was given', () => {
     const a = l('a'); mergeIdenticalSaleLines([a, l('b')]); expect(a.quantity).toBe(1)
+  })
+})
+
+describe('sale rate', () => {
+  const mk = (id: string, quantity: number, sellingPrice?: number, purchasePrice?: number): Batch => ({ id, productId: 'p', batchNumber: id, expiryDate: '2027-01-01', quantity, sellingPrice, purchasePrice })
+  const batches = [mk('a', 9, 50, 42.5), mk('b', 9, 90, 76.5), mk('c', 11, 100, 85)]
+
+  it('Highest TP Sale sells at the highest TP among batches in stock', () => {
+    expect(saleRate('HIGHEST_TP', batches[0], batches, 70)).toBe(100)
+    expect(saleRate('HIGHEST_TP', batches[0], [...batches, mk('d', 0, 150)], 70)).toBe(100)
+    expect(saleRate('HIGHEST_TP', undefined, [], 70)).toBe(70)
+  })
+
+  it('Batch Wise sells each batch at its own TP and falls back to the product TP when a batch has none', () => {
+    expect(saleRate('BATCH_WISE', batches[0], batches, 100)).toBe(50)
+    expect(saleRate('BATCH_WISE', batches[1], batches, 100)).toBe(90)
+    expect(saleRate('BATCH_WISE', mk('e', 3), batches, 100)).toBe(100)
+  })
+
+  it('the minimum price works from the batch CP only when Batch Wise', () => {
+    expect(saleCost('BATCH_WISE', batches[0], 85)).toBe(42.5)
+    expect(saleCost('HIGHEST_TP', batches[0], 85)).toBe(85)
+  })
+})
+
+describe('DP / CP floor by sale rate', () => {
+  const mk = (id: string, sellingPrice: number, purchasePrice: number): Batch => ({ id, productId: 'p', batchNumber: id, expiryDate: '2027-01-01', quantity: 9, sellingPrice, purchasePrice })
+  const low = mk('low', 50, 42.5)
+  const top = mk('top', 100, 85)
+  const ctx = (cp: number, over = {}) => ({ unitPrice: '45', cp, hasProduct: true, available: [low, top], stockKnown: true, isAdmin: false, canViewPrices: true, ...over })
+  const d = { ...EMPTY_DRAFT, productId: 'p', quantity: '1' }
+
+  it('Batch Wise: an order booker is held to the drawn batch DP (45.05 for CP 42.50, 90.10 for CP 85)', () => {
+    expect(validateEntry(d, ctx(saleCost('BATCH_WISE', low, 85))).unitPrice).toBe('Below dealer price (45.05)')
+    expect(validateEntry(d, ctx(saleCost('BATCH_WISE', low, 85), { unitPrice: '45.05' }))).toEqual({})
+    expect(validateEntry(d, ctx(saleCost('BATCH_WISE', top, 85), { unitPrice: '90' })).unitPrice).toBe('Below dealer price (90.10)')
+  })
+  it('Batch Wise: an admin is held to the batch CP', () => {
+    expect(validateEntry(d, ctx(saleCost('BATCH_WISE', low, 85), { isAdmin: true, unitPrice: '42.49' })).unitPrice).toBe('Below cost (42.50)')
+    expect(validateEntry(d, ctx(saleCost('BATCH_WISE', low, 85), { isAdmin: true, unitPrice: '42.5' }))).toEqual({})
+  })
+  it('Highest TP: every batch is held to the product CP (85 → DP 90.10)', () => {
+    expect(validateEntry(d, ctx(saleCost('HIGHEST_TP', low, 85))).unitPrice).toBe('Below dealer price (90.10)')
+    expect(validateEntry(d, ctx(saleCost('HIGHEST_TP', low, 85), { isAdmin: true, unitPrice: '85' }))).toEqual({})
   })
 })

@@ -5,6 +5,9 @@
 import { priceAmount, roundPrice } from '@/lib/money'
 import { dealerPriceFromCp } from '../purchases/lines'
 
+/** Highest TP Sale (default): every unit sells at the highest TP among the product's batches in stock. Batch Wise: each batch sells at its own TP, CP and DP. */
+export type SaleRateMode = 'HIGHEST_TP' | 'BATCH_WISE'
+
 export type Batch = {
   id: string
   productId: string
@@ -156,3 +159,14 @@ export function mergeIdenticalSaleLines(lines: SaleLine[]): SaleLine[] {
   }
   return merged
 }
+
+/** The TP a unit sells at: the batch's own TP when Batch Wise; else the highest TP among the batches in stock (a batch with no TP counts as the product's TP). */
+export function saleRate(mode: SaleRateMode, batch: Batch | undefined, inStock: Batch[], productTp: number): number {
+  if (mode === 'BATCH_WISE') return batch?.sellingPrice ?? productTp
+  const prices = inStock.filter((b) => b.quantity > 0).map((b) => b.sellingPrice ?? productTp)
+  return prices.length ? Math.max(...prices) : productTp
+}
+
+/** The CP the minimum price works from: the batch's own CP when Batch Wise, else the product's CP. */
+export const saleCost = (mode: SaleRateMode, batch: Batch | undefined, productCp: number): number =>
+  mode === 'BATCH_WISE' ? batch?.purchasePrice ?? productCp : productCp

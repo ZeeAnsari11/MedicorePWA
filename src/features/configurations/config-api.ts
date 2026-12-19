@@ -1,6 +1,8 @@
 export type InvoiceRemarksConfig = { total: number; enabled: number; allEnabled: boolean; branchEnabled: boolean }
 export type InvoiceBalanceConfig = { total: number; enabled: number; allEnabled: boolean; branchEnabled: boolean }
-export type ConfigBranch = { id: string; name: string; isMain?: boolean; cpPercentEnabled?: boolean; cpPercent?: number; expiryAlertEnabled?: boolean; expiryAlertDays?: number; showInvoiceRemarks?: boolean; vendorPaymentMode?: 'INVOICE_WISE' | 'LUMP_SUM'; invoiceNotes?: string; invoiceRemarks?: string; invoiceNotes2?: string; stampTitle?: string; stampName?: string; hasStampImage?: boolean }
+/** Highest TP Sale (default): every unit sells at the highest TP among the product's batches in stock. Batch Wise: each batch sells at its own TP, CP and DP. */
+export type SaleRateMode = 'HIGHEST_TP' | 'BATCH_WISE'
+export type ConfigBranch = { id: string; name: string; isMain?: boolean; cpPercentEnabled?: boolean; cpPercent?: number; expiryAlertEnabled?: boolean; expiryAlertDays?: number; showInvoiceRemarks?: boolean; vendorPaymentMode?: 'INVOICE_WISE' | 'LUMP_SUM'; saleRateMode?: SaleRateMode; invoiceNotes?: string; invoiceRemarks?: string; invoiceNotes2?: string; stampTitle?: string; stampName?: string; hasStampImage?: boolean }
 
 /** Calculate CP / TP on %: on by default with 15%, per branch. */
 export const cpSettings = (b?: ConfigBranch) => ({ enabled: b?.cpPercentEnabled ?? true, percent: b?.cpPercent ?? 15 })

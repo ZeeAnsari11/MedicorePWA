@@ -1,6 +1,8 @@
 /**
- * The access token is kept in sessionStorage (this tab only) so a page refresh does not sign the user out. It is never
- * written to the device database, is dropped when the tab closes, and is ignored once its expiry has passed.
+ * The access token is kept in localStorage so closing and reopening the app (also with no connection) does not sign the
+ * user out for as long as the token itself is valid (24 hours from sign-in). It is never written to the device database,
+ * is removed on sign-out or when the server rejects it, and is ignored once its expiry has passed. A user with a PIN still
+ * meets the lock screen first.
  */
 const KEY = 'medicore.session-token'
 const MARGIN_SECONDS = 30
@@ -24,8 +26,8 @@ export const isUsable = (token: string, nowSeconds = Date.now() / 1000) => {
 
 export function saveToken(token: string | null): void {
   try {
-    if (token) sessionStorage.setItem(KEY, token)
-    else sessionStorage.removeItem(KEY)
+    if (token) localStorage.setItem(KEY, token)
+    else localStorage.removeItem(KEY)
   } catch {
     /* storage unavailable: the user signs in again after a refresh */
   }
@@ -33,9 +35,9 @@ export function saveToken(token: string | null): void {
 
 export function loadToken(): string | null {
   try {
-    const t = sessionStorage.getItem(KEY)
+    const t = localStorage.getItem(KEY)
     if (t && isUsable(t)) return t
-    if (t) sessionStorage.removeItem(KEY)
+    if (t) localStorage.removeItem(KEY)
   } catch {
     /* ignore */
   }

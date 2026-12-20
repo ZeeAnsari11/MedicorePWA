@@ -206,7 +206,7 @@ describe('warmCache', () => {
     })
     const saved = await warmCache()
     expect(saved).toBe(2) // customers + territories; cities refused; /branches skipped (no permission)
-    expect(api.calls.map((c) => c.path).sort()).toEqual(['/customers', '/locations/cities', '/locations/territories'])
+    expect(api.calls.map((c) => c.path).sort()).toEqual(['/customers', '/license/status', '/locations/cities', '/locations/territories'])
     expect((await readCache(authStore.db()!, cacheKey('b1', '/customers')))?.body).toEqual([{ id: 'c1' }])
   })
   it('does nothing offline', async () => {

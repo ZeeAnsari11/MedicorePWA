@@ -324,6 +324,14 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
       {notice && <p role="status" className="rounded-lg bg-teal-50 p-2 text-sm text-teal-900 dark:bg-teal-900/30 dark:text-teal-100">{notice}</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
+      {!isAdmin(record) ? (
+        // Everyone but an admin has a fixed branch and is their own Order Booker, and pays by the default method: only the customer is theirs to pick.
+        <section className={sectionCls} aria-label="Customer">
+          <label className="block text-sm">Customer
+            <SearchSelect label="Customer" value={customerId} options={customerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
+          </label>
+        </section>
+      ) : (
       <section className={sectionCls} aria-label="Sale information">
         <button type="button" className="flex min-h-11 w-full items-center gap-3 text-left" aria-expanded={!detailsCollapsed} aria-controls="sale-details" onClick={() => setDetailsCollapsed((c) => !c)}>
           <SectionIcon><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></SectionIcon>
@@ -361,6 +369,7 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
         </label>
       </div>
       </section>
+      )}
 
       <section className={sectionCls} aria-label="Add products">
         <h2 className="flex items-center gap-3 text-base font-semibold">
@@ -510,7 +519,13 @@ function EntryRow({
   const [priceTouched, setPriceTouched] = useState(!!editing) // a typed price is never overwritten by auto-fill
   const [attempted, setAttempted] = useState(false)
   const root = useRef<HTMLDivElement>(null)
-  const focusSearch = () => requestAnimationFrame(() => root.current?.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus())
+  // The cursor goes back to the search box without opening its product list; typing or a click opens it.
+  const focusSearch = () => requestAnimationFrame(() => {
+    const input = root.current?.querySelector<HTMLInputElement>('input[role="combobox"]')
+    if (!input) return
+    if (document.activeElement !== input) input.dataset.quietFocus = '1'
+    input.focus()
+  })
   // The first line remounts this row, so it takes the cursor back when it appears after one has been added.
   useEffect(() => { if (lines.length > 0 && !editing) focusSearch() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const product = products.find((p) => p.id === draft.productId)

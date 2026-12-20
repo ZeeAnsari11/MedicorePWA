@@ -25,7 +25,7 @@ const dbNames = async () => (await Dexie.getDatabaseNames()).filter((n) => n.sta
 beforeEach(resetDevice)
 
 describe('authStore.login', () => {
-  it('keeps the permission snapshot in the user database and never stores the token anywhere', async () => {
+  it('keeps the permission snapshot in the user database and never stores the token in the database (only a copy in localStorage until it expires)', async () => {
     mockApi(baseRoutes())
     await authStore.login(creds)
     const s = authStore.get()
@@ -36,7 +36,7 @@ describe('authStore.login', () => {
     const stored = JSON.stringify(await authStore.db()!.dexie.table('meta').toArray())
     expect(stored).toContain('sales:read')
     expect(stored).not.toContain('token-abc')
-    expect(JSON.stringify({ ...localStorage })).not.toContain('token-abc')
+    expect(JSON.stringify({ ...localStorage })).not.toContain('sales:read') // permissions stay in the user database
     expect(JSON.stringify({ ...localStorage })).not.toContain('sales:read') // only a pointer lives in localStorage
   })
 
@@ -196,6 +196,48 @@ describe('session lifecycle', () => {
     expect(await authStore.unlock('482915')).toEqual({ ok: true })
     expect(authStore.get().phase).toBe('limited')
     expect(authStore.get().token).toBeNull()
+  })
+
+  describe('closing and reopening the app within the 24 h sign-in', () => {
+    const jwt = (secondsLeft: number) => `h.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + secondsLeft }))}.s`
+    const loginWith = (token: string) => mockApi({ ...baseRoutes(), 'POST /auth/login': { body: { ...loginBody(), accessToken: token } } })
+
+    it('without a PIN: reopened (even offline) it is still signed in', async () => {
+      loginWith(jwt(86_000))
+      await authStore.login(creds)
+      authStore.deferPinSetup()
+      await authStore.init() // closed and reopened
+      expect(authStore.get().phase).toBe('active')
+      expect(authStore.get().token).not.toBeNull()
+    })
+
+    it('with a PIN: the lock screen comes first, then the session resumes', async () => {
+      loginWith(jwt(86_000))
+      await authStore.login(creds)
+      await authStore.completePinSetup('482915')
+      await authStore.init()
+      expect(authStore.get().phase).toBe('locked')
+      expect(await authStore.unlock('482915')).toEqual({ ok: true })
+      expect(authStore.get().phase).toBe('active')
+    })
+
+    it('after the 24 h the token expires and a server sign-in is needed again', async () => {
+      loginWith(jwt(-60))
+      await authStore.login(creds)
+      authStore.deferPinSetup()
+      await authStore.init()
+      expect(authStore.get().phase).toBe('signedOut')
+      expect(authStore.get().token).toBeNull()
+    })
+
+    it('signing out removes the stored token', async () => {
+      loginWith(jwt(86_000))
+      await authStore.login(creds)
+      await authStore.signOut({ keepLocalData: true })
+      await authStore.init()
+      expect(authStore.get().token).toBeNull()
+      expect(localStorage.getItem('medicore.session-token')).toBeNull()
+    })
   })
 
   it('too many wrong PINs drop the PIN (sign-in required) but keep the data', async () => {

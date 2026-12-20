@@ -13,6 +13,8 @@ import { cacheKey, readCache, withQuery, writeCache } from './cache'
 export type WarmEntry = { path: string; params?: Record<string, string | number | boolean>; anyOf?: string[] }
 
 export const WARM_ENDPOINTS: WarmEntry[] = [
+  // Licence status: the banner and the licence check must also work with no connection.
+  { path: '/license/status' },
   { path: '/branches', anyOf: ['branches:read', 'purchases:create', 'sales:create', 'inventory:adjust'] },
   { path: '/customers', anyOf: ['customers:read', 'sales:create'] },
   { path: '/locations/cities', anyOf: ['locations:read', 'customers:read'] },

@@ -161,10 +161,12 @@ describe('New sale: the web rules', () => {
     expect(calls[0].body.orderBookerId).toBe('u2')
   })
 
-  it('a non-admin is their own order booker: the field is read-only and no booker is sent', async () => {
+  it('a non-admin sees only the customer search (no Sale Information card), is their own booker and no booker is sent', async () => {
     const { calls } = await openApp('/sales/new', [...SELL, 'sales:book_for_others'], { ...base, 'POST /sales': () => posted() }, { heading: 'New Sale' })
     expect(screen.queryByRole('combobox', { name: 'Order Booker' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Order Booker')).toBeDisabled()
+    expect(screen.queryByLabelText('Order Booker')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sale Information')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Customer')).toBeInTheDocument()
     await addLine('1')
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     await waitFor(() => expect(calls).toHaveLength(1))

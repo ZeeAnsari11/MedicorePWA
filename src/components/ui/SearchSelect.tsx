@@ -46,10 +46,16 @@ export function SearchSelect({
         disabled={disabled}
         placeholder={placeholder ?? emptyLabel ?? `Select ${label.toLowerCase()}`}
         value={shown}
-        onFocus={() => { setText(''); setOpen(true) }}
+        onFocus={(e) => {
+          setText('')
+          // A focus the page gives back on its own (after adding a line) keeps the list closed; the user's click, typing or arrow opens it.
+          if (e.currentTarget.dataset.quietFocus) delete e.currentTarget.dataset.quietFocus
+          else setOpen(true)
+        }}
+        onClick={() => setOpen(true)}
         onChange={(e) => { setText(e.target.value); setOpen(true); if (!e.target.value && value) onChange('') }}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}
+        onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); else if (e.key === 'ArrowDown') setOpen(true) }}
       />
       {open && (
         <ul id={`${id}-list`} role="listbox" aria-label={`${label} options`} className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-neutral-300 bg-white text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900">

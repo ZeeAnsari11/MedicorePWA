@@ -17,7 +17,7 @@ type State = {
   /** The device database cannot be used (blocked storage, or newer than this build). Data is left untouched. */
   fatalError: string | null
   record: SessionRecord | null
-  /** Access token lives in memory; a copy in sessionStorage (this tab only) lets a refresh keep the sign-in. Never in the device database. */
+  /** Access token lives in memory; a copy in localStorage (until the token expires) lets a refresh or a restart keep the sign-in, offline too. Never in the device database. */
   token: string | null
   locked: boolean
   pinConfigured: boolean
@@ -163,7 +163,7 @@ export const authStore = {
   async init(): Promise<void> {
     commit({ booting: true, fatalError: null })
     closeDb()
-    const savedToken = loadToken() // set when this tab was refreshed while signed in
+    const savedToken = loadToken() // set when the app was refreshed or reopened while the last sign-in is still valid
     const reg = readRegistry()
     if (!reg) {
       mirrorCounts({ pending: 0, needsAttention: 0 })
@@ -186,7 +186,7 @@ export const authStore = {
         ...signedOutState(),
         booting: false,
         record,
-        // A refreshed tab keeps its sign-in; the server still rejects the token if it was revoked (then: sign in again).
+        // A refreshed or reopened app keeps its sign-in; the server still rejects the token if it was revoked (then: sign in again).
         token: savedToken,
         pinSetupDeferred: !!savedToken && !pinConfigured,
         pinConfigured,

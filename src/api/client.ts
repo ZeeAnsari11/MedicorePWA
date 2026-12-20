@@ -56,7 +56,21 @@ function messageOf(body: unknown, fallback: string): string {
   return fallback
 }
 
-export async function apiFetch<T>(path: string, opts: Options = {}): Promise<T> {
+/** Identical GETs made at the same moment (a screen opening while the background download fetches the same list) share one request. */
+const inFlight = new Map<string, Promise<unknown>>()
+
+export function apiFetch<T>(path: string, opts: Options = {}): Promise<T> {
+  if ((opts.method ?? 'GET') !== 'GET' || opts.signal) return send<T>(path, opts)
+  const branch = opts.branch === undefined ? hooks.getBranchHeader() : opts.branch
+  const key = `${opts.token ?? hooks.getToken() ?? ''}|${opts.anonymous ? 'anon' : ''}|${branch ?? ''}|${path}`
+  const hit = inFlight.get(key)
+  if (hit) return hit as Promise<T>
+  const p = send<T>(path, opts).finally(() => inFlight.delete(key))
+  inFlight.set(key, p)
+  return p
+}
+
+async function send<T>(path: string, opts: Options): Promise<T> {
   const method = opts.method ?? 'GET'
   const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers }
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'

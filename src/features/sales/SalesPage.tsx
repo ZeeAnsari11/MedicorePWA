@@ -9,7 +9,7 @@ import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { moneyAmount, wholeAmount } from '@/lib/money'
 import { useOnline } from '@/hooks/useOnline'
-import { useApiQuery } from '@/offline/query'
+import { useApiQuery, usePrefetchNextPage } from '@/offline/query'
 import type { OutboxOp } from '@/db'
 import { useBranchScope } from '../shared/branch'
 import type { CustomerRow } from '../customers/api'
@@ -50,6 +50,7 @@ export default function SalesPage() {
 
   const q = useApiQuery<PaginatedSales | Sale[]>('/sales', { page, limit: pageSize, ...f })
   const paged = q.data && !Array.isArray(q.data) ? q.data : undefined
+  usePrefetchNextPage('/sales', { page, limit: pageSize, ...f }, page, pageSize, paged?.total)
   const items = paged?.items ?? (Array.isArray(q.data) ? q.data : [])
   const totalPages = paged ? Math.max(1, Math.ceil(paged.total / pageSize)) : 1
   const filtered = Object.values(f).some(Boolean)

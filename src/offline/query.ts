@@ -100,3 +100,21 @@ export function ageLabel(at: number | undefined, now = Date.now()): string {
   const h = Math.round(m / 60)
   return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`
 }
+
+/**
+ * Saves the next page of a paged list on the device as soon as the current one is shown, so Next opens instantly
+ * (and offline). Failures are ignored: the screen loads the page itself when asked.
+ */
+export function usePrefetchNextPage(path: string, params: Params, page: number, pageSize: number, total: number | undefined) {
+  const online = useOnline()
+  const paramsKey = JSON.stringify(params)
+  useEffect(() => {
+    const db = authStore.db()
+    if (!db || !online || total === undefined || page * pageSize >= total) return
+    const next = { ...params, page: page + 1 }
+    void apiFetch<unknown>(withQuery(path, next))
+      .then((body) => writeCache(db, cacheKey(currentScope(), path, next), body))
+      .catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, paramsKey, page, pageSize, total, online])
+}

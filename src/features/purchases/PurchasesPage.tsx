@@ -11,7 +11,7 @@ import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
-import { useApiQuery } from '@/offline/query'
+import { useApiQuery, usePrefetchNextPage } from '@/offline/query'
 import type { Vendor } from '../vendors/VendorsPage'
 import { balanceOf, type PaginatedPurchases, type Purchase } from './api'
 import { PurchaseDetailDialog } from './PurchaseDetailDialog'
@@ -34,6 +34,7 @@ export default function PurchasesPage() {
 
   const q = useApiQuery<PaginatedPurchases | Purchase[]>('/purchases', { page, limit: pageSize, ...f })
   const paged = q.data && !Array.isArray(q.data) ? q.data : undefined
+  usePrefetchNextPage('/purchases', { page, limit: pageSize, ...f }, page, pageSize, paged?.total)
   const items = paged?.items ?? (Array.isArray(q.data) ? q.data : [])
   const totalPages = paged ? Math.max(1, Math.ceil(paged.total / pageSize)) : 1
   const filtered = Object.values(f).some(Boolean)

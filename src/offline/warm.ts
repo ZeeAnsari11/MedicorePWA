@@ -25,7 +25,8 @@ export const WARM_ENDPOINTS: WarmEntry[] = [
   // Sales: every in-stock batch in one request (for offline selling), who can be the order booker, and the first page of invoices.
   { path: '/inventory/expiring', params: { withinDays: 36500 }, anyOf: ['inventory:read'] },
   { path: '/sales/order-bookers', anyOf: ['sales:read', 'sales:create'] },
-  { path: '/sales', params: { page: 1, limit: 25 }, anyOf: ['sales:read'] },
+  { path: '/sales', params: { page: 1, limit: 10 }, anyOf: ['sales:read'] },
+  { path: '/purchases', params: { page: 1, limit: 10 }, anyOf: ['purchases:read'] },
 ]
 
 /** Refreshes the saved copies. Failures (offline, 403) are ignored: the old copy stays. */
@@ -34,16 +35,22 @@ export async function warmCache(db: UserDb = authStore.db()!, entries: WarmEntry
   if (!db || !record || globalThis.navigator?.onLine === false) return 0
   const scope = currentScope()
   let saved = 0
-  for (const e of entries) {
-    if (e.anyOf && !e.anyOf.some((k) => can(record, k))) continue
-    try {
-      const body = await apiFetch<unknown>(withQuery(e.path, e.params))
-      await writeCache(db, cacheKey(scope, e.path, e.params), body)
-      saved++
-    } catch {
-      /* keep what we have */
+  let next = 0
+  // A few at a time: the lists are independent, and a screen opened meanwhile shares the request already in flight.
+  const worker = async () => {
+    while (next < entries.length) {
+      const e = entries[next++]
+      if (e.anyOf && !e.anyOf.some((k) => can(record, k))) continue
+      try {
+        const body = await apiFetch<unknown>(withQuery(e.path, e.params))
+        await writeCache(db, cacheKey(scope, e.path, e.params), body)
+        saved++
+      } catch {
+        /* keep what we have */
+      }
     }
   }
+  await Promise.all([worker(), worker(), worker(), worker()])
   return saved
 }
 

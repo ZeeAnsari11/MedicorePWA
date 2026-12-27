@@ -1,4 +1,5 @@
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
+import { matchesStatus, StatusFilterSelect, type StatusFilter } from '@/components/ui/StatusFilter'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
@@ -67,6 +68,7 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
   const q = useApiQuery<T[]>(cfg.listPath, asOf ? { asOf } : undefined)
   const branch = useBranchScope()
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [dialog, setDialog] = useState<{ row?: T } | null>(null)
   const [removing, setRemoving] = useState<T | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -74,9 +76,9 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
   const rows = useMemo(() => {
     const s = search.trim().toLowerCase()
     return (q.data ?? [])
-      .filter((r) => (!branch || !cfg.matchesBranch || cfg.matchesBranch(r, branch)) && (!s || (cfg.searchFields ?? cfg.searchText)(r).toLowerCase().includes(s)))
+      .filter((r) => (!branch || !cfg.matchesBranch || cfg.matchesBranch(r, branch)) && (!s || (cfg.searchFields ?? cfg.searchText)(r).toLowerCase().includes(s)) && (r.isActive === undefined || matchesStatus(statusFilter, r.isActive)))
       .sort((a, b) => cfg.searchText(a).localeCompare(cfg.searchText(b)))
-  }, [q.data, search, branch, cfg])
+  }, [q.data, search, branch, cfg, statusFilter])
 
   const canCreate = can(record, cfg.createKey)
   const canUpdate = can(record, cfg.updateKey)
@@ -110,7 +112,7 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
           <h1 className="text-xl font-semibold">{cfg.title}</h1>
           <p className="text-sm text-neutral-500">{cfg.subtitle}</p>
         </div>
-        {cfg.asOfLabel && <FilterToggle />}
+        <FilterToggle />
       </div>
       <div className="flex gap-2">
         <div className="flex flex-1 gap-2 [&>*]:flex-1">
@@ -119,12 +121,11 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
         </div>
       </div>
       <input className={inputCls} type="search" aria-label={`Search ${cfg.title.toLowerCase()}`} placeholder={`Search ${cfg.title.toLowerCase()}...`} value={search} onChange={(e) => setSearch(e.target.value)} />
-      {cfg.asOfLabel && (
-        <FilterPanel activeCount={asOf ? 1 : 0}>
-          <label className="block text-sm">{cfg.asOfLabel}<input className={inputCls} type="date" aria-label={cfg.asOfLabel} value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>
-          <button className={btn} disabled={!asOf} onClick={() => setAsOf('')}>Clear filters</button>
-        </FilterPanel>
-      )}
+      <FilterPanel activeCount={(asOf ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0)}>
+        {cfg.asOfLabel && <label className="block text-sm">{cfg.asOfLabel}<input className={inputCls} type="date" aria-label={cfg.asOfLabel} value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>}
+        <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel={`All ${cfg.title.toLowerCase()}`} />
+        <button className={btn} disabled={!asOf && statusFilter === 'all'} onClick={() => { setAsOf(''); setStatusFilter('all') }}>Clear filters</button>
+      </FilterPanel>
       {cfg.summary && (
         <dl className="grid grid-cols-2 gap-2 text-center text-sm" data-testid={`${cfg.noun}-summary`}>
           {cfg.summary(rows).map(([k, v]) => <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>)}

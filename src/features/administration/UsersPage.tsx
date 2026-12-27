@@ -1,3 +1,4 @@
+import { matchesStatus, StatusFilterSelect, type StatusFilter } from '@/components/ui/StatusFilter'
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
@@ -23,10 +24,11 @@ export function UsersPage() {
   const canEdit = can(record, 'users:update')
   const q = useApiQuery<AdminUser[]>('/users')
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [editing, setEditing] = useState<AdminUser | 'new' | null>(null)
   const [password, setPassword] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const users = (q.data ?? []).filter((u) => matches(search, u.fullName, u.username, u.phone, u.role?.name, u.city, u.territory))
+  const users = (q.data ?? []).filter((u) => matchesStatus(statusFilter, u.status === 'ACTIVE') && matches(search, u.fullName, u.username, u.phone, u.role?.name, u.city, u.territory))
 
   const toggle = async (u: AdminUser) => {
     setError(null)
@@ -53,8 +55,9 @@ export function UsersPage() {
         : (q.data ?? []).length === 0 ? <EmptyState title="No users yet" hint="Create your first user to get started" />
         : (
           <>
-            <FilterPanel activeCount={search ? 1 : 0}>
+            <FilterPanel activeCount={(search ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0)}>
               <input className={inputCls} type="search" aria-label="Search users" placeholder="Search users..." value={search} onChange={(e) => setSearch(e.target.value)} />
+              <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All users" />
             </FilterPanel>
             <ul className="space-y-2">
               {users.map((u) => (

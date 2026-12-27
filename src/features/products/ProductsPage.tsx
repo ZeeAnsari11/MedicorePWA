@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
+import { matchesStatus, StatusFilterSelect, type StatusFilter } from '@/components/ui/StatusFilter'
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { ReportButton } from '@/components/ui/ReportButton'
@@ -27,6 +28,7 @@ export default function ProductsPage() {
   const manufacturers = useApiQuery<ManufacturerRow[]>('/manufacturers')
   const [search, setSearch] = useState('')
   const [mfr, setMfr] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [dialog, setDialog] = useState<{ product?: ProductRow } | null>(null)
   const [labels, setLabels] = useState<ProductRow | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -37,9 +39,9 @@ export default function ProductsPage() {
   const rows = useMemo(() => {
     const s = search.trim().toLowerCase()
     return (products.data ?? [])
-      .filter((p) => (!mfr || p.manufacturerId === mfr) && (!s || p.name.toLowerCase().includes(s) || (p.genericName ?? '').toLowerCase().includes(s) || (p.barcode ?? '').toLowerCase().includes(s)))
+      .filter((p) => (!mfr || p.manufacturerId === mfr) && matchesStatus(statusFilter, p.status === 'ACTIVE') && (!s || p.name.toLowerCase().includes(s) || (p.genericName ?? '').toLowerCase().includes(s) || (p.barcode ?? '').toLowerCase().includes(s)))
       .sort((a, b) => a.name.localeCompare(b.name))
-  }, [products.data, search, mfr])
+  }, [products.data, search, mfr, statusFilter])
 
   const setStatus = async (p: ProductRow) => {
     setMessage(null)
@@ -65,11 +67,12 @@ export default function ProductsPage() {
         </div>
       </div>
       <input className={inputCls} type="search" aria-label="Search products" placeholder="Search name, generic name or barcode" value={search} onChange={(e) => setSearch(e.target.value)} />
-      <FilterPanel activeCount={mfr ? 1 : 0}>
+      <FilterPanel activeCount={(mfr ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0)}>
         <Select className={`${inputCls} w-full`} aria-label="Manufacturer" value={mfr} onChange={(e) => setMfr(e.target.value)}>
           <option value="">All manufacturers</option>
           {(manufacturers.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </Select>
+        <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel="All products" />
       </FilterPanel>
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
       {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}

@@ -49,6 +49,7 @@ export default function CustomersPage() {
   const toggleTick = (id: string) => setTicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const [cityFilter, setCityFilter] = useState<string[]>([])
   const [territoryFilter, setTerritoryFilter] = useState<string[]>([])
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
   const locCities = useApiQuery<CityRow[]>('/locations/cities')
   const locTerritories = useApiQuery<TerritoryRow[]>('/locations/territories')
   const [form, setForm] = useState<{ editing: Item | null } | null>(null)
@@ -80,9 +81,10 @@ export default function CustomersPage() {
     const q = search.trim().toLowerCase()
     return [...out.values()]
       .filter((i) => (cityFilter.length === 0 || cityFilter.includes(i.row.city?.trim() ?? '')) && (territoryFilter.length === 0 || territoryFilter.includes(i.row.territory?.trim() ?? '')))
+      .filter((i) => statusFilter === 'all' || (statusFilter === 'inactive') === (i.row.isActive === false))
       .filter((i) => !q || [i.row.name, i.row.code, i.row.phone, i.row.address, i.row.city, i.row.territory, i.row.customerNumber].some((v) => v && String(v).toLowerCase().includes(q)))
       .sort((a, b) => a.row.name.localeCompare(b.row.name))
-  }, [customers.data, ops, search, cityFilter, territoryFilter])
+  }, [customers.data, ops, search, cityFilter, territoryFilter, statusFilter])
 
   // Same options as the web: the configured places plus any a customer already uses.
   const placeOptions = (listed: string[], used: (c: CustomerRow) => string | undefined) =>
@@ -135,11 +137,16 @@ export default function CustomersPage() {
         </div>
       </div>
       <input className={inputCls} type="search" aria-label="Search customers" placeholder="Search customers..." value={search} onChange={(e) => setSearch(e.target.value)} />
-      <FilterPanel activeCount={(cityFilter.length > 0 ? 1 : 0) + (territoryFilter.length > 0 ? 1 : 0) + (asOf ? 1 : 0)}>
+      <FilterPanel activeCount={(cityFilter.length > 0 ? 1 : 0) + (territoryFilter.length > 0 ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0) + (asOf ? 1 : 0)}>
         <MultiSelect label="City" allLabel="All cities" selectAll={false} options={cityOptions} value={cityFilter} onChange={setCityFilter} />
         <MultiSelect label="Territory" allLabel="All territories" selectAll={false} options={territoryOptions} value={territoryFilter} onChange={setTerritoryFilter} />
+        <label className="block text-sm">Status
+          <Select className={inputCls} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}>
+            <option value="all">All customers</option><option value="active">Active</option><option value="inactive">Inactive</option>
+          </Select>
+        </label>
         <label className="block text-sm">Balance as of<input className={inputCls} type="date" aria-label="Balance as of date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>
-        <button className={btn} disabled={cityFilter.length === 0 && territoryFilter.length === 0 && !asOf} onClick={() => { setCityFilter([]); setTerritoryFilter([]); setAsOf('') }}>Clear filters</button>
+        <button className={btn} disabled={cityFilter.length === 0 && territoryFilter.length === 0 && statusFilter === 'all' && !asOf} onClick={() => { setCityFilter([]); setTerritoryFilter([]); setStatusFilter('all'); setAsOf('') }}>Clear filters</button>
       </FilterPanel>
       <dl className="grid grid-cols-2 gap-2.5" data-testid="customers-summary">
         {boxes.map(([k, v]) => <div key={k} className={`${cardCls} !px-3.5 !py-3`}><dt>{k}</dt><dd className="mt-1 text-lg tabular-nums">{v}</dd></div>)}

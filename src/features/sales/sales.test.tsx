@@ -299,7 +299,8 @@ describe('New sale: offline', () => {
     }, { heading: 'New Sale' })
     await waitFor(async () => expect(await authStore.db()!.dexie.table('httpCache').count()).toBeGreaterThan(5))
     setOnline(false)
-    await userEvent.click(screen.getByRole('button', { name: '+ New customer' }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Customer' })) // "+ Create new customer" is at the end of the picker's list
+    await userEvent.click(screen.getByRole('button', { name: 'Create new customer' }))
     for (const [label, value] of Object.entries({ Name: 'Bilal Store', Address: 'Mall Road' })) await userEvent.type(screen.getByLabelText(label), value)
     await choose(screen.getByLabelText('City'), 'Kasur')
     await choose(screen.getByLabelText('Territory'), 'North')
@@ -329,7 +330,8 @@ describe('New sale: offline', () => {
     }, { heading: 'New Sale' })
     await waitFor(async () => expect(await authStore.db()!.dexie.table('httpCache').count()).toBeGreaterThan(5))
     setOnline(false)
-    await userEvent.click(screen.getByRole('button', { name: '+ New customer' }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Customer' })) // "+ Create new customer" is at the end of the picker's list
+    await userEvent.click(screen.getByRole('button', { name: 'Create new customer' }))
     for (const [label, value] of Object.entries({ Name: 'Pattoki Medicos', Address: 'Main Road' })) await userEvent.type(screen.getByLabelText(label), value)
     await userEvent.click(screen.getByLabelText('City'))
     await userEvent.click(await screen.findByRole('button', { name: /Create new city/ }))

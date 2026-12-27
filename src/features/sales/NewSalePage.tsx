@@ -334,12 +334,9 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
         // Everyone but an admin has a fixed branch and is their own Order Booker, and pays by the default method: only the customer is theirs to pick.
         <section className={sectionCls} aria-label="Customer">
           <div className="block text-sm"><span className="mb-1 block">Customer</span>
-            <CustomerPicker value={customerId} options={pickerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
+            {/* A customer not in the list yet is added from the picker; offline it is saved on this device and the order waits for it. */}
+            <CustomerPicker value={customerId} options={pickerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} onCreate={!isEdit && branchId ? () => setAddingCustomer(true) : undefined} />
           </div>
-          {/* A customer not in the list yet is added here; offline it is saved on this device and the order waits for it. */}
-          {!isEdit && branchId && (
-            <button type="button" className={`${btn} mt-2`} onClick={() => setAddingCustomer(true)}>+ New customer</button>
-          )}
         </section>
       ) : (
       <section className={sectionCls} aria-label="Sale information">

@@ -1,3 +1,4 @@
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { moneyAmount } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
@@ -38,7 +39,10 @@ export function FixedAssetsPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Fixed Assets</h1><p className="text-sm text-neutral-500">What you own that lasts, kept at cost until it is sold or written off.</p></div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 flex-wrap gap-2 [&>*]:flex-1">
           <ReportButton title="Fixed Assets" summary={[['Assets', shown.filter((a) => a.status === 'ACTIVE').length], ['Total cost', money(totals.cost)]]} totalColumns={['Cost']}
             rows={shown.map((a) => ({ 'Asset #': a.assetNumber ?? '', Asset: a.name, Purchased: new Date(a.purchaseDate).toLocaleDateString('en-CA'), Cost: money(a.cost), 'Gain / (loss) on sale': a.disposal ? money(a.disposal.gainLoss) : '', Status: a.status }))} />
           {canCreate && <button className={btnPrimary} onClick={() => setAdding(true)}>Add Asset</button>}
@@ -52,14 +56,16 @@ export function FixedAssetsPage() {
             <dl className="grid grid-cols-3 gap-2">
               {([['Assets', String(totals.count)], ['Total cost', money(totals.cost)], ['On the Balance Sheet', money(totals.cost), 'At cost']] as [string, string, string?][]).map(([k, v, h]) => <div key={k} className={cardCls}><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-lg font-semibold tabular-nums">{v}</dd>{h && <p className="text-xs text-neutral-500">{h}</p>}</div>)}
             </dl>
-            <input className={inputCls} type="search" aria-label="Search assets" placeholder="Search assets..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <FilterPanel activeCount={search ? 1 : 0}>
+              <input className={inputCls} type="search" aria-label="Search assets" placeholder="Search assets..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            </FilterPanel>
             {shown.length === 0 ? <EmptyState title="No assets yet. Use Add Asset." /> : (
               <ul className="space-y-2">
                 {shown.map((a) => (
                   <li key={a.id} className={cardCls}>
                     <button className="block w-full text-left" onClick={() => setViewingId(a.id)}>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0"><p className="font-medium">{a.name}</p><p className="text-neutral-500">Asset {a.assetNumber ?? '—'} · {fmtDate(a.purchaseDate)}</p>{a.disposal && <p className="text-xs text-neutral-500">{a.disposal.gainLoss >= 0 ? 'Gain' : 'Loss'} on sale: {money(Math.abs(a.disposal.gainLoss))}</p>}</div>
+                        <div className="min-w-0"><p className="text-[15px] font-semibold">{a.name}</p><p className="text-neutral-500">Asset {a.assetNumber ?? '—'} · {fmtDate(a.purchaseDate)}</p>{a.disposal && <p className="text-xs text-neutral-500">{a.disposal.gainLoss >= 0 ? 'Gain' : 'Loss'} on sale: {money(Math.abs(a.disposal.gainLoss))}</p>}</div>
                         <div className="text-right"><b className="tabular-nums">{money(a.cost)}</b><p className="text-xs text-neutral-500">{a.status}</p></div>
                       </div>
                     </button>
@@ -100,16 +106,16 @@ function NewAsset({ defaultBranchId, onClose }: { defaultBranchId: string | null
   const save = async () => {
     setBusy(true); setError(null)
     try {
-      await performWrite({ label: `Asset ${name.trim()}`, type: 'assets.create', entity: 'assets', replaySafe: false, request: { method: 'POST', path: '/accounting/assets', body: { branchId, name: name.trim(), cost: Number(cost), purchaseDate, source, notes: notes.trim() || undefined } } })
+      await performWrite({ label: `Asset ${name.trim()}`, type: 'assets.create', entity: 'assets', request: { method: 'POST', path: '/accounting/assets', body: { branchId, name: name.trim(), cost: Number(cost), purchaseDate, source, notes: notes.trim() || undefined } } })
       draft.clear(); invalidateApi(); onClose()
     } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <Modal title="Add a Fixed Asset" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSave || busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Add Asset'}</button></>}>
+    <Modal title="Add a Fixed Asset" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSave || busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Add Asset'}</button></>}>
       {draft.resumed && <DraftNotice what="asset" onDiscard={discard} />}
       <p className="text-sm text-neutral-500">Something long-lived you own, such as a vehicle, a fridge or shop fittings.</p>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {!online && <p className="text-xs text-neutral-500">Adding an asset needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Branch
           {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => setPicked(e.target.value)}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</select>}
@@ -149,15 +155,15 @@ function Dispose({ asset, onClose }: { asset: FixedAsset; onClose: () => void })
   const save = async () => {
     setBusy(true); setError(null)
     try {
-      await performWrite({ label: `Dispose ${asset.name}`, type: 'assets.dispose', entity: 'assets', replaySafe: false, request: { method: 'POST', path: `/accounting/assets/${asset.id}/dispose`, body: { date, proceeds: Number(proceeds) || 0, method } } })
+      await performWrite({ label: `Dispose ${asset.name}`, type: 'assets.dispose', entity: 'assets', request: { method: 'POST', path: `/accounting/assets/${asset.id}/dispose`, body: { date, proceeds: Number(proceeds) || 0, method } } })
       invalidateApi(); onClose()
     } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <Modal title={`Sell or write off: ${asset.name}`} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnDanger} disabled={busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Dispose Asset'}</button></>}>
+    <Modal title={`Sell or write off: ${asset.name}`} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnDanger} disabled={busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Dispose Asset'}</button></>}>
       <p className="text-sm text-neutral-500">Cost: {money(asset.cost)}. Enter 0 for a write-off.</p>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {!online && <p className="text-xs text-neutral-500">Disposing of an asset needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Sold for<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={proceeds} onChange={(e) => setProceeds(e.target.value)} /></label>
         <label className="block text-sm">Received in<select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as 'CASH' | 'BANK')}><option value="CASH">Cash</option><option value="BANK">Bank</option></select></label>

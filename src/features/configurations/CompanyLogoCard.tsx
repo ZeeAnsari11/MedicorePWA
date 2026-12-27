@@ -19,27 +19,27 @@ async function shrinkLogo(file: File): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.85)
 }
 
-type Props = { canEdit: boolean; online: boolean }
+type Props = { canEdit: boolean }
 
 /** The company logo: one for the whole company (every branch). Shown instead of the Medicore logo in the app and printed on every PDF and invoice. */
-export function CompanyLogoCard({ canEdit, online }: Props) {
+export function CompanyLogoCard({ canEdit }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const logo = useApiQuery<{ dataUrl: string | null }>('/company-logo')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
-  const off = !canEdit || !online || busy
+  const off = !canEdit || busy
   const has = !!logo.data?.dataUrl
 
   const run = async (label: string, request: { method: 'PUT' | 'DELETE'; path: string; body?: unknown }, ok: string) => {
     setBusy(true); setMessage(null)
-    try { await performWrite({ label, type: 'configurations.logo', entity: 'configurations', replaySafe: false, request }); invalidateApi(); setMessage({ ok: true, text: ok }) }
+    try { await performWrite({ label, type: 'configurations.logo', entity: 'configurations', request }); invalidateApi(); setMessage({ ok: true, text: ok }) }
     catch (e) { setMessage({ ok: false, text: e instanceof ApiError ? e.message : (e as Error).message }) } finally { setBusy(false) }
   }
 
   return (
     <div className={`${cardCls} space-y-3`}>
       <div className="space-y-1">
-        <p className="font-medium">Company logo</p>
+        <p className="text-[15px] font-semibold">Company logo</p>
         <p className="text-neutral-500">One logo for the whole company, for every branch. Shown instead of the Medicore logo in the app menu, and printed at the top of every report PDF and invoice. Without one, the Medicore logo is used.</p>
       </div>
       <div className="flex h-20 items-center justify-center rounded-lg border border-neutral-300 bg-white p-2 dark:border-neutral-700">

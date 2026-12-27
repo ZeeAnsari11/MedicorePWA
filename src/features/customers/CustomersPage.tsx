@@ -20,6 +20,7 @@ import { useApiQuery } from '@/offline/query'
 import type { QueuedPayload } from '@/offline/replay-transport'
 import { performWrite, OfflineWriteError } from '@/offline/write'
 import { currentScope, useSyncEngine } from '@/sync/runtime'
+import { usePendingOps } from '../sales/data'
 import { uuidv7 } from '@/sync/ids'
 import {
   changedFields, validateCustomer,
@@ -127,13 +128,15 @@ export default function CustomersPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h1 className="text-xl font-semibold">Customers</h1><p className="text-sm text-neutral-500">Customer records and outstanding balances</p></div>
-        <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <div><h1 className="text-[22px] font-bold tracking-tight">Customers</h1><p className="text-sm text-neutral-500">Customer records and outstanding balances</p></div>
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 gap-2 [&>*]:flex-1">
           <ReportButton title="Customers" subtitle={asOf ? `As of ${asOf.split('-').reverse().join('/')}` : undefined} totalColumns={['Outstanding']}
             rows={reportItems.map(({ row: c }) => ({ Name: c.name, Code: c.code ?? '', Phone: c.phone ?? '', Territory: c.territory ?? '', City: c.city ?? '', Address: c.address ?? '', Outstanding: roundMoney(c.outstandingBalance ?? 0).toLocaleString('en-US') }))} />
           {canCreate && <button className={btnPrimary} onClick={() => setForm({ editing: null })}>New Customer</button>}
-          <FilterToggle />
         </div>
       </div>
       <input className={inputCls} type="search" aria-label="Search customers" placeholder="Search customers..." value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -143,8 +146,8 @@ export default function CustomersPage() {
         <label className="block text-sm">Balance as of<input className={inputCls} type="date" aria-label="Balance as of date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>
         <button className={btn} disabled={cityFilter.length === 0 && territoryFilter.length === 0 && !asOf} onClick={() => { setCityFilter([]); setTerritoryFilter([]); setAsOf('') }}>Clear filters</button>
       </FilterPanel>
-      <dl className="grid grid-cols-2 gap-2 text-center text-sm" data-testid="customers-summary">
-        {boxes.map(([k, v]) => <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>)}
+      <dl className="grid grid-cols-2 gap-2.5" data-testid="customers-summary">
+        {boxes.map(([k, v]) => <div key={k} className={`${cardCls} !px-3.5 !py-3`}><dt>{k}</dt><dd className="mt-1 text-lg tabular-nums">{v}</dd></div>)}
       </dl>
       <DataNotice fromCache={customers.fromCache} cachedAt={customers.cachedAt} />
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
@@ -161,7 +164,7 @@ export default function CustomersPage() {
             <li key={it.row.id} className={`${cardCls} ${it.pending?.kind === 'delete' ? 'opacity-60' : ''}`} data-testid={`customer-${it.row.id}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="flex items-center gap-2 font-medium"><input type="checkbox" className="size-5 shrink-0" aria-label={`Include ${it.row.name} in the report`} checked={ticked.has(it.row.id)} onChange={() => toggleTick(it.row.id)} />{it.row.name}</p>
+                  <p className="flex items-center gap-2 text-[15px] font-semibold"><input type="checkbox" className="size-5 shrink-0" aria-label={`Include ${it.row.name} in the report`} checked={ticked.has(it.row.id)} onChange={() => toggleTick(it.row.id)} />{it.row.name}</p>
                   <p className="text-neutral-500">{[it.row.code, it.row.city, it.row.territory].filter(Boolean).join(' · ')}</p>
                   {it.row.phone && <p className="text-neutral-500">{it.row.phone}</p>}
                   {it.row.address && <p className="text-neutral-500">{it.row.address}</p>}
@@ -222,7 +225,12 @@ const branchHeader = (): string | null => {
   return s === 'all' ? null : s
 }
 
-function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | null; onClose: () => void; onSaved: () => void }) {
+/**
+ * Add or edit a customer. Also opened from the sale form ("+ New customer"): `branchId` preselects the sale's branch, and
+ * `onSaved` gets the new customer's id: the server's when saved online, or the local id when saved offline (the sale then
+ * waits for the customer and sync swaps in the server id).
+ */
+export function CustomerFormDialog({ editing, onClose, onSaved, branchId }: { editing: Item | null; onClose: () => void; onSaved: (createdId?: string) => void; branchId?: string }) {
   const { record } = useAuth()
   const engine = useSyncEngine()
   const online = useOnline()
@@ -237,7 +245,7 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
     name: e0?.name ?? '', phone: e0?.phone ?? '', address: e0?.address ?? '', code: e0?.code ?? '',
     ntn: e0?.ntn ?? '', licenseNumber: e0?.licenseNumber ?? '', licenseExpiry: e0?.licenseExpiry ? e0.licenseExpiry.slice(0, 10) : '', showOutstandingOnInvoice: e0?.showOutstandingOnInvoice, showRemarksOnInvoice: e0?.showRemarksOnInvoice,
     territory: e0?.territory ?? '', city: e0?.city ?? '', isDealer: !!e0?.isDealer,
-    branchId: e0?.branchId ?? (admin ? '' : (record?.branchId ?? '')),
+    branchId: e0?.branchId ?? branchId ?? (admin ? '' : (record?.branchId ?? '')),
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [failure, setFailure] = useState<string | null>(null)
@@ -259,14 +267,36 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
   const cityRow = branchCities.find((c) => c.name === v.city)
   const cityTerritories = (territories.data ?? []).filter((t) => t.isActive && cityRow && t.cityId === cityRow.id)
   const canAddPlace = can(record, 'locations:create')
+  // Places typed for customers still waiting to sync (same branch): offered too, so a second offline customer can use them.
+  const pendingCustomerOps = usePendingOps('customers')
+  const pendingPlaces = useMemo(() => {
+    const cities = new Set<string>()
+    const territories = new Set<string>()
+    for (const o of pendingCustomerOps) {
+      const b = (o.payload as QueuedPayload).request.body as { branchId?: string; city?: string; territory?: string } | undefined
+      if (!b || (b.branchId && b.branchId !== v.branchId)) continue
+      if (b.city?.trim() && !branchCities.some((c) => c.name === b.city)) cities.add(b.city.trim())
+      if (b.city === v.city && b.territory?.trim() && !cityTerritories.some((t) => t.name === b.territory)) territories.add(b.territory.trim())
+    }
+    return { cities: [...cities].sort(), territories: [...territories].sort() }
+  }, [pendingCustomerOps, branchCities, cityTerritories, v.branchId, v.city])
 
   const addPlace = async () => {
     const name = newName.trim()
     if (!name || !newPlace) return
     setFailure(null)
+    // Offline (or a territory under a city that is not on the server yet), the name is only put on the form: saving the
+    // customer adds the city/territory to the branch's lists on the server (the API's locations.ensure), when it syncs.
+    if (!online || (newPlace === 'territory' && !cityRow)) {
+      set(newPlace, name)
+      if (newPlace === 'city') set('territory', '')
+      setNewPlace(null)
+      setNewName('')
+      return
+    }
     try {
       await performWrite({
-        label: `Add ${newPlace} ${name}`, type: `locations.${newPlace}`, entity: 'locations', replaySafe: false,
+        label: `Add ${newPlace} ${name}`, type: `locations.${newPlace}`, entity: 'locations',
         request: newPlace === 'city'
           ? { method: 'POST', path: '/locations/cities', body: { name, branchId: v.branchId } }
           : { method: 'POST', path: '/locations/territories', body: { cityId: cityRow!.id, name, branchId: v.branchId } },
@@ -290,7 +320,10 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
     try {
       if (creating) {
         const body: CustomerCreateBody = { name: v.name.trim(), branchId: v.branchId, phone: v.phone?.trim() || undefined, address: v.address.trim(), code: v.code?.trim() || undefined, ntn: v.ntn?.trim() || undefined, licenseNumber: v.licenseNumber?.trim() || undefined, licenseExpiry: v.licenseExpiry || undefined, showOutstandingOnInvoice: showOnInvoice, ...(v.showRemarksOnInvoice !== undefined && { showRemarksOnInvoice: v.showRemarksOnInvoice }), territory: v.territory.trim(), city: v.city.trim(), isDealer: v.isDealer, clientOpId: opId.current }
-        await performWrite({ label: `Add customer ${body.name}`, type: 'customers.create', entity: 'customers', clientId: opId.current, replaySafe: true, request: { method: 'POST', path: '/customers', body, idFrom: 'id' } })
+        const r = await performWrite<{ id: string }>({ label: `Add customer ${body.name}`, type: 'customers.create', entity: 'customers', clientId: opId.current, replaySafe: true, request: { method: 'POST', path: '/customers', body, idFrom: 'id' } })
+        draft.clear()
+        onSaved(r.status === 'done' ? r.data.id : opId.current)
+        return
       } else if (editing!.pending?.kind === 'create') {
         // Not on the server yet: change the queued request itself (the "edit an unsynced change" rule).
         const op = (await authStore.db()!.outbox.get(editing!.pending.opId))!
@@ -338,16 +371,18 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
       <label className="block text-sm">City
         <select className={inputCls} value={v.city} onChange={(e) => setV((p) => ({ ...p, city: e.target.value, territory: '' }))}>
           <option value="">Select city</option>
-          {v.city && !cityRow && <option value={v.city}>{v.city}</option>}
+          {v.city && !cityRow && !pendingPlaces.cities.includes(v.city) && <option value={v.city}>{v.city}</option>}
           {branchCities.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
+          {pendingPlaces.cities.map((c) => <option key={`p-${c}`} value={c}>{c} (not synced yet)</option>)}
         </select>
         {err('city')}
       </label>
       <label className="block text-sm">Territory
         <select className={inputCls} value={v.territory} disabled={!v.city} onChange={(e) => set('territory', e.target.value)}>
           <option value="">{v.city ? 'Select territory' : 'Select a city first'}</option>
-          {v.territory && !cityTerritories.some((t) => t.name === v.territory) && <option value={v.territory}>{v.territory}</option>}
+          {v.territory && !cityTerritories.some((t) => t.name === v.territory) && !pendingPlaces.territories.includes(v.territory) && <option value={v.territory}>{v.territory}</option>}
           {cityTerritories.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
+          {pendingPlaces.territories.map((t) => <option key={`p-${t}`} value={t}>{t} (not synced yet)</option>)}
         </select>
         {err('territory')}
       </label>
@@ -356,14 +391,14 @@ function CustomerFormDialog({ editing, onClose, onSaved }: { editing: Item | nul
           {newPlace ? (
             <div className="flex gap-2">
               <input className={inputCls} aria-label={`New ${newPlace} name`} value={newName} onChange={(e) => setNewName(e.target.value)} />
-              <button className={btnPrimary} disabled={!online || !newName.trim()} onClick={() => void addPlace()}>Add</button>
+              <button className={btnPrimary} disabled={!newName.trim()} onClick={() => void addPlace()}>Add</button>
               <button className={btn} onClick={() => setNewPlace(null)}>Cancel</button>
             </div>
           ) : (
             <div className="flex gap-2">
-              <button className={btn} disabled={!online} onClick={() => setNewPlace('city')}>+ New city</button>
-              {cityRow && <button className={btn} disabled={!online} onClick={() => setNewPlace('territory')}>+ New territory</button>}
-              {!online && <span className="self-center text-xs text-neutral-500">Adding places needs a connection</span>}
+              <button className={btn} onClick={() => setNewPlace('city')}>+ New city</button>
+              {v.city && <button className={btn} onClick={() => setNewPlace('territory')}>+ New territory</button>}
+              {!online && <span className="self-center text-xs text-neutral-500">Offline: a new city or territory is saved with the customer and added to the lists when it syncs</span>}
             </div>
           )}
         </div>

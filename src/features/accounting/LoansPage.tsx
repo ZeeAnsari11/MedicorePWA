@@ -1,3 +1,4 @@
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { moneyAmount } from '@/lib/money'
 import { useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
@@ -45,7 +46,10 @@ export function LoansPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Loans</h1><p className="text-sm text-neutral-500">Money you borrowed from each lender, what you have paid back, and what is left.</p></div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 flex-wrap gap-2 [&>*]:flex-1">
           <ReportButton title="Loans" subtitle="By date" totalColumns={['Borrowed', 'Paid', 'Interest']}
             summary={[['Lenders', t.lenders], ['Total borrowed', money(t.borrowed)], ['Paid', money(t.paid)], ['Remaining', money(t.remaining)], ['Interest paid', money(t.interest)]]}
             rows={statementReport(dateWiseRows(shown), (name) => { const l = shown.find((x) => x.name === name); return l ? branchName(l.branchId) : '' })} />
@@ -60,14 +64,16 @@ export function LoansPage() {
             <dl className="grid grid-cols-2 gap-2 xl:grid-cols-5">
               {([['Lenders', String(t.lenders)], ['Total borrowed', money(t.borrowed)], ['Paid', money(t.paid)], ['Remaining', money(t.remaining), 'Owed (Loans Payable)'], ['Interest paid', money(t.interest), 'Shown in Profit & Loss']] as [string, string, string?][]).map(([k, v, h]) => <div key={k} className={cardCls}><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-lg font-semibold tabular-nums">{v}</dd>{h && <p className="text-xs text-neutral-500">{h}</p>}</div>)}
             </dl>
-            <input className={inputCls} type="search" aria-label="Search lenders" placeholder="Search lenders..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <FilterPanel activeCount={search ? 1 : 0}>
+              <input className={inputCls} type="search" aria-label="Search lenders" placeholder="Search lenders..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            </FilterPanel>
             {shown.length === 0 ? <EmptyState title="No loans yet. Use Record Loan." /> : (
               <ul className="space-y-2">
                 {shown.map((l) => (
                   <li key={l.key} className={cardCls}>
                     <button className="block w-full text-left" onClick={() => setViewingKey(l.key)}>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0"><p className="font-medium">{l.name}</p><p className="text-neutral-500">{branchName(l.branchId)} · {l.loanCount} loan{l.loanCount === 1 ? '' : 's'}</p><p className="text-xs text-neutral-500">Borrowed {money(l.totalBorrowed)} · Paid {money(l.principalRepaid)} · Interest {money(l.interestPaid)}</p></div>
+                        <div className="min-w-0"><p className="text-[15px] font-semibold">{l.name}</p><p className="text-neutral-500">{branchName(l.branchId)} · {l.loanCount} loan{l.loanCount === 1 ? '' : 's'}</p><p className="text-xs text-neutral-500">Borrowed {money(l.totalBorrowed)} · Paid {money(l.principalRepaid)} · Interest {money(l.interestPaid)}</p></div>
                         <div className="text-right"><b className="tabular-nums">{money(l.outstanding)}</b><p className="text-xs text-neutral-500">{l.status}</p></div>
                       </div>
                     </button>
@@ -112,16 +118,16 @@ function NewLoan({ defaultBranchId, onClose }: { defaultBranchId: string | null;
   const save = async () => {
     setBusy(true); setError(null)
     try {
-      await performWrite({ label: `Loan ${money(Number(principal))} from ${lender.trim()}`, type: 'loans.create', entity: 'loans', replaySafe: false, request: { method: 'POST', path: '/accounting/loans', body: { branchId, lender: lender.trim(), principal: Number(principal), loanDate, method, notes: notes.trim() || undefined } } })
+      await performWrite({ label: `Loan ${money(Number(principal))} from ${lender.trim()}`, type: 'loans.create', entity: 'loans', request: { method: 'POST', path: '/accounting/loans', body: { branchId, lender: lender.trim(), principal: Number(principal), loanDate, method, notes: notes.trim() || undefined } } })
       draft.clear(); invalidateApi(); onClose()
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
   return (
-    <Modal title="Record a Loan" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSave || busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Record Loan'}</button></>}>
+    <Modal title="Record a Loan" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSave || busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Record Loan'}</button></>}>
       {draft.resumed && <DraftNotice what="loan" onDiscard={discard} />}
       <p className="text-sm text-neutral-500">Money you borrowed. It goes into Cash or Bank and is owed as Loans Payable.</p>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {!online && <p className="text-xs text-neutral-500">Recording a loan needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Branch
           {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => { setPicked(e.target.value); setLender('') }}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</select>}
@@ -142,19 +148,18 @@ function NewLoan({ defaultBranchId, onClose }: { defaultBranchId: string | null;
 
 /** Quick-create over the Record Loan form. */
 function NewLender({ branchId, initialName, onClose, onCreated }: { branchId: string; initialName: string; onClose: () => void; onCreated: (name: string) => void }) {
-  const online = useOnline()
   const [name, setName] = useState(initialName)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = async () => {
     setBusy(true); setError(null)
     try {
-      const r = await performWrite<{ name: string }>({ label: `Lender ${name.trim()}`, type: 'lenders.create', entity: 'lenders', replaySafe: false, request: { method: 'POST', path: '/accounting/lenders', body: { name: name.trim(), branchId } } })
+      const r = await performWrite<{ name: string }>({ label: `Lender ${name.trim()}`, type: 'lenders.create', entity: 'lenders', request: { method: 'POST', path: '/accounting/lenders', body: { name: name.trim(), branchId } } })
       invalidateApi(); onCreated(r.status === 'done' ? r.data.name : name.trim())
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
   return (
-    <Modal title="New lender" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={name.trim() === '' || busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Create lender'}</button></>}>
+    <Modal title="New lender" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={name.trim() === '' || busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Create lender'}</button></>}>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <label className="block text-sm">Name<input className={inputCls} autoFocus placeholder="Bank or person" value={name} onChange={(e) => setName(e.target.value)} /></label>
     </Modal>
@@ -217,15 +222,15 @@ function Pay({ lender, onClose }: { lender: Lender; onClose: () => void }) {
   const save = async () => {
     setBusy(true); setError(null)
     try {
-      await performWrite({ label: `Payment to ${lender.name}`, type: 'lenders.pay', entity: 'lenders', replaySafe: false, request: { method: 'POST', path: '/accounting/lenders/payments', body: { lender: lender.name, branchId: lender.branchId, date, principal: Number(principal) || 0, interest: Number(interest) || 0, method, notes: notes.trim() || undefined } } })
+      await performWrite({ label: `Payment to ${lender.name}`, type: 'lenders.pay', entity: 'lenders', request: { method: 'POST', path: '/accounting/lenders/payments', body: { lender: lender.name, branchId: lender.branchId, date, principal: Number(principal) || 0, interest: Number(interest) || 0, method, notes: notes.trim() || undefined } } })
       invalidateApi(); onClose()
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
   return (
-    <Modal title={`Record payment to ${lender.name}`} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={problem !== null || busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Record payment'}</button></>}>
+    <Modal title={`Record payment to ${lender.name}`} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={problem !== null || busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Record payment'}</button></>}>
       <p className="text-sm text-neutral-500">Remaining: {money(lender.outstanding)}. The payment clears the oldest loans first; interest is an expense.</p>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {!online && <p className="text-xs text-neutral-500">Recording a payment needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Amount paid<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} />{problem === 'too-much' && <span className="text-xs text-red-600">More than is remaining.</span>}</label>
         <label className="block text-sm">Interest paid<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={interest} onChange={(e) => setInterest(e.target.value)} /></label>

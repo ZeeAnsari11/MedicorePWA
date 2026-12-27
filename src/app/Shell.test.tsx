@@ -7,7 +7,7 @@ import { syncStatusStore } from '@/stores/sync-status'
 import { resetDevice } from '@/test/db'
 import { signInAs } from '@/test/sign-in'
 
-const ALL = ['dashboard:read', 'sales:read', 'inventory:read', 'customers:read']
+const ALL = ['dashboard:read', 'sales:read', 'sales:create', 'inventory:read', 'customers:read']
 
 async function renderAt(path: string, permissions = ALL) {
   await signInAs(permissions)

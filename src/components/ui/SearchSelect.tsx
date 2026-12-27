@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { inputCls } from './Modal'
 
 export type SearchOption = { value: string; label: string; hint?: string; /** Shown right after the label, e.g. a product's pack size (12's) */ pack?: string }
@@ -27,6 +27,19 @@ export function SearchSelect({
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const [byHint, setByHint] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const keepOpen = useRef(false) // the pointer is on the list's own controls (the generic-name checkbox): a blur then must not close it
+  // When the page scrolls the box away (under the top bar or off the bottom), the list goes with it instead of floating over the header.
+  useEffect(() => {
+    if (!open) return
+    const onScroll = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.('[role="listbox"]')) return // scrolling the list itself
+      const r = inputRef.current?.getBoundingClientRect()
+      if (r && (r.bottom < 64 || r.top > window.innerHeight)) setOpen(false)
+    }
+    window.addEventListener('scroll', onScroll, true)
+    return () => window.removeEventListener('scroll', onScroll, true)
+  }, [open])
   const shown = open ? text : (chosen?.label ?? '')
   const matches = useMemo(() => {
     const q = text.trim().toLowerCase()
@@ -37,6 +50,7 @@ export function SearchSelect({
   return (
     <div className="relative">
       <input
+        ref={inputRef}
         role="combobox"
         aria-label={label}
         aria-expanded={open}
@@ -54,14 +68,14 @@ export function SearchSelect({
         }}
         onClick={() => setOpen(true)}
         onChange={(e) => { setText(e.target.value); setOpen(true); if (!e.target.value && value) onChange('') }}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onBlur={() => setTimeout(() => { if (!keepOpen.current) setOpen(false) }, 150)}
         onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); else if (e.key === 'ArrowDown') setOpen(true) }}
       />
       {open && (
         <ul id={`${id}-list`} role="listbox" aria-label={`${label} options`} className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-neutral-300 bg-white text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
           {hintSearchLabel && (
-            <li className="sticky top-0 border-b border-neutral-200 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900" onMouseDown={(e) => e.preventDefault()}>
-              <label className="flex min-h-8 items-center gap-2 text-neutral-600 dark:text-neutral-300"><input type="checkbox" checked={byHint} onChange={(e) => setByHint(e.target.checked)} /> {hintSearchLabel}</label>
+            <li className="sticky top-0 border-b border-neutral-200 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900" onMouseDown={(e) => { e.preventDefault(); keepOpen.current = true }} onMouseUp={() => { keepOpen.current = false }}>
+              <label className="flex min-h-8 items-center gap-2 text-neutral-600 dark:text-neutral-300"><input type="checkbox" checked={byHint} onChange={(e) => { setByHint(e.target.checked); inputRef.current?.focus() }} /> {hintSearchLabel}</label>
             </li>
           )}
           {emptyLabel && (

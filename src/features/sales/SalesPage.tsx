@@ -25,7 +25,7 @@ const EMPTY_FILTERS = { customerId: '', orderBookerId: '', paymentStatus: '', re
 const money = moneyAmount
 
 const statusClass = (s: string) =>
-  s === 'PAID' ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200' : s === 'PARTIAL' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
+  s === 'PAID' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : s === 'PARTIAL' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' : 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
 
 /** The filters a PDF report is made for (paging is ignored), as the web builds them. */
 const reportQuery = (f: Record<string, string>, branchId: string | null) => new URLSearchParams(Object.entries({ ...(branchId ? { branchId } : {}), ...f }).filter(([, v]) => v)).toString()
@@ -65,7 +65,7 @@ export default function SalesPage() {
       <li key={o.opId} className={`${cardCls} border-dashed`} data-testid={`pending-sale-${o.opId}`}>
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="font-medium">{(o.payload as { label?: string }).label ?? 'Sale'}</p>
+            <p className="text-[15px] font-semibold">{(o.payload as { label?: string }).label ?? 'Sale'}</p>
             <p className="text-neutral-500">Invoice number is given by the server when it is sent · estimate {money(total)}</p>
             {o.lastError && <p className="text-red-600 dark:text-red-400">{o.lastError.message} <Link className="underline" to="/more/sync">Sync center</Link></p>}
           </div>
@@ -77,10 +77,13 @@ export default function SalesPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h1 className="text-xl font-semibold">Sales</h1><p className="text-sm text-neutral-500">Invoices sold to customers</p></div>
-        <div className="relative flex flex-wrap items-center justify-end gap-2">
-          <button className={btn} aria-expanded={reportMenu} onClick={() => setReportMenu((o) => !o)}>Download Report</button>
+      <div className="flex items-center justify-between gap-2">
+        <div><h1 className="text-[22px] font-bold tracking-tight">Sales</h1><p className="text-sm text-neutral-500">Invoices sold to customers</p></div>
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="relative flex flex-1 gap-2">
+          <button className={`${btn} flex-1`} aria-expanded={reportMenu} onClick={() => setReportMenu((o) => !o)}>Download Report</button>
           {reportMenu && (
             <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-48 rounded-lg border border-neutral-300 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
               <button role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800" disabled={!online || (paged?.total ?? 0) === 0}
@@ -88,13 +91,12 @@ export default function SalesPage() {
               {can(record, 'sales:read') && <button role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800" onClick={() => { setReportMenu(false); setSupplyOpen(true) }}>Supply reports</button>}
             </div>
           )}
-          {can(record, 'sales:create') && <Link className={btnPrimary} to="/sales/new">New Sale</Link>}
-          <FilterToggle />
+          {can(record, 'sales:create') && <Link className={`${btnPrimary} flex-1 text-center`} to="/sales/new">+ New Sale</Link>}
         </div>
       </div>
 
+      <FilterPanel activeCount={Object.values(f).filter(Boolean).length}>
       <input className={inputCls} type="search" aria-label="Search invoices" placeholder="Search invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
-      <FilterPanel activeCount={Object.values(f).filter(Boolean).length - (f.search ? 1 : 0)}>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <SearchSelect label="Customer filter" value={f.customerId} options={customerOptions} onChange={(v) => set({ customerId: v })} emptyLabel="All customers" />
         {/* Fixed to the signed-in user when they cannot see everyone's sales: the server only returns their own anyway. */}
@@ -130,9 +132,9 @@ export default function SalesPage() {
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
 
       {paged?.summary && (
-        <dl className="grid grid-cols-3 gap-2 text-center text-sm" data-testid="sales-summary">
+        <dl className="grid grid-cols-3 gap-2.5" data-testid="sales-summary">
           {([['Orders', paged.summary.orders], ['Gross Sale', paged.summary.gross], ['Sale Return', paged.summary.returned], ['Net Sale / Payable', paged.summary.net], ['Paid', paged.summary.paid], ['Remaining Bal', paged.summary.remaining]] as const).map(([k, v]) => (
-            <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{k === 'Orders' ? v : wholeAmount(v)}</dd></div>
+            <div key={k} className={`${cardCls} !px-3.5 !py-3 ${k === 'Orders' ? '!border-ink-navy !bg-ink-navy text-white' : ''}`}><dt className={`text-[10px] font-semibold uppercase tracking-wider ${k === 'Orders' ? 'text-slate-300' : 'text-neutral-500'}`}>{k}</dt><dd className="mt-1 text-lg font-bold tabular-nums">{k === 'Orders' ? v : wholeAmount(v)}</dd></div>
           ))}
         </dl>
       )}
@@ -147,20 +149,25 @@ export default function SalesPage() {
           {items.map((s) => (
             <li key={s.id} className={cardCls} data-testid={`sale-${s.id}`}>
               <button className="block w-full text-left" onClick={() => { setOpen(s.id); setParams({ open: s.id }, { replace: true }) }}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-medium">{s.status === 'PENDING' ? `Order ${s.orderNumber}` : `Inv ${s.invoiceNumber}`} · {s.customerName ?? 'Walk-in'}{s.items.some((i) => i.fromChallan) && <span className="ml-2 rounded-full border border-neutral-300 px-2 text-xs" title="Has delivery challan items">DC</span>}</p>
-                    <p className="text-neutral-500">{new Date(s.saleDate).toLocaleDateString()}{canView ? ` · ${s.orderBookerName}` : ''}</p>
-                    {s.notes && <p className="line-clamp-2 text-neutral-500">Remarks: {s.notes}</p>}
-                    <p className="text-neutral-500 tabular-nums">Gross {wholeAmount(s.grandTotal)}{s.returnedTotal ? ` · Returned ${wholeAmount(s.returnedTotal)} · Net ${wholeAmount(netOf(s))}` : ''} · Paid {wholeAmount(s.amountPaid)} · Remaining {wholeAmount(remainingOf(s))}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <span className="mr-0.5 text-[15px] font-semibold">{s.status === 'PENDING' ? `Order ${s.orderNumber}` : s.invoiceNumber}</span>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusClass(s.paymentStatus)}`}>{s.status === 'PENDING' ? 'Pending order' : s.paymentStatus.charAt(0) + s.paymentStatus.slice(1).toLowerCase()}</span>
+                    {(s.advanceApplied ?? 0) > 0 && <span className="rounded-full border border-neutral-300 px-2 py-0.5 text-[11px] font-medium" title="Paid partly from the customer's advance">Advance</span>}
+                    {s.items.some((i) => i.fromChallan) && <span className="rounded-full border border-neutral-300 px-2 py-0.5 text-[11px] font-medium" title="Has delivery challan items">DC</span>}
+                    {s.returnStatus === 'PARTIAL' && <span className="rounded-full border border-neutral-300 px-2 py-0.5 text-[11px] font-medium">Partially returned</span>}
+                    {s.returnStatus === 'FULL' && <span className="rounded-full border border-neutral-300 px-2 py-0.5 text-[11px] font-medium">Fully returned</span>}
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className={`rounded-full px-2 py-0.5 text-xs ${statusClass(s.paymentStatus)}`}>{s.status === 'PENDING' ? 'Pending order' : s.paymentStatus}</span>
-                    {(s.advanceApplied ?? 0) > 0 && <span className="rounded-full border border-neutral-300 px-2 py-0.5 text-xs" title="Paid partly from the customer's advance">Advance</span>}
-                    {s.returnStatus === 'PARTIAL' && <span className="text-xs text-neutral-500">Partially returned</span>}
-                    {s.returnStatus === 'FULL' && <span className="text-xs text-neutral-500">Fully returned</span>}
-                  </div>
+                  <p className="shrink-0 text-base font-bold tabular-nums">{wholeAmount(netOf(s))}</p>
                 </div>
+                <div className="mt-1 flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs text-neutral-500"><span className="font-bold text-neutral-900 dark:text-neutral-100">{s.customerName ?? 'Walk-in Customer'}</span> · {new Date(s.saleDate).toLocaleDateString()}{canView ? ` · ${s.orderBookerName}` : ''}</p>
+                    {s.notes && <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">Remarks: {s.notes}</p>}
+                  </div>
+                  <p className="shrink-0 text-xs tabular-nums text-neutral-500">Remaining <span className={`font-semibold ${remainingOf(s) > 0 ? 'text-red-600 dark:text-red-400' : 'text-neutral-700 dark:text-neutral-300'}`}>{wholeAmount(remainingOf(s))}</span></p>
+                </div>
+                <p className="sr-only tabular-nums">Gross {wholeAmount(s.grandTotal)}{s.returnedTotal ? ` · Returned ${wholeAmount(s.returnedTotal)} · Net ${wholeAmount(netOf(s))}` : ''} · Paid {wholeAmount(s.amountPaid)} · Remaining {wholeAmount(remainingOf(s))}</p>
               </button>
             </li>
           ))}

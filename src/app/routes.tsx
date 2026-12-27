@@ -51,7 +51,7 @@ import Shell from './Shell'
 function HomeRoute() {
   const { record } = useAuth()
   if (can(record, 'dashboard:read')) return <DashboardPage />
-  const first = primaryNav.find((i) => i.requires && i.to !== '/' && can(record, i.requires))
+  const first = primaryNav.find((i) => i.requires && !i.fab && i.to !== '/' && can(record, i.requires))
   if (first) return <Navigate to={first.to} replace />
   if (!hasAnyModule(record)) {
     return <EmptyState title="No modules assigned" hint="Ask an administrator to give your account access." />

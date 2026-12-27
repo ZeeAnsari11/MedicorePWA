@@ -49,11 +49,13 @@ export function GeneralReceiptsPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">General Receipts</h1><p className="text-sm text-neutral-500">Record money received that is not a sale, plus every posted entry — sales, purchases, payments, expenses and returns.</p></div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 flex-wrap gap-2 [&>*]:flex-1">
           <ReportButton title="General Receipts" subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} info={kind === 'ALL' ? undefined : [`Type: ${kind === 'CREDIT' ? 'Credit (Cash In)' : 'Debit (Cash Out)'}`]} totalColumns={['Debit', 'Credit']}
             rows={visible.map((e) => ({ 'Entry #': e.receiptNumber ?? e.entryNumber, Date: new Date(e.entryDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), Description: e.description, Debit: roundMoney(e.totalDebit), Credit: roundMoney(e.totalCredit), Status: e.status }))} />
           {can(record, 'acc_journal_entries:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>New Receipt</button>}
-          <FilterToggle />
         </div>
       </div>
       <FilterPanel activeCount={(range.from || range.to ? 1 : 0) + (kind !== 'ALL' ? 1 : 0)}>
@@ -74,7 +76,7 @@ export function GeneralReceiptsPage() {
                 <button className="block w-full text-left" onClick={() => setDetail(e)}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-medium">{e.receiptNumber ?? e.entryNumber} <span className="ml-1 rounded-full border border-neutral-300 px-2 text-xs font-normal dark:border-neutral-600">{e.status}</span></p>
+                      <p className="text-[15px] font-semibold">{e.receiptNumber ?? e.entryNumber} <span className="ml-1 rounded-full border border-neutral-300 px-2 text-xs font-normal dark:border-neutral-600">{e.status}</span></p>
                       <p className="text-neutral-500">{new Date(e.entryDate).toLocaleDateString()}</p>
                       <p>{e.description}</p>
                     </div>
@@ -139,15 +141,15 @@ function NewReceipt({ cashId, accounts, defaultBranchId, onClose }: { cashId: st
   const submit = async () => {
     setBusy(true); setError(null)
     try {
-      await performWrite({ label: `Receipt ${credit ? 'in' : 'out'} ${money(value)} · ${description.trim()}`, type: 'journal-entries.create', entity: 'journal-entries', replaySafe: false, request: { method: 'POST', path: '/accounting/journal-entries', body: receiptBody({ credit, value, cashId, otherId, branchId, entryDate, description }) } })
+      await performWrite({ label: `Receipt ${credit ? 'in' : 'out'} ${money(value)} · ${description.trim()}`, type: 'journal-entries.create', entity: 'journal-entries', request: { method: 'POST', path: '/accounting/journal-entries', body: receiptBody({ credit, value, cashId, otherId, branchId, entryDate, description }) } })
       draft.clear(); invalidateApi(); onClose()
     } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <Modal title="New Receipt" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy || !online} onClick={() => void submit()}>{busy ? 'Saving...' : 'Save Receipt'}</button></>}>
+    <Modal title="New Receipt" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy} onClick={() => void submit()}>{busy ? 'Saving...' : 'Save Receipt'}</button></>}>
       {draft.resumed && <DraftNotice what="receipt" onDiscard={discard} />}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {!online && <p className="text-xs text-neutral-500">Saving a receipt needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <label className="block text-sm">Branch
         {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => setPicked(e.target.value)}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</select>}
       </label>
@@ -222,7 +224,7 @@ export function AccountingOverviewPage() {
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {LINKS.filter((l) => can(record, `${l.key}:read`)).map((l) => (
-          <Link key={l.to} to={l.to} className={`${cardCls} block hover:bg-neutral-50 dark:hover:bg-neutral-900`}><CardIcon name={l.icon} className="mb-2 h-6 w-6 text-teal-700 dark:text-teal-300" /><p className="font-medium">{l.title}</p><p className="text-neutral-500">{l.description}</p></Link>
+          <Link key={l.to} to={l.to} className={`${cardCls} block hover:bg-neutral-50 dark:hover:bg-neutral-900`}><CardIcon name={l.icon} className="mb-2 h-6 w-6 text-teal-700 dark:text-teal-300" /><p className="text-[15px] font-semibold">{l.title}</p><p className="text-neutral-500">{l.description}</p></Link>
         ))}
       </div>
     </section>

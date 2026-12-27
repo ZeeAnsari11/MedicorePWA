@@ -1,3 +1,4 @@
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
@@ -28,33 +29,38 @@ export function UsersPage() {
 
   const toggle = async (u: AdminUser) => {
     setError(null)
-    try { await performWrite({ label: `${u.status === 'ACTIVE' ? 'Disable' : 'Enable'} user ${u.username}`, type: 'users.status', entity: 'users', replaySafe: false, request: { method: 'PATCH', path: `/users/${u.id}/status`, body: { status: u.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE' } } }); invalidateApi() } catch (e) { setError(errText(e)) }
+    try { await performWrite({ label: `${u.status === 'ACTIVE' ? 'Disable' : 'Enable'} user ${u.username}`, type: 'users.status', entity: 'users', request: { method: 'PATCH', path: `/users/${u.id}/status`, body: { status: u.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE' } } }); invalidateApi() } catch (e) { setError(errText(e)) }
   }
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Users</h1><p className="text-sm text-neutral-500">Manage users and assign roles</p></div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 flex-wrap gap-2 [&>*]:flex-1">
           <ReportButton title="Users" rows={users.map((u) => ({ Name: u.fullName, Username: u.username, Phone: u.phone ?? '', Role: u.role?.name ?? u.tenantRole, Territory: u.territory ?? '', City: u.city, Status: u.status }))} />
           {can(record, 'users:create') && <button className={btnPrimary} onClick={() => setEditing('new')}>New User</button>}
         </div>
       </div>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
-      {!online && <p className="text-xs text-neutral-500">Changing users needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {q.error && !q.data ? <ErrorState title="Failed to load users" detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState />
         : (q.data ?? []).length === 0 ? <EmptyState title="No users yet" hint="Create your first user to get started" />
         : (
           <>
-            <input className={inputCls} type="search" aria-label="Search users" placeholder="Search users..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <FilterPanel activeCount={search ? 1 : 0}>
+              <input className={inputCls} type="search" aria-label="Search users" placeholder="Search users..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            </FilterPanel>
             <ul className="space-y-2">
               {users.map((u) => (
                 <li key={u.id} className={cardCls}>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0"><p className="font-medium">{u.fullName}</p><p className="text-neutral-500">{u.username}{u.phone ? ` · ${u.phone}` : ''}</p><p className="text-xs text-neutral-500">{TENANT_ROLE_LABEL[u.tenantRole]} · {u.role?.name ?? '—'} · {u.city || '—'} · {u.status}</p></div>
-                    <label className="flex shrink-0 items-center gap-2 text-xs"><input type="checkbox" role="switch" className="size-5" aria-label={`Active ${u.username}`} checked={u.status === 'ACTIVE'} disabled={!can(record, 'users:deactivate') || !online} onChange={() => void toggle(u)} />Active</label>
+                    <div className="min-w-0"><p className="text-[15px] font-semibold">{u.fullName}</p><p className="text-neutral-500">{u.username}{u.phone ? ` · ${u.phone}` : ''}</p><p className="text-xs text-neutral-500">{TENANT_ROLE_LABEL[u.tenantRole]} · {u.role?.name ?? '—'} · {u.city || '—'} · {u.status}</p></div>
+                    <label className="flex shrink-0 items-center gap-2 text-xs"><input type="checkbox" role="switch" className="size-5" aria-label={`Active ${u.username}`} checked={u.status === 'ACTIVE'} disabled={!can(record, 'users:deactivate')} onChange={() => void toggle(u)} />Active</label>
                   </div>
                   <button className={`${btn} mt-2`} disabled={!canEdit} onClick={() => setEditing(u)}>Edit</button>
                 </li>
@@ -94,7 +100,7 @@ function UserDialog({ user, onClose, onCreated }: { user?: AdminUser; onClose: (
     setBusy(true); setError(null)
     try {
       if (user) {
-        await performWrite({ label: `Edit user ${user.username}`, type: 'users.update', entity: 'users', replaySafe: false, request: { method: 'PATCH', path: `/users/${user.id}`, body: userUpdateBody(user, v) } })
+        await performWrite({ label: `Edit user ${user.username}`, type: 'users.update', entity: 'users', request: { method: 'PATCH', path: `/users/${user.id}`, body: userUpdateBody(user, v) } })
         invalidateApi(); onClose()
       } else {
         const r = await performWrite<{ temporaryPassword?: string }>({ label: `Add user ${v.username}`, type: 'users.create', entity: 'users', replaySafe: false, request: { method: 'POST', path: '/users', body: userCreateBody(v) } })
@@ -104,9 +110,9 @@ function UserDialog({ user, onClose, onCreated }: { user?: AdminUser; onClose: (
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
   return (
-    <Modal title={user ? 'Edit User' : 'Create User'} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button></>}>
+    <Modal title={user ? 'Edit User' : 'Create User'} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button></>}>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {!online && <p className="text-xs text-neutral-500">Saving a user needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <label className="block text-sm">Branch *
         <select className={inputCls} aria-label="Branch" value={v.branchId} disabled={mode === 'create' && !!bc.lockedBranchId} onChange={(e) => set('branchId', e.target.value)}>
           <option value="">{bc.active.length ? 'Select a branch...' : 'No branches yet: create one first'}</option>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}

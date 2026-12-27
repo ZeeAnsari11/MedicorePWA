@@ -141,7 +141,7 @@ function PartyLedger({ config }: { config: PartyLedgerConfig }) {
                     <button className="block w-full text-left" onClick={() => url.set({ view: 'ledger', party: r.partyId, page: null })}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="font-medium">{r.name}{r.territory && <span className="font-normal text-neutral-500"> ({r.territory})</span>}</p>
+                          <p className="text-[15px] font-semibold">{r.name}{r.territory && <span className="font-normal text-neutral-500"> ({r.territory})</span>}</p>
                           <p className="text-xs text-neutral-500 tabular-nums">{config.billedLabel} {money(r.billed ?? 0)} · {config.settledLabel} {money(r.settled ?? 0)} · Returns {money(r.returns ?? 0)}</p>
                           <p className="text-xs text-neutral-500 tabular-nums">{config.accountLabel} {money(r.accountBalance)} · Advance {money(r.advanceBalance)}</p>
                         </div>

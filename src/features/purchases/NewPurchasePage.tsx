@@ -28,7 +28,7 @@ const money = moneyAmount
 type BranchCfg = { id: string; cpPercentEnabled?: boolean; cpPercent?: number }
 type PriceChange = { productName: string; oldPurchasePrice: number; newPurchasePrice: number }
 
-/** New Purchase: the web app's screen and rules. Receiving works offline (queued, replay-safe via clientOpId); editing needs a connection. */
+/** New Purchase: the web app's screen and rules. Receiving and editing work offline (queued; the API applies each queued request once). */
 export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purchase } = {}) {
   const nav = useNavigate()
   const isEdit = !!editPurchase
@@ -200,7 +200,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
     setError(null)
     try {
       await performWrite({
-        label: `Edit purchase ${editPurchase.purchaseNumber}`, type: 'purchases.update', entity: 'purchases', replaySafe: false,
+        label: `Edit purchase ${editPurchase.purchaseNumber}`, type: 'purchases.update', entity: 'purchases',
         request: {
           method: 'PATCH', path: `/purchases/${editPurchase.id}`,
           body: {
@@ -251,7 +251,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         </div>
         <Link className={btn} to="/purchases">{isEdit ? 'Cancel' : 'Back to Purchases'}</Link>
       </div>
-      {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{isEdit ? 'You are offline. Changing a purchase moves stock at once, so it needs a connection; you can still prepare the lines.' : 'You are offline. The purchase is saved on this device and received when you are back online.'}</p>}
+      {!online && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{isEdit ? 'You are offline. The change is saved on this device and applied when you are back online (the server then checks stock).' : 'You are offline. The purchase is saved on this device and received when you are back online.'}</p>}
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
       {savedDraft.resumed && <DraftNotice what="purchase" onDiscard={discardDraft} />}
       {notice && <p role="status" className="rounded-lg bg-teal-50 p-2 text-sm text-teal-900 dark:bg-teal-900/30 dark:text-teal-100">{notice}</p>}
@@ -334,7 +334,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
             <li key={l.key} className={cardCls}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium">{i + 1}. {l.productName}</p>
+                  <p className="text-[15px] font-semibold">{i + 1}. {l.productName}</p>
                   <p className="text-neutral-500">Batch {l.batchNumber} · Exp {new Date(l.expiryDate).toLocaleDateString('en-GB')}</p>
                   <p className="text-neutral-500 tabular-nums">{l.quantity}{l.bonusQuantity ? ` + ${l.bonusQuantity} free` : ''} × {priceAmount(l.purchasePrice)}{l.discountPercent ? ` −${l.discountPercent}%` : ''}{l.taxPercent ? ` +${l.taxPercent}% tax` : ''}</p>
                 </div>
@@ -377,7 +377,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         </div>}
         <div className="flex items-center justify-between">
           <p className="text-sm">Grand total <b className="tabular-nums">{wholeAmount(grandTotal)}</b></p>
-          <button className={btnPrimary} disabled={saving || (isEdit && !online) || lines.length === 0 || !branchId} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Receiving…') : isEdit ? 'Save changes' : 'Receive purchase'}</button>
+          <button className={btnPrimary} disabled={saving || lines.length === 0 || !branchId} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Receiving…') : isEdit ? 'Save changes' : 'Receive purchase'}</button>
         </div>
       </div>
 
@@ -403,7 +403,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         </>}>
           {priceRows.map((r) => (
             <div key={r.productId} className="space-y-1 rounded border border-neutral-300 p-3 text-sm dark:border-neutral-700">
-              <p className="font-medium">{r.name}</p>
+              <p className="text-[15px] font-semibold">{r.name}</p>
               {Math.abs(r.oldCp - r.newCp) > 0.005 && <p className="text-neutral-500">CP: {r.oldCp} → {r.newCp}</p>}
               {Math.abs(r.oldTp - r.newTp) > 0.005 && <p className="text-neutral-500">TP: {r.oldTp} → {r.newTp}</p>}
             </div>

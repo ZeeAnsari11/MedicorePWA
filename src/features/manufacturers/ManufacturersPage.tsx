@@ -17,7 +17,7 @@ export default function ManufacturersPage() {
     report: (rows) => rows.map((m) => ({ Name: m.name, Country: m.country ?? '', Phone: m.contactPhone ?? '', Website: m.website ?? '', Status: m.isActive ? 'Active' : 'Inactive' })),
     card: (m) => (
       <>
-        <p className="font-medium">{m.name}</p>
+        <p className="text-[15px] font-semibold">{m.name}</p>
         <p className="text-neutral-500">{[m.country, m.contactPhone].filter(Boolean).join(' · ')}</p>
         {m.website && <p className="text-neutral-500">{m.website}</p>}
         <p className="text-neutral-500">{m.branchId ? (record?.branches.find((b) => b.id === m.branchId)?.name ?? '') : 'All branches'}</p>

@@ -11,7 +11,7 @@ export default function BranchesPage() {
     searchText: (b) => `${b.name} ${b.code}`,
     card: (b) => (
       <>
-        <p className="font-medium">{b.name} <span className="text-neutral-500">({b.code})</span>{b.isMain && <span className="ml-2 rounded bg-teal-100 px-1.5 py-0.5 text-xs text-teal-800 dark:bg-teal-900/40 dark:text-teal-200">Main</span>}</p>
+        <p className="text-[15px] font-semibold">{b.name} <span className="text-neutral-500">({b.code})</span>{b.isMain && <span className="ml-2 rounded bg-teal-100 px-1.5 py-0.5 text-xs text-teal-800 dark:bg-teal-900/40 dark:text-teal-200">Main</span>}</p>
         <p className="text-neutral-500">{[b.address, b.phone].filter(Boolean).join(' · ')}</p>
       </>
     ),

@@ -69,7 +69,7 @@ export function ReturnsPage() {
   const submit = async () => {
     setBusy(true); setError(null)
     try {
-      await performWrite({ label: `${mode === 'sale' ? 'Sale' : 'Purchase'} return`, type: `returns.${mode}`, entity: 'returns', replaySafe: false, request: { method: 'POST', path: `/accounting/returns/${mode}`, body: returnBody(mode, invoiceId, rows, quantities, reason, returnDate) } })
+      await performWrite({ label: `${mode === 'sale' ? 'Sale' : 'Purchase'} return`, type: `returns.${mode}`, entity: 'returns', request: { method: 'POST', path: `/accounting/returns/${mode}`, body: returnBody(mode, invoiceId, rows, quantities, reason, returnDate) } })
       draft.clear(); invalidateApi(); reset(); setReason('')
     } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
@@ -78,11 +78,13 @@ export function ReturnsPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Returns</h1><p className="text-sm text-neutral-500">Return sold or purchased stock, with cumulative quantity tracking so the same stock can never be returned twice.</p></div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 flex-wrap gap-2 [&>*]:flex-1">
         <ReportButton title={mode === 'sale' ? 'Sale Returns' : 'Purchase Returns'} subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} totalColumns={['Total']}
           summary={[[mode === 'sale' ? 'Sale returns' : 'Purchase returns', totals.count], ['Total returned', Math.round(totals.returned)], ['Cancelled by void', Math.round(totals.cancelled)]]}
           rows={list.map((r) => ({ 'Return #': r.returnNumber ?? '', Date: new Date(r.returnDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }), Invoice: (mode === 'sale' ? r.invoiceNumber : r.purchaseNumber) ?? '', [mode === 'sale' ? 'Customer' : 'Vendor']: (mode === 'sale' ? r.customerName : r.vendorName) ?? '', Total: Math.round(r.total ?? 0), Type: r.kind === 'CANCELLATION' ? 'Cancelled by void' : 'Return', Reason: r.reason ?? '' }))} />
-        <FilterToggle />
         </div>
       </div>
       {draft.resumed && <DraftNotice what="return" onDiscard={discard} />}
@@ -99,7 +101,7 @@ export function ReturnsPage() {
               <ul className="space-y-2">
                 {rows.map((r) => (
                   <li key={r.key} className="rounded-lg border border-neutral-200 p-2 dark:border-neutral-800">
-                    <p className="font-medium">{r.product} <span className="text-xs font-normal text-neutral-500">Batch {r.batch}</span></p>
+                    <p className="text-[15px] font-semibold">{r.product} <span className="text-xs font-normal text-neutral-500">Batch {r.batch}</span></p>
                     <div className="mt-1 flex items-center justify-between gap-2 text-xs text-neutral-500">
                       <span>{mode === 'sale' ? 'Sold' : 'Received'} {r.original} · Returned {r.returned || '—'} · Returnable <b className="text-neutral-900 dark:text-neutral-100">{r.returnable}</b></span>
                       <input className={`${inputCls} w-24 text-right`} type="number" inputMode="numeric" min="0" max={r.returnable} step="1" aria-label={`Return qty ${r.product} ${r.batch}`} disabled={r.returnable <= 0} value={quantities[r.key] ?? ''} onChange={(e) => setQuantities((p) => ({ ...p, [r.key]: clampQty(Number(e.target.value), r.returnable) }))} />
@@ -112,8 +114,8 @@ export function ReturnsPage() {
             <label className="block text-sm">Return Date<input className={inputCls} type="date" value={returnDate} onChange={(e) => setReturnDate(e.target.value)} /></label>
             <label className="block text-sm">Reason<input className={inputCls} placeholder="Optional" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           </div>
-          {!online && <p className="text-xs text-neutral-500">Recording a return needs a connection.</p>}
-          <div className="flex justify-end"><button className={btnPrimary} disabled={!hasQty || !can(record, 'acc_returns:create') || busy || !online} onClick={() => void submit()}>{busy ? 'Saving...' : 'Record Return'}</button></div>
+          {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
+          <div className="flex justify-end"><button className={btnPrimary} disabled={!hasQty || !can(record, 'acc_returns:create') || busy} onClick={() => void submit()}>{busy ? 'Saving...' : 'Record Return'}</button></div>
         </div>
       )}
 
@@ -139,7 +141,7 @@ export function ReturnsPage() {
                 <button className="block w-full text-left" onClick={() => setDetail(r)}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-medium">{mode === 'sale' ? 'S' : 'P'}-Return {r.returnNumber ?? '—'}{r.kind === 'CANCELLATION' && <span className="ml-2 text-xs font-normal text-neutral-500">Cancelled by void</span>}</p>
+                      <p className="text-[15px] font-semibold">{mode === 'sale' ? 'S' : 'P'}-Return {r.returnNumber ?? '—'}{r.kind === 'CANCELLATION' && <span className="ml-2 text-xs font-normal text-neutral-500">Cancelled by void</span>}</p>
                       <p className="text-neutral-500">{new Date(r.returnDate).toLocaleDateString()} · {mode === 'sale' ? (r.customerName ?? 'Walk-in') : (r.vendorName ?? '—')}</p>
                       <p className="text-xs text-neutral-500">{mode === 'sale' ? r.invoiceNumber : r.purchaseNumber} · {settlementLabel(r)}</p>
                       {r.reason && <p className="text-xs">{r.reason}</p>}

@@ -28,7 +28,7 @@ export function LocationQuickCreate({ kind, branchId, cityChoices, defaultCityId
     setBusy(true); setError(null)
     try {
       const r = await performWrite<{ name: string }>({
-        label: `Add ${kind} ${name.trim()}`, type: `locations.${kind}`, entity: 'locations', replaySafe: false,
+        label: `Add ${kind} ${name.trim()}`, type: `locations.${kind}`, entity: 'locations',
         request: kind === 'city'
           ? { method: 'POST', path: '/locations/cities', body: { name: name.trim(), branchId } }
           : { method: 'POST', path: '/locations/territories', body: { cityId: city!.id, branchId: city!.branchId ?? branchId ?? undefined, name: name.trim() } },

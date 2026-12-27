@@ -99,7 +99,7 @@ function BookerOrders({ date, booker, scope, onBack }: { date: string; booker: B
     try {
       const noAdv = ids.filter((id) => noAdvance.has(id))
       await performWrite({
-        label: `${action === 'confirm' ? 'Confirm' : 'Reject'} ${ids.length} order${ids.length === 1 ? '' : 's'}`, type: `orders.${action}`, entity: 'sales', replaySafe: false,
+        label: `${action === 'confirm' ? 'Confirm' : 'Reject'} ${ids.length} order${ids.length === 1 ? '' : 's'}`, type: `orders.${action}`, entity: 'sales',
         request: { method: 'POST', path: `/sales/orders/${action}`, body: { saleIds: ids, ...(scope ? { branchId: scope } : {}), ...(action === 'confirm' && noAdv.length ? { noAdvanceSaleIds: noAdv } : {}) } },
       })
       invalidateApi()
@@ -120,11 +120,11 @@ function BookerOrders({ date, booker, scope, onBack }: { date: string; booker: B
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-neutral-500">{selected.size} {selected.size === 1 ? 'order' : 'orders'} selected</span>
-        <button className={btnPrimary} disabled={selected.size === 0 || busy || !online} onClick={() => { setNoAdvance(new Set()); setError(null); setAction('confirm') }}>Confirm Selected</button>
-        <button className="rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-50" disabled={selected.size === 0 || busy || !online} onClick={() => { setError(null); setAction('reject') }}>Reject Selected</button>
+        <button className={btnPrimary} disabled={selected.size === 0 || busy} onClick={() => { setNoAdvance(new Set()); setError(null); setAction('confirm') }}>Confirm Selected</button>
+        <button className="rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-50" disabled={selected.size === 0 || busy} onClick={() => { setError(null); setAction('reject') }}>Reject Selected</button>
         <button className={btn} disabled={orders.length === 0} onClick={() => setPreview(true)}>Preview</button>
       </div>
-      {!online && <p role="status" className="text-xs text-neutral-500">Confirming or rejecting orders needs a connection.</p>}
+      {!online && <p role="status" className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {q.loading && !q.data ? <LoadingState /> : (
         <>
@@ -150,7 +150,7 @@ function BookerOrders({ date, booker, scope, onBack }: { date: string; booker: B
       )}
 
       {action && (
-        <Modal title={action === 'confirm' ? 'Confirm orders' : 'Reject orders'} onClose={() => !busy && setAction(null)} footer={<><button className={btn} disabled={busy} onClick={() => setAction(null)}>Cancel</button><button className={action === 'reject' ? 'rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-50' : btnPrimary} disabled={busy || !online} onClick={() => void run()}>{busy ? 'Processing...' : action === 'confirm' ? 'Yes, confirm' : 'Yes, reject'}</button></>}>
+        <Modal title={action === 'confirm' ? 'Confirm orders' : 'Reject orders'} onClose={() => !busy && setAction(null)} footer={<><button className={btn} disabled={busy} onClick={() => setAction(null)}>Cancel</button><button className={action === 'reject' ? 'rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-50' : btnPrimary} disabled={busy} onClick={() => void run()}>{busy ? 'Processing...' : action === 'confirm' ? 'Yes, confirm' : 'Yes, reject'}</button></>}>
           <p className="text-sm">{action === 'confirm' ? `Confirm ${selected.size} ${selected.size === 1 ? 'order' : 'orders'}? Each gets an invoice number and appears on the Sales page.` : `Reject ${selected.size} ${selected.size === 1 ? 'order' : 'orders'}? The stock goes back to its batches and the orders are removed. This cannot be undone.`}</p>
           {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           {action === 'confirm' && advanceOrders.length > 0 && (
@@ -207,7 +207,6 @@ function OrderLines({ items, edit }: { items: Sale['items']; edit?: { values: Re
 
 function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null; onClose: () => void }) {
   const { record } = useAuth()
-  const online = useOnline()
   const q = useApiQuery<Sale>(`/sales/${id}`)
   const sale = q.data
   const products = useApiQuery<ProductRow[]>('/products', undefined, { branch: sale?.branchId ?? scope })
@@ -235,7 +234,7 @@ function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null;
     setBusy(true)
     setError(null)
     try {
-      await performWrite({ label: `Update prices · ${sale?.orderNumber ?? ''}`, type: 'orders.prices', entity: 'sales', replaySafe: false, request: { method: 'PATCH', path: `/sales/orders/${id}/prices`, body: { lines: changed, ...(scope ? { branchId: scope } : {}) } } })
+      await performWrite({ label: `Update prices · ${sale?.orderNumber ?? ''}`, type: 'orders.prices', entity: 'sales', request: { method: 'PATCH', path: `/sales/orders/${id}/prices`, body: { lines: changed, ...(scope ? { branchId: scope } : {}) } } })
       invalidateApi()
       setTyped({})
       void q.refresh()
@@ -256,7 +255,7 @@ function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null;
           {pending && (
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-neutral-500">Change a rate before confirming; the customer&apos;s advance is then applied to the new total.</p>
-              <button className={btnPrimary} disabled={changed.length === 0 || busy || !online || Object.keys(errors).length > 0} onClick={() => void save()}>{busy ? 'Saving...' : 'Save prices'}</button>
+              <button className={btnPrimary} disabled={changed.length === 0 || busy || Object.keys(errors).length > 0} onClick={() => void save()}>{busy ? 'Saving...' : 'Save prices'}</button>
             </div>
           )}
           <dl className="ml-auto w-56 space-y-1 text-sm tabular-nums">

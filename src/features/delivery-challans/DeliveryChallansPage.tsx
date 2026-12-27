@@ -8,7 +8,6 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
-import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
@@ -23,7 +22,7 @@ type Challan = {
 const LABEL: Record<Status, string> = { OPEN: 'Open', INVOICED: 'Invoiced', CANCELLED: 'Cancelled' }
 const TONE: Record<Status, string> = {
   OPEN: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100',
-  INVOICED: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200',
+  INVOICED: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   CANCELLED: 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300',
 }
 const money = moneyAmount
@@ -47,9 +46,11 @@ export default function DeliveryChallansPage() {
           <h1 className="text-xl font-semibold">Delivery Challan</h1>
           <p className="text-sm text-neutral-500">Goods handed to customers before a sale is placed. They go into the customer&apos;s next sale.</p>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 flex-wrap gap-2 [&>*]:flex-1">
           {can(record, 'sales:create') && <Link className={btnPrimary} to="/sales/new">New Sale</Link>}
-          <FilterToggle />
         </div>
       </div>
       <input className={inputCls} type="search" aria-label="Search challans" placeholder="Search challan number..." value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -87,7 +88,6 @@ export default function DeliveryChallansPage() {
 }
 
 function ChallanDialog({ challan, canCancel, onClose }: { challan: Challan; canCancel: boolean; onClose: () => void }) {
-  const online = useOnline()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -96,7 +96,7 @@ function ChallanDialog({ challan, canCancel, onClose }: { challan: Challan; canC
     setBusy(true)
     setError(null)
     try {
-      await performWrite({ label: `Cancel challan ${challan.challanNumber}`, type: 'challans.cancel', entity: 'delivery-challans', replaySafe: false, request: { method: 'POST', path: `/delivery-challans/${challan.id}/cancel` } })
+      await performWrite({ label: `Cancel challan ${challan.challanNumber}`, type: 'challans.cancel', entity: 'delivery-challans', request: { method: 'POST', path: `/delivery-challans/${challan.id}/cancel` } })
       invalidateApi()
       onClose()
     } catch (e) {
@@ -112,11 +112,11 @@ function ChallanDialog({ challan, canCancel, onClose }: { challan: Challan; canC
         <>
           <span className="mr-auto self-center text-sm text-neutral-500">The stock goes back. Cancel this challan?</span>
           <button className={btn} disabled={busy} onClick={() => setConfirming(false)}>No</button>
-          <button className="rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-50" disabled={busy || !online} onClick={() => void cancel()}>{busy ? 'Cancelling...' : 'Yes, cancel'}</button>
+          <button className="rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-50" disabled={busy} onClick={() => void cancel()}>{busy ? 'Cancelling...' : 'Yes, cancel'}</button>
         </>
       ) : (
         <>
-          {challan.status === 'OPEN' && canCancel && <button className={btn} disabled={!online} onClick={() => setConfirming(true)}>Cancel challan</button>}
+          {challan.status === 'OPEN' && canCancel && <button className={btn} onClick={() => setConfirming(true)}>Cancel challan</button>}
           <button className={btnPrimary} onClick={onClose}>Close</button>
         </>
       )

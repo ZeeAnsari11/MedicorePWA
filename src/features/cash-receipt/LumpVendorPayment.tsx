@@ -120,7 +120,7 @@ export function LumpVendorPayment({ branchId, online, canCreate, canUpdate, need
     try {
       if (editing) {
         const r = await performWrite<PaymentTransaction>({
-          label: `Edit ${editing.number}`, type: 'cash-receipt.update', entity: 'cash-receipts', replaySafe: false,
+          label: `Edit ${editing.number}`, type: 'cash-receipt.update', entity: 'cash-receipts',
           request: { method: 'PATCH', path: `${RECEIPT_KIND.purchase.root}/by-number/${encodeURIComponent(editing.number)}/lump`, body: { expectedVersion: editing.version, date: new Date(date).toISOString(), entries: body } },
         })
         invalidateApi()
@@ -195,7 +195,7 @@ export function LumpVendorPayment({ branchId, online, canCreate, canUpdate, need
           {entries.map((e, i) => (
             <li key={e.vendorId} className={`${cardCls} space-y-2`}>
               <div className="flex items-start justify-between gap-2">
-                <p className="font-medium">{i + 1}. {e.vendorName}</p>
+                <p className="text-[15px] font-semibold">{i + 1}. {e.vendorName}</p>
                 <div className="flex gap-1">
                   <button className={btn} onClick={() => setShown(shown === e.vendorId ? null : e.vendorId)}>{shown === e.vendorId ? 'Hide invoices' : 'View invoices'}</button>
                   <button className={btn} aria-label={`Remove ${e.vendorName}`} onClick={() => setEntries((rows) => rows.filter((r) => r.vendorId !== e.vendorId))}>Remove</button>
@@ -224,7 +224,7 @@ export function LumpVendorPayment({ branchId, online, canCreate, canUpdate, need
       )}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <div className="flex justify-end">
-        <button className={btnPrimary} onClick={() => void submit()} disabled={!(editing ? canUpdate && online : canCreate) || entries.length === 0 || entries.some((e) => e.amount <= 0) || saving}>
+        <button className={btnPrimary} onClick={() => void submit()} disabled={!(editing ? canUpdate : canCreate) || entries.length === 0 || entries.some((e) => e.amount <= 0) || saving}>
           {saving ? 'Saving...' : editing ? 'Save edits' : entries.length > 1 ? `Pay ${entries.length} vendors` : 'Save'}
         </button>
       </div>

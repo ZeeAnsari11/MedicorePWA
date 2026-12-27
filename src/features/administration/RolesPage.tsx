@@ -1,3 +1,4 @@
+import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/auth/auth-store'
@@ -28,37 +29,42 @@ export function RolesPage() {
 
   const toggle = async (r: Role) => {
     setError(null)
-    try { await performWrite({ label: `${r.isActive ? 'Deactivate' : 'Activate'} role ${r.name}`, type: 'roles.status', entity: 'roles', replaySafe: false, request: { method: 'PATCH', path: `/roles/${r.id}/status`, body: { isActive: !r.isActive } } }); invalidateApi() } catch (e) { setError(errText(e)) }
+    try { await performWrite({ label: `${r.isActive ? 'Deactivate' : 'Activate'} role ${r.name}`, type: 'roles.status', entity: 'roles', request: { method: 'PATCH', path: `/roles/${r.id}/status`, body: { isActive: !r.isActive } } }); invalidateApi() } catch (e) { setError(errText(e)) }
   }
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Roles</h1><p className="text-sm text-neutral-500">Create and manage roles with permissions</p></div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 flex-wrap gap-2 [&>*]:flex-1">
           <ReportButton title="Roles" rows={roles.map((r) => ({ Name: r.name, Description: r.description ?? '', Modules: r.allowedModules.length, Status: r.isActive ? 'Active' : 'Inactive' }))} />
           {can(record, 'roles:create') && <button className={btnPrimary} onClick={() => setEditing('new')}>New Role</button>}
         </div>
       </div>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
-      {!online && <p className="text-xs text-neutral-500">Changing roles needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {q.error && !q.data ? <ErrorState title="Failed to load roles" detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState />
         : (q.data ?? []).length === 0 ? <EmptyState title="No roles yet" hint="Create your first role to assign permissions to users" />
         : (
           <>
-            <input className={inputCls} type="search" aria-label="Search roles" placeholder="Search roles..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <FilterPanel activeCount={search ? 1 : 0}>
+              <input className={inputCls} type="search" aria-label="Search roles" placeholder="Search roles..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            </FilterPanel>
             <ul className="space-y-2">
               {roles.map((r) => (
                 <li key={r.id} className={cardCls}>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0"><p className="font-medium">{r.name}</p>{r.description && <p className="text-neutral-500">{r.description}</p>}<p className="text-xs text-neutral-500">{r.allowedModules.length} modules · {r.isActive ? 'Active' : 'Inactive'}</p></div>
-                    <label className="flex shrink-0 items-center gap-2 text-xs"><input type="checkbox" role="switch" className="size-5" aria-label={`Active ${r.name}`} checked={r.isActive} disabled={!canEdit || !online} onChange={() => void toggle(r)} />Active</label>
+                    <div className="min-w-0"><p className="text-[15px] font-semibold">{r.name}</p>{r.description && <p className="text-neutral-500">{r.description}</p>}<p className="text-xs text-neutral-500">{r.allowedModules.length} modules · {r.isActive ? 'Active' : 'Inactive'}</p></div>
+                    <label className="flex shrink-0 items-center gap-2 text-xs"><input type="checkbox" role="switch" className="size-5" aria-label={`Active ${r.name}`} checked={r.isActive} disabled={!canEdit} onChange={() => void toggle(r)} />Active</label>
                   </div>
                   <div className="mt-2 flex gap-2">
                     <button className={btn} disabled={!canEdit} onClick={() => setEditing(r)}>Edit</button>
-                    <button className={btn} disabled={!can(record, 'roles:delete') || !online} onClick={() => setDeleting(r)}>Delete</button>
+                    <button className={btn} disabled={!can(record, 'roles:delete')} onClick={() => setDeleting(r)}>Delete</button>
                   </div>
                 </li>
               ))}
@@ -73,7 +79,6 @@ export function RolesPage() {
 }
 
 function RoleDialog({ role, onClose }: { role?: Role; onClose: () => void }) {
-  const online = useOnline()
   const [name, setName] = useState(role?.name ?? '')
   const [description, setDescription] = useState(role?.description ?? '')
   const [modules, setModules] = useState<string[]>(role?.allowedModules ?? [])
@@ -88,13 +93,13 @@ function RoleDialog({ role, onClose }: { role?: Role; onClose: () => void }) {
     setBusy(true); setError(null)
     try {
       await performWrite(role
-        ? { label: `Edit role ${role.name}`, type: 'roles.update', entity: 'roles', replaySafe: false, request: { method: 'PATCH', path: `/roles/${role.id}`, body: roleUpdate(role, { name, description, allowedModules: modules }) } }
-        : { label: `Add role ${name.trim()}`, type: 'roles.create', entity: 'roles', replaySafe: false, request: { method: 'POST', path: '/roles', body: { name, description, allowedModules: modules } } })
+        ? { label: `Edit role ${role.name}`, type: 'roles.update', entity: 'roles', request: { method: 'PATCH', path: `/roles/${role.id}`, body: roleUpdate(role, { name, description, allowedModules: modules }) } }
+        : { label: `Add role ${name.trim()}`, type: 'roles.create', entity: 'roles', request: { method: 'POST', path: '/roles', body: { name, description, allowedModules: modules } } })
       invalidateApi(); onClose()
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
   return (
-    <Modal title={role ? 'Edit Role' : 'Create Role'} wide onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy || !online} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button></>}>
+    <Modal title={role ? 'Edit Role' : 'Create Role'} wide onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button></>}>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <label className="block text-sm">Name<input className={inputCls} placeholder="e.g., Inventory Manager" aria-invalid={touched && !!problem} value={name} onChange={(e) => setName(e.target.value)} />{touched && problem && <span className="text-xs text-red-600">{problem}</span>}</label>
       <label className="block text-sm">Description<input className={inputCls} placeholder="Optional description" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
@@ -108,7 +113,7 @@ function DeleteRole({ role, onClose }: { role: Role; onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const go = async () => {
     setBusy(true); setError(null)
-    try { await performWrite({ label: `Delete role ${role.name}`, type: 'roles.delete', entity: 'roles', replaySafe: false, request: { method: 'DELETE', path: `/roles/${role.id}` } }); invalidateApi(); onClose() }
+    try { await performWrite({ label: `Delete role ${role.name}`, type: 'roles.delete', entity: 'roles', request: { method: 'DELETE', path: `/roles/${role.id}` } }); invalidateApi(); onClose() }
     catch (e) { setError(e instanceof ApiError && e.status === 409 ? 'Role is assigned to users. Deactivate it instead.' : errText(e)) } finally { setBusy(false) }
   }
   return (

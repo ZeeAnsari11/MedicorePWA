@@ -40,10 +40,10 @@ export function ConfigurationsPage() {
 
   const save = async (key: string, label: string, path: string, body: unknown, message: string) => {
     setBusy(key); setError(null); setDone(null)
-    try { await performWrite({ label, type: `configurations.${key}`, entity: 'configurations', replaySafe: false, request: { method: 'PATCH', path, body } }); invalidateApi(); setDone(message) }
+    try { await performWrite({ label, type: `configurations.${key}`, entity: 'configurations', request: { method: 'PATCH', path, body } }); invalidateApi(); setDone(message) }
     catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(null) }
   }
-  const off = !canEdit || !branchId || !online || busy !== null
+  const off = !canEdit || !branchId || busy !== null
   const b = balance.data
 
   return (
@@ -53,24 +53,24 @@ export function ConfigurationsPage() {
         <select className={`${inputCls} max-w-xs`} aria-label="Branch" value={branchId ?? ''} onChange={(e) => setPicked(e.target.value)}>{list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
       )}
       <DataNotice fromCache={balance.fromCache || branches.fromCache} cachedAt={balance.cachedAt ?? branches.cachedAt} />
-      {!online && <p className="text-xs text-neutral-500">Changing a setting needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {done && <p role="status" className="text-sm text-green-700 dark:text-green-400">{done}</p>}
 
       <div className={`${cardCls} flex items-start justify-between gap-4`}>
         <div className="space-y-1">
-          <p className="font-medium">Show previous balance on customer invoice</p>
+          <p className="text-[15px] font-semibold">Show previous balance on customer invoice</p>
           <p className="text-neutral-500">Turns "Show outstanding balance on invoice" on or off for every customer of the selected branch. Each invoice then shows the customer's Previous Balance and the Accumulative Balance next to its totals.{b && b.total > 0 && b.branchEnabled && !b.allEnabled && <> On for {b.enabled} of {b.total} customers; the others were turned off one by one.</>}</p>
         </div>
         <Switch label="Show previous balance on customer invoice" checked={!!b?.branchEnabled} disabled={off || balance.loading} onChange={(on) => void save('invoice-balance', 'Invoice balance setting', '/customers/invoice-balance-config', { branchId, enabled: on }, on ? 'Turned on for every customer of this branch' : 'Turned off for every customer of this branch')} />
       </div>
 
-      <CompanyLogoCard canEdit={canEdit} online={online} />
-      <InvoiceRemarksCard branchId={branchId} branch={branch} canEdit={canEdit} online={online} />
+      <CompanyLogoCard canEdit={canEdit} />
+      <InvoiceRemarksCard branchId={branchId} branch={branch} canEdit={canEdit} />
 
       <div className={`${cardCls} space-y-3`}>
         <div className="space-y-1">
-          <p className="font-medium">Sale rate</p>
+          <p className="text-[15px] font-semibold">Sale rate</p>
           <p className="text-neutral-500">Highest TP Sale: every unit of a product sells at the highest TP among its batches still in stock. Batch Wise TP Sale: each batch sells at its own TP, with its own CP and DP, one sale line per batch. Applies to the selected branch.</p>
         </div>
         <select className={`${inputCls} max-w-xs`} aria-label="Sale rate" value={branch?.saleRateMode ?? 'HIGHEST_TP'} disabled={off}
@@ -82,7 +82,7 @@ export function ConfigurationsPage() {
 
       <div className={`${cardCls} space-y-3`}>
         <div className="space-y-1">
-          <p className="font-medium">Vendor payment mode</p>
+          <p className="text-[15px] font-semibold">Vendor payment mode</p>
           <p className="text-neutral-500">Invoice-wise: a vendor payment is applied only to the bills you choose. Lump sum: a payment with no bills chosen is applied to the vendor's open bills, oldest first (e.g. 3,000 settles bills of 500, 1,000 and 1,500); anything over stays as an advance. The vendor ledger shows it as one payment naming each bill it settled. You can switch at any time; payments already made are not changed.</p>
         </div>
         <select className={`${inputCls} max-w-xs`} aria-label="Vendor payment mode" value={branch?.vendorPaymentMode ?? 'INVOICE_WISE'} disabled={off}
@@ -95,7 +95,7 @@ export function ConfigurationsPage() {
       <div className={`${cardCls} space-y-3`}>
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <p className="font-medium">Calculate CP / TP on %</p>
+            <p className="text-[15px] font-semibold">Calculate CP / TP on %</p>
             <p className="text-neutral-500">Used on purchases to work out the product's CP and TP. Rate (TP) selected: if the line has a Disc %, CP = TP less that Disc %; if it has none, CP = TP less this percentage. Rate (CP) selected: TP is worked out from this percentage, with or without a Disc %. Applies to the selected branch.</p>
           </div>
           <Switch label="Calculate CP / TP on %" checked={cp.enabled} disabled={off} onChange={(on) => void save('cp', 'CP / TP setting', `/branches/${branchId}/cp-config`, { enabled: on, percent: percentValid(percentText) ? Number(percentText) : cp.percent }, 'Saved')} />
@@ -111,7 +111,7 @@ export function ConfigurationsPage() {
       <div className={`${cardCls} space-y-3`}>
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <p className="font-medium">Expiring in X days</p>
+            <p className="text-[15px] font-semibold">Expiring in X days</p>
             <p className="text-neutral-500">Adds an "Expiring in X days" choice to the stock filter on Inventory, with its count and the warning on batches close to expiry. Applies to the selected branch.</p>
           </div>
           <Switch label="Expiring in X days" checked={ex.enabled} disabled={off} onChange={(on) => void save('expiry', 'Expiry alert setting', `/branches/${branchId}/expiry-config`, { enabled: on, days: daysValid(daysText) ? Number(daysText) : ex.days }, 'Saved')} />

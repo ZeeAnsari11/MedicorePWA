@@ -81,12 +81,14 @@ function PartyPayments({ partyType }: { partyType: PartyType }) {
           <h1 className="text-xl font-semibold">{isReceipts ? 'Sale Receipts' : 'Payments'}</h1>
           <p className="text-sm text-neutral-500">{isReceipts ? 'Money received from customers against invoices, with allocations and advances.' : 'Money paid to vendors against purchases, with allocations and advances.'}</p>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 flex-wrap gap-2 [&>*]:flex-1">
           <ReportButton title={isReceipts ? 'Sale Receipts' : 'Payments'} subtitle={range.from || range.to ? `${range.from || 'start'} to ${range.to || 'today'}` : 'All dates'} totalColumns={['Amount', 'Advance/Unallocated']}
             summary={[[isReceipts ? 'Receipts' : 'Payments', totals.count], [isReceipts ? 'Total received' : 'Total paid', wholeAmount(totals.amount)], [isReceipts ? 'Applied to invoices' : 'Applied to bills', wholeAmount(totals.amount - totals.unapplied)], [isReceipts ? 'Advance held' : 'Prepaid to vendors', wholeAmount(totals.unapplied)], ...(isReceipts ? ([['Written off', wholeAmount(totals.difference)]] as [string, string][]) : [])]}
             rows={rows.map((p) => ({ [isReceipts ? 'Receipt ID' : 'Payment ID']: p.paymentNumber ?? '', Date: new Date(p.paymentDate).toLocaleDateString('en-CA'), [isReceipts ? 'Customer' : 'Vendor']: p.partyName ?? '', Amount: wholeAmount(p.amount), Method: p.method, Account: p.accountName ?? '', 'Invoice(s)': p.allocations.map((a) => a.invoiceNumber ?? '').filter(Boolean).join(', '), Reference: p.displayReference ?? '', 'Advance/Unallocated': wholeAmount(p.unallocatedAmount ?? 0), Notes: p.notes ?? '', Status: p.deletedAt ? 'Voided' : 'Active' }))} />
           {can(record, 'acc_payments:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>{isReceipts ? 'Record Receipt' : 'Record Payment'}</button>}
-          <FilterToggle />
         </div>
       </div>
       <FilterPanel activeCount={(range.from || range.to ? 1 : 0)}>
@@ -114,7 +116,7 @@ function PartyPayments({ partyType }: { partyType: PartyType }) {
                     <button className="block w-full text-left" onClick={() => setDetail(p)}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="font-medium">{p.paymentNumber ?? ''} <span className="font-normal">{p.partyName}</span>{p.deletedAt && <span className="ml-2 rounded-full bg-neutral-200 px-2 py-0.5 text-xs dark:bg-neutral-800">Voided</span>}</p>
+                          <p className="text-[15px] font-semibold">{p.paymentNumber ?? ''} <span className="font-normal">{p.partyName}</span>{p.deletedAt && <span className="ml-2 rounded-full bg-neutral-200 px-2 py-0.5 text-xs dark:bg-neutral-800">Voided</span>}</p>
                           <p className="text-neutral-500">{new Date(p.paymentDate).toLocaleDateString()} · {p.method}{p.accountName ? ` · ${p.accountName}` : ''}</p>
                           {p.allocations.length > 0 && <p className="text-neutral-500">Invoice(s): {p.allocations.map((a) => a.invoiceNumber ?? a.invoiceId).join(', ')}</p>}
                           {p.displayReference && <p className="text-neutral-500">Ref {p.displayReference}</p>}
@@ -146,15 +148,15 @@ function VoidDialog({ payment, noun, onClose }: { payment: Payment; noun: string
   const run = async () => {
     setBusy(true); setError(null)
     try {
-      await performWrite({ label: `Void ${noun} ${payment.paymentNumber ?? ''}`, type: 'payments.void', entity: 'payments', replaySafe: false, request: { method: 'DELETE', path: `/accounting/payments/${payment.id}`, ...(payment.branchId ? { branch: payment.branchId } : {}) } })
+      await performWrite({ label: `Void ${noun} ${payment.paymentNumber ?? ''}`, type: 'payments.void', entity: 'payments', request: { method: 'DELETE', path: `/accounting/payments/${payment.id}`, ...(payment.branchId ? { branch: payment.branchId } : {}) } })
       invalidateApi(); onClose()
     } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <Modal title={`Void this ${noun}?`} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Keep {noun}</button><button className={btnDanger} disabled={busy || !online} onClick={() => void run()}>{busy ? 'Voiding...' : `Void ${noun}`}</button></>}>
+    <Modal title={`Void this ${noun}?`} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Keep {noun}</button><button className={btnDanger} disabled={busy} onClick={() => void run()}>{busy ? 'Voiding...' : `Void ${noun}`}</button></>}>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <p className="text-sm text-neutral-500">{money(payment.amount)} from {payment.partyName ?? 'this party'} will be reversed in the ledger and taken off the invoice(s) it paid. An invoice with no other payment becomes editable again.</p>
-      {!online && <p className="text-xs text-neutral-500">Voiding needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
     </Modal>
   )
 }
@@ -237,7 +239,7 @@ function RecordPayment({ partyType, defaultBranchId, onClose }: { partyType: Par
     setBusy(true); setError(null)
     try {
       await performWrite({
-        label: `${isReceipt ? 'Receipt' : 'Payment'} ${money(amountNum)}`, type: 'payments.create', entity: 'payments', replaySafe: false,
+        label: `${isReceipt ? 'Receipt' : 'Payment'} ${money(amountNum)}`, type: 'payments.create', entity: 'payments',
         // No branchId: a payment lands in the branch of the party it pays.
         request: { method: 'POST', path: '/accounting/payments', body: { partyType, partyId, amount: amountNum, method, accountId, paymentDate, notes: notes || undefined, allocations: allocations.length ? allocations : undefined } },
       })
@@ -247,10 +249,10 @@ function RecordPayment({ partyType, defaultBranchId, onClose }: { partyType: Par
 
   const partyOptions = isReceipt ? (customers.data ?? []).map((c) => ({ value: c.id, label: c.territory ? `${c.name} (${c.territory})` : c.name })) : (vendors.data ?? []).map((v) => ({ value: v.id, label: v.company }))
   return (
-    <Modal title={isReceipt ? 'Record a Sale Receipt' : 'Record a Payment'} onClose={() => !busy && onClose()} wide footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy || !online} onClick={() => void submit()}>{busy ? 'Saving...' : isReceipt ? 'Record Receipt' : 'Record Payment'}</button></>}>
+    <Modal title={isReceipt ? 'Record a Sale Receipt' : 'Record a Payment'} onClose={() => !busy && onClose()} wide footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy} onClick={() => void submit()}>{busy ? 'Saving...' : isReceipt ? 'Record Receipt' : 'Record Payment'}</button></>}>
       {draft.resumed && <DraftNotice what={isReceipt ? 'receipt' : 'payment'} onDiscard={discard} />}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {!online && <p className="text-xs text-neutral-500">Recording a {isReceipt ? 'receipt' : 'payment'} needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Branch
           {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : (

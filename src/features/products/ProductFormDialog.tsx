@@ -8,6 +8,7 @@ import { useOnline } from '@/hooks/useOnline'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
+import { uuidv7 } from '@/sync/ids'
 import { useBranchChoice } from '../shared/branch'
 import { FormDialog } from '../shared/FormDialog'
 import {
@@ -38,6 +39,8 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Manufacturer/vendor/category added offline from this form: the product (and its vendor link) wait for them.
+  const [quickOps, setQuickOps] = useState<string[]>([])
   const [quick, setQuick] = useState<Quick>(null)
   const blank: ProductValues = { branchId: bc.defaultBranchId, name: '', genericName: '', manufacturerId: '', vendorId: '', categoryId: '', barcode: '', unit: '', packing: '', description: '', cp: '', tp: '', rp: '', minStockLevel: '' }
   // A new product still equal to its starting values (only the branch preset) is not worth keeping.
@@ -70,14 +73,19 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
     setFailure(null)
     try {
       if (creating) {
-        const r = await performWrite<{ id: string; cp: number }>({ label: `Add product ${v.name.trim()}`, type: 'products.post', entity: 'products', replaySafe: false, request: { method: 'POST', path: '/products', body: createProductBody(v) } })
-        if (r.status === 'done' && v.vendorId) {
+        const body = createProductBody(v)
+        const r = await performWrite<{ id: string; cp: number }>({ label: `Add product ${v.name.trim()}`, type: 'products.post', entity: 'products', clientId: uuidv7(), dependsOn: quickOps.length ? quickOps : undefined, request: { method: 'POST', path: '/products', body, idFrom: 'id' } })
+        if (v.vendorId) {
+          // Saved offline, the link uses the product's local id and waits for it; sync swaps in the server id.
+          const link = r.status === 'done'
+            ? { productId: r.data.id, purchasePrice: r.data.cp, dependsOn: undefined }
+            : { productId: r.clientId, purchasePrice: body.cp, dependsOn: [r.opId, ...quickOps] }
           // The product is saved; a failed vendor link must not undo it (the web app does the same).
-          await performWrite({ label: 'Link vendor', type: 'vendor-products.post', entity: 'vendor-products', replaySafe: false, request: { method: 'POST', path: '/vendor-products', body: { vendorId: v.vendorId, productId: r.data.id, purchasePrice: r.data.cp } } }).catch(() => undefined)
+          await performWrite({ label: 'Link vendor', type: 'vendor-products.post', entity: 'vendor-products', dependsOn: link.dependsOn, request: { method: 'POST', path: '/vendor-products', body: { vendorId: v.vendorId, productId: link.productId, purchasePrice: link.purchasePrice } } }).catch(() => undefined)
         }
       } else {
         const body = updateProductBody(v, product!, priceLocked)
-        if (Object.keys(body).length) await performWrite({ label: `Edit product ${v.name.trim()}`, type: 'products.patch', entity: 'products', replaySafe: false, request: { method: 'PATCH', path: `/products/${product!.id}`, body } })
+        if (Object.keys(body).length) await performWrite({ label: `Edit product ${v.name.trim()}`, type: 'products.patch', entity: 'products', request: { method: 'PATCH', path: `/products/${product!.id}`, body } })
       }
       draft.clear()
       invalidateApi()
@@ -100,9 +108,9 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
 
   return (
     <>
-      <Modal title={creating ? 'Create Product' : 'Edit Product'} onClose={onClose} wide footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy || !online} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></>}>
+      <Modal title={creating ? 'Create Product' : 'Edit Product'} onClose={onClose} wide footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></>}>
         {draft.resumed && <DraftNotice what="product" onDiscard={() => { draft.clear(); setV(blank); setErrors({}) }} />}
-        {!online && <p className="text-xs text-neutral-500">Saving products needs a connection.</p>}
+        {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
         <label className="block text-sm">Branch
           <select className={inputCls} value={v.branchId} disabled={!creating || !bc.canChoose} onChange={(e) => setV((p) => ({ ...p, branchId: e.target.value, manufacturerId: '', vendorId: '' }))}>
             <option value="">Select branch</option>
@@ -120,7 +128,7 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
           </select>
         </label>
         {err('manufacturerId')}
-        {can(record, 'manufacturers:create') && v.branchId && <button className={btn} disabled={!online} onClick={() => setQuick('manufacturer')}>+ New manufacturer</button>}
+        {can(record, 'manufacturers:create') && v.branchId && <button className={btn} onClick={() => setQuick('manufacturer')}>+ New manufacturer</button>}
         {showVendor && (
           <>
             <label className="block text-sm">Vendor
@@ -131,7 +139,7 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
             </label>
             <span className="block text-xs text-neutral-500">Needed to purchase this product from the vendor.</span>
             {err('vendorId')}
-            {v.branchId && <button className={btn} disabled={!online} onClick={() => setQuick('vendor')}>+ New vendor</button>}
+            {v.branchId && <button className={btn} onClick={() => setQuick('vendor')}>+ New vendor</button>}
           </>
         )}
         <label className="block text-sm">Category
@@ -140,7 +148,7 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
             {(categories.data ?? []).filter((c) => c.isActive !== false).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
-        {can(record, 'products:create') && <button className={btn} disabled={!online} onClick={() => setQuick('category')}>+ New category</button>}
+        {can(record, 'products:create') && <button className={btn} onClick={() => setQuick('category')}>+ New category</button>}
         {text('barcode', 'Barcode', { placeholder: 'Optional' })}
         {text('unit', 'Unit', { placeholder: 'e.g., tablet' })}
         {text('packing', 'Packing', { placeholder: "12's" })}
@@ -167,12 +175,14 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
           onSubmit={async (f) => {
             const name = f.name.trim()
             const r = quick === 'manufacturer'
-              ? await performWrite<{ id: string }>({ label: 'Add manufacturer', type: 'manufacturers.post', entity: 'manufacturers', replaySafe: false, request: { method: 'POST', path: '/manufacturers', body: { name, branchId: v.branchId } } })
+              ? await performWrite<{ id: string }>({ label: 'Add manufacturer', type: 'manufacturers.post', entity: 'manufacturers', clientId: uuidv7(), request: { method: 'POST', path: '/manufacturers', body: { name, branchId: v.branchId }, idFrom: 'id' } })
               : quick === 'vendor'
-                ? await performWrite<{ id: string }>({ label: 'Add vendor', type: 'vendors.post', entity: 'vendors', replaySafe: false, request: { method: 'POST', path: '/vendors', body: { company: name, branchId: v.branchId } } })
-                : await performWrite<{ id: string }>({ label: 'Add category', type: 'categories.post', entity: 'categories', replaySafe: false, request: { method: 'POST', path: '/categories', body: { name } } })
+                ? await performWrite<{ id: string }>({ label: 'Add vendor', type: 'vendors.post', entity: 'vendors', clientId: uuidv7(), request: { method: 'POST', path: '/vendors', body: { company: name, branchId: v.branchId }, idFrom: 'id' } })
+                : await performWrite<{ id: string }>({ label: 'Add category', type: 'categories.post', entity: 'categories', clientId: uuidv7(), request: { method: 'POST', path: '/categories', body: { name }, idFrom: 'id' } })
             invalidateApi()
-            if (r.status === 'done') set(quick === 'manufacturer' ? 'manufacturerId' : quick === 'vendor' ? 'vendorId' : 'categoryId', r.data.id)
+            // Offline it is picked by its local id; sync swaps in the server id once it is created.
+            set(quick === 'manufacturer' ? 'manufacturerId' : quick === 'vendor' ? 'vendorId' : 'categoryId', r.status === 'done' ? r.data.id : r.clientId)
+            if (r.status === 'queued') setQuickOps((ops) => [...ops, r.opId])
             setQuick(null)
           }}
         />

@@ -13,8 +13,8 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   )
 }
 
-export const btn = 'whitespace-nowrap rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-600'
-export const btnPrimary = 'whitespace-nowrap rounded-lg bg-teal-700 px-3 py-2 text-sm text-white disabled:opacity-50'
-export const btnDanger = 'rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-50'
-export const inputCls = 'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-950'
-export const cardCls = 'rounded-lg border border-neutral-300 p-3 text-sm dark:border-neutral-700'
+export const btn = 'whitespace-nowrap rounded-[10px] border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-700 shadow-sm dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-200'
+export const btnPrimary = 'whitespace-nowrap rounded-[10px] bg-teal-700 px-3 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-50'
+export const btnDanger = 'rounded-[10px] bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50'
+export const inputCls = 'w-full rounded-[10px] border border-neutral-300 bg-white px-3 py-2.5 text-sm dark:border-neutral-700 dark:bg-neutral-950'
+export const cardCls = 'rounded-[14px] border border-neutral-200 bg-white p-3.5 text-sm shadow-sm dark:border-neutral-800 dark:bg-neutral-900'

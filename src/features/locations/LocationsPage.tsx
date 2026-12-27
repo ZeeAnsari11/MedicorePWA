@@ -33,7 +33,7 @@ export default function LocationsPage() {
   const branchName = (id?: string) => record?.branches.find((b) => b.id === id)?.name
 
   const send = async (label: string, method: 'POST' | 'PATCH', path: string, body: unknown) => {
-    await performWrite({ label, type: `locations.${method.toLowerCase()}`, entity: 'locations', replaySafe: false, request: { method, path, body } })
+    await performWrite({ label, type: `locations.${method.toLowerCase()}`, entity: 'locations', request: { method, path, body } })
     invalidateApi()
   }
   const toggle = async (kind: 'city' | 'territory', r: City | Territory) => {
@@ -60,8 +60,8 @@ export default function LocationsPage() {
       </div>
       {canUpdate && (
         <div className="mt-2 flex gap-2">
-          <button className={btn} disabled={!online} onClick={() => setDlg({ kind, row: r })}>Rename</button>
-          <button className={btn} disabled={!online} onClick={() => void toggle(kind, r)}>{r.isActive ? 'Deactivate' : 'Activate'}</button>
+          <button className={btn} onClick={() => setDlg({ kind, row: r })}>Rename</button>
+          <button className={btn} onClick={() => void toggle(kind, r)}>{r.isActive ? 'Deactivate' : 'Activate'}</button>
         </div>
       )}
     </li>
@@ -71,7 +71,7 @@ export default function LocationsPage() {
     <section className="space-y-5">
       <div><h1 className="text-xl font-semibold">Cities &amp; Territories</h1><p className="text-sm text-neutral-500">The lists customers are placed in; they appear as dropdowns on the customer form</p></div>
       <DataNotice fromCache={cities.fromCache} cachedAt={cities.cachedAt} />
-      {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">Changes here need a connection.</p>}
+      {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
       {cities.error && !cities.data ? (
         <ErrorState title="Failed to load locations" detail={cities.error.message} onRetry={() => void cities.refresh()} />
@@ -82,14 +82,14 @@ export default function LocationsPage() {
           <div>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-sm font-medium text-neutral-500">Cities</h2>
-              {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDlg({ kind: 'city' })}>Add city</button>}
+              {canCreate && <button className={btnPrimary} onClick={() => setDlg({ kind: 'city' })}>Add city</button>}
             </div>
             {(cities.data ?? []).length === 0 ? <EmptyState title="No cities yet" hint="Add a city, then the territories inside it" /> : <ul className="space-y-2">{(cities.data ?? []).map((c) => row('city', c, c.id === city?.id))}</ul>}
           </div>
           <div>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-sm font-medium text-neutral-500">Territories{city ? ` of ${city.name}` : ''}</h2>
-              {canCreate && city && <button className={btnPrimary} disabled={!online} onClick={() => setDlg({ kind: 'territory' })}>Add territory</button>}
+              {canCreate && city && <button className={btnPrimary} onClick={() => setDlg({ kind: 'territory' })}>Add territory</button>}
             </div>
             {!city ? <p className="text-sm text-neutral-500">Select a city to see its territories.</p> : places.length === 0 ? <p className="text-sm text-neutral-500">No territories in this city yet.</p> : <ul className="space-y-2">{places.map((t) => row('territory', t, false))}</ul>}
           </div>

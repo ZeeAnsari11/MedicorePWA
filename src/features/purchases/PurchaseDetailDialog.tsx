@@ -76,14 +76,14 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
     const problem = paymentProblem(amount, outstanding)
     if (problem) return setMessage(problem)
     const ok = await run(() => performWrite({
-      label: `Payment ${wholeAmount(amount)} · ${p.purchaseNumber}`, type: 'purchases.payment', entity: 'purchases', replaySafe: false,
+      label: `Payment ${wholeAmount(amount)} · ${p.purchaseNumber}`, type: 'purchases.payment', entity: 'purchases',
       request: { method: 'PATCH', path: `/purchases/${p.id}/payment`, body: { paymentStatus: p.paymentStatus, amountPaid: round2(p.amountPaid + amount), method, paymentDate: paymentDateTime(day), reference: reference.trim() || undefined } },
     }))
     if (ok) { setTyped(null); setReference(''); setDay(today()) }
   }
 
   const submitReturn = (body: unknown) => run(() => performWrite({
-    label: `Purchase return · ${p?.purchaseNumber ?? ''}`, type: 'returns.purchase', entity: 'returns', replaySafe: false,
+    label: `Purchase return · ${p?.purchaseNumber ?? ''}`, type: 'returns.purchase', entity: 'returns',
     request: { method: 'POST', path: `/purchases/${purchaseId}/returns`, body },
   }))
 
@@ -101,16 +101,16 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
   const footer = ret.active ? (
     <>
       <button className={btn} disabled={busy} onClick={ret.cancel}>Cancel</button>
-      <button className={btnPrimary} disabled={busy || !online || !ret.canConfirm} onClick={async () => { if (await submitReturn(ret.confirmBody())) ret.finish() }}>{busy ? 'Saving...' : 'Confirm return'}</button>
+      <button className={btnPrimary} disabled={busy || !ret.canConfirm} onClick={async () => { if (await submitReturn(ret.confirmBody())) ret.finish() }}>{busy ? 'Saving...' : 'Confirm return'}</button>
     </>
   ) : (
     <>
       {canEdit && p && <button className={btn} onClick={() => nav(`/purchases/${p.id}/edit`)}>Edit</button>}
       {canReturn && <button className={btn} onClick={ret.start}>Return items</button>}
       {p && <button className={btn} disabled={!online || busy} onClick={() => void run(() => openPdf(`/purchases/${p.id}/pdf`))}>Purchase Invoice</button>}
-      {canReturn && ret.canFullReturn && <button className="rounded-lg border border-red-600 px-3 py-2 text-sm text-red-700 dark:text-red-400" disabled={!online} onClick={() => setConfirmFull(true)}>Full Return</button>}
+      {canReturn && ret.canFullReturn && <button className="rounded-lg border border-red-600 px-3 py-2 text-sm text-red-700 dark:text-red-400" onClick={() => setConfirmFull(true)}>Full Return</button>}
       <button className={btn} onClick={onClose}>Close</button>
-      {canPay && <button className={btnPrimary} disabled={busy || !online || invalidAmount || !day} onClick={() => void recordPayment()}>{busy ? 'Saving...' : 'Record payment'}</button>}
+      {canPay && <button className={btnPrimary} disabled={busy || invalidAmount || !day} onClick={() => void recordPayment()}>{busy ? 'Saving...' : 'Record payment'}</button>}
     </>
   )
 
@@ -231,7 +231,7 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
               )}
             </div>
           )}
-          {!online && <p className="text-xs text-neutral-500">Payments, returns, PDFs and changes need a connection.</p>}
+          {!online && <p className="text-xs text-neutral-500">You are offline. Payments, returns and changes are saved on this device and sent when you are back online; PDFs need a connection.</p>}
           {p.isEditable === false && p.lockReason && <p className="text-xs text-neutral-500">Not editable: {p.lockReason}</p>}
         </>
       )}

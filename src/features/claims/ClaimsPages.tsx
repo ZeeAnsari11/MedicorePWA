@@ -39,13 +39,12 @@ function Stats({ items }: { items: [string, string, string?][] }) {
 
 /** PDF / Excel buttons of a report or claim; they need a connection. */
 function ExportButtons({ pdfPath, xlsxPath, filename, disabled }: { pdfPath: string; xlsxPath: string; filename: string; disabled?: boolean }) {
-  const online = useOnline()
   const [error, setError] = useState<string | null>(null)
   const run = (fn: () => Promise<void>) => { setError(null); fn().catch((e) => setError(errText(e))) }
   const [open, setOpen] = useState(false)
   return (
     <div className="relative">
-      <button className={btn} aria-haspopup="menu" aria-expanded={open} disabled={disabled || !online} onClick={() => setOpen((o) => !o)}>Download Report</button>
+      <button className={btn} aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)}>Download Report</button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-44 rounded-lg border border-neutral-300 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
           <button role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800" onClick={() => { setOpen(false); run(() => openPdf(pdfPath)) }}>PDF</button>
@@ -90,7 +89,7 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
   const mark = async () => {
     setBusy(true); setError(null); setDone(null)
     try {
-      const r = await performWrite<ClaimCreated>({ label: `Mark ${selected.length} line(s) as claimed`, type: `claim-${kind}.create`, entity: `claim-${kind}`, replaySafe: false, request: { method: 'POST', path: `${base}/claims${scope ? `?branchId=${scope}` : ''}`, body: { keys: selected.map((x) => x.key) } } })
+      const r = await performWrite<ClaimCreated>({ label: `Mark ${selected.length} line(s) as claimed`, type: `claim-${kind}.create`, entity: `claim-${kind}`, request: { method: 'POST', path: `${base}/claims${scope ? `?branchId=${scope}` : ''}`, body: { keys: selected.map((x) => x.key) } } })
       invalidateApi(); setPicked(new Set())
       if (r.status === 'done') setDone(claimToast(kind, r.data))
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
@@ -103,9 +102,11 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">{t.title}</h1><p className="text-sm text-neutral-500">{t.description}</p></div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link className={btn} to={`${base}/claims`}>Claims</Link>
-          <FilterToggle />
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 flex-wrap items-center gap-2 [&>*]:flex-1">
+          <Link className={`${btn} text-center`} to={`${base}/claims`}>Claims</Link>
           {can(record, `${t.permission}:export`) && <ExportButtons disabled={!report || invalid} pdfPath={`${base}/export?${qs({ ...query, format: 'pdf' })}`} xlsxPath={`${base}/export?${qs({ ...query, format: 'xlsx' })}`} filename={`claim-${kind}-${from}-to-${to}`} />}
         </div>
       </div>
@@ -138,10 +139,10 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
             {canMark && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-neutral-500">{selected.length > 0 ? `${selected.length} line${selected.length === 1 ? '' : 's'} selected` : 'Tick the lines you are claiming, then mark them as claimed.'}</p>
-                <button className={btnPrimary} disabled={selected.length === 0 || busy || !online} onClick={() => void mark()}>{busy ? 'Saving...' : 'Mark as claimed'}</button>
+                <button className={btnPrimary} disabled={selected.length === 0 || busy} onClick={() => void mark()}>{busy ? 'Saving...' : 'Mark as claimed'}</button>
               </div>
             )}
-            {!online && canMark && <p className="text-xs text-neutral-500">Marking a claim needs a connection.</p>}
+            {!online && canMark && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
             {rows.length === 0 ? <EmptyState title={t.none} /> : (
               <div className="space-y-4">
                 {groups.map((g) => (
@@ -153,7 +154,7 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
                           {canMark && <input type="checkbox" className="mt-1 size-5 shrink-0" disabled={!isPickable(kind, r)} checked={picked.has(r.key)} onChange={() => toggle(r.key)} aria-label={`Select invoice ${r.invoiceNumber}`} />}
                           <div className="min-w-0 flex-1 text-sm">
                             <div className="flex items-start justify-between gap-2">
-                              <p className="font-medium">{r.productName}{r.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{r.packing}</span>}</p>
+                              <p className="text-[15px] font-semibold">{r.productName}{r.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{r.packing}</span>}</p>
                               <b className="tabular-nums">{kind === 'bonus' ? <><span className="mr-1 text-xs font-normal text-neutral-500">Claimable qty</span>{r.quantity}</> : money(r.amount)}</b>
                             </div>
                             <p className="text-neutral-500">{r.invoiceNumber} · {fmtDate(r.saleDate)} · {r.customerName ?? 'Walk-in'}</p>
@@ -245,7 +246,7 @@ export function ClaimDetailPage({ kind }: { kind: ClaimKind }) {
             <ul className="space-y-2">
               {claim.items.map((i, k) => (
                 <li key={`${i.invoiceNumber}-${i.batchNumber}-${k}`} className={`${cardCls} text-sm`}>
-                  <div className="flex items-start justify-between gap-2"><p className="font-medium">{i.productName}{i.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{i.packing}</span>}</p><b className="tabular-nums">{kind === 'bonus' ? <><span className="mr-1 text-xs font-normal text-neutral-500">Bonus qty</span>{i.quantity}</> : money(i.amount)}</b></div>
+                  <div className="flex items-start justify-between gap-2"><p className="text-[15px] font-semibold">{i.productName}{i.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{i.packing}</span>}</p><b className="tabular-nums">{kind === 'bonus' ? <><span className="mr-1 text-xs font-normal text-neutral-500">Bonus qty</span>{i.quantity}</> : money(i.amount)}</b></div>
                   <p className="text-neutral-500">{i.invoiceNumber}{i.saleDate ? ` · ${fmtDate(i.saleDate)}` : ''} · {i.customerName ?? 'Walk-in'}</p>
                   <p className="text-xs text-neutral-500">Batch {i.batchNumber}{i.expiry ? ` · Exp ${fmtDate(i.expiry)}` : ''}{i.vendors.length ? ` · ${i.vendors.join(', ')}` : ''}</p>
                   <p className="text-xs text-neutral-500">{kind === 'bonus' ? (withValues ? `CP ${money(i.cp)} (${money(i.valueCp)}) · TP ${money(i.tp)} (${money(i.valueTp)})` : '') : `Qty ${i.quantity} · Disc ${i.discountPercent ?? '—'}%`}</p>

@@ -82,7 +82,7 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
   const canUpdate = can(record, cfg.updateKey)
   const canRemove = !!cfg.removeKey && can(record, cfg.removeKey)
   const write = async (label: string, method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) => {
-    await performWrite({ label, type: `${cfg.noun}.${method.toLowerCase()}`, entity: cfg.noun, replaySafe: false, request: { method, path, body } })
+    await performWrite({ label, type: `${cfg.noun}.${method.toLowerCase()}`, entity: cfg.noun, request: { method, path, body } })
     invalidateApi()
   }
   const toggle = async (r: T) => {
@@ -105,15 +105,17 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{cfg.title}</h1>
           <p className="text-sm text-neutral-500">{cfg.subtitle}</p>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        {cfg.asOfLabel && <FilterToggle />}
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 gap-2 [&>*]:flex-1">
           {cfg.report && <ReportButton title={cfg.title} subtitle={asOf ? `As of ${asOf.split('-').reverse().join('/')}` : undefined} totalColumns={cfg.reportTotalColumns} rows={cfg.report(ticked.size > 0 ? rows.filter((r) => ticked.has(r.id)) : rows)} />}
-          {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>{cfg.newLabel ?? `New ${cfg.noun}`}</button>}
-          {cfg.asOfLabel && <FilterToggle />}
+          {canCreate && <button className={btnPrimary} onClick={() => setDialog({})}>{cfg.newLabel ?? `New ${cfg.noun}`}</button>}
         </div>
       </div>
       <input className={inputCls} type="search" aria-label={`Search ${cfg.title.toLowerCase()}`} placeholder={`Search ${cfg.title.toLowerCase()}...`} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -129,7 +131,7 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
         </dl>
       )}
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
-      {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">Changes here need a connection.</p>}
+      {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
 
       {q.error && !q.data ? (
@@ -150,16 +152,16 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
                   <div className="min-w-0">{cfg.card(r)}</div>
                 </div>
                 {r.isActive !== undefined && (
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${r.isActive ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'}`}>{r.isActive ? 'Active' : 'Inactive'}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${r.isActive ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'}`}>{r.isActive ? 'Active' : 'Inactive'}</span>
                 )}
               </div>
               {(canUpdate || canRemove || cfg.extraActions) && (
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {canUpdate && <button className={btn} disabled={!online} onClick={() => setDialog({ row: r })}>Edit</button>}
+                  {canUpdate && <button className={btn} onClick={() => setDialog({ row: r })}>Edit</button>}
                   {canUpdate && cfg.paths.status && (
-                    <button className={btn} disabled={!online || cfg.locked?.(r)} onClick={() => void toggle(r)}>{r.isActive ? 'Deactivate' : 'Activate'}</button>
+                    <button className={btn} disabled={cfg.locked?.(r)} onClick={() => void toggle(r)}>{r.isActive ? 'Deactivate' : 'Activate'}</button>
                   )}
-                  {canRemove && <button className={`${btn} text-red-700 dark:text-red-400`} disabled={!online || cfg.locked?.(r)} onClick={() => setRemoving(r)}>Delete</button>}
+                  {canRemove && <button className={`${btn} text-red-700 dark:text-red-400`} disabled={cfg.locked?.(r)} onClick={() => setRemoving(r)}>Delete</button>}
                   {cfg.extraActions?.(r)}
                 </div>
               )}

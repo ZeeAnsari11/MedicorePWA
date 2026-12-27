@@ -43,7 +43,7 @@ export default function ProductsPage() {
   const setStatus = async (p: ProductRow) => {
     setMessage(null)
     try {
-      await performWrite({ label: `${p.status === 'ACTIVE' ? 'Discontinue' : 'Reactivate'} ${p.name}`, type: 'products.status', entity: 'products', replaySafe: false, request: { method: 'PATCH', path: `/products/${p.id}/status`, body: { status: p.status === 'ACTIVE' ? 'DISCONTINUED' : 'ACTIVE' } } })
+      await performWrite({ label: `${p.status === 'ACTIVE' ? 'Discontinue' : 'Reactivate'} ${p.name}`, type: 'products.status', entity: 'products', request: { method: 'PATCH', path: `/products/${p.id}/status`, body: { status: p.status === 'ACTIVE' ? 'DISCONTINUED' : 'ACTIVE' } } })
       invalidateApi()
     } catch (e) {
       setMessage((e as Error).message)
@@ -52,16 +52,15 @@ export default function ProductsPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <div><h1 className="text-xl font-semibold">Products</h1><p className="text-sm text-neutral-500">Your pharmaceutical product catalog</p></div>
-          <p className="text-sm text-neutral-500">Items you buy and sell</p>
-        </div>
-        <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex items-start justify-between gap-2">
+        <div><h1 className="text-xl font-semibold">Products</h1><p className="text-sm text-neutral-500">Your pharmaceutical product catalog</p></div>
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 gap-2 [&>*]:flex-1">
           <ReportButton title="Products"
             rows={rows.map((p) => ({ Name: p.name, 'Generic name': p.genericName ?? '', Manufacturer: p.manufacturer?.name ?? '', Category: p.category?.name ?? '', Barcode: p.barcode ?? '', Unit: p.unit, TP: roundPrice(p.tp), CP: roundPrice(p.cp), DP: dealerPriceFromCp(p.cp), RP: Math.round(p.rp ?? 0), 'Min stock': p.minStockLevel ?? '', Status: p.status }))} />
-          {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({})}>New product</button>}
-          <FilterToggle />
+          {canCreate && <button className={btnPrimary} onClick={() => setDialog({})}>New product</button>}
         </div>
       </div>
       <input className={inputCls} type="search" aria-label="Search products" placeholder="Search name, generic name or barcode" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -72,7 +71,7 @@ export default function ProductsPage() {
         </select>
       </FilterPanel>
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
-      {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">Changes here need a connection.</p>}
+      {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       {message && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{message}</p>}
 
       {products.error && !products.data ? (
@@ -89,7 +88,7 @@ export default function ProductsPage() {
             <li key={p.id} className={`${cardCls} ${p.status === 'ACTIVE' ? '' : 'opacity-60'}`} data-testid={`product-${p.id}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium">{p.name}</p>
+                  <p className="text-[15px] font-semibold">{p.name}</p>
                   <p className="text-neutral-500">{[p.genericName, p.manufacturer?.name, p.packing].filter(Boolean).join(' · ')}</p>
                   <p className="text-neutral-500">Unit {p.unit}{p.barcode ? ` · ${p.barcode}` : ''}</p>
                   <p className="text-neutral-500">TP {priceAmount(p.tp)} · CP {priceAmount(p.cp)} · RP {money(p.rp)}</p>
@@ -98,9 +97,9 @@ export default function ProductsPage() {
                 <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs dark:bg-neutral-800">{p.status}</span>
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
-                {canUpdate && <button className={btn} disabled={!online} onClick={() => setDialog({ product: p })}>Edit</button>}
+                {canUpdate && <button className={btn} onClick={() => setDialog({ product: p })}>Edit</button>}
                 <button className={btn} onClick={() => setLabels(p)}>Print barcode</button>
-                {canUpdate && <button className={btn} disabled={!online} onClick={() => void setStatus(p)}>{p.status === 'ACTIVE' ? 'Discontinue' : 'Reactivate'}</button>}
+                {canUpdate && <button className={btn} onClick={() => void setStatus(p)}>{p.status === 'ACTIVE' ? 'Discontinue' : 'Reactivate'}</button>}
               </div>
             </li>
           ))}

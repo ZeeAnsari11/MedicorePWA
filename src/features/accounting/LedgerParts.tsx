@@ -91,7 +91,7 @@ export function LedgerTable({ variant, partyKind, ledger, closingLabel, sortDir,
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-neutral-500">{new Date(row.date).toLocaleDateString()}{variant === 'party' && <span className="ml-2 rounded-full border border-neutral-300 px-2 text-xs dark:border-neutral-600">{row.documentType}</span>}</p>
-                <p className="font-medium">{variant === 'party' && <span className="text-neutral-500">{partyKind === 'vendors' ? 'Purchase #' : 'Invoice #'} </span>}{docCell(row)}</p>
+                <p className="text-[15px] font-semibold">{variant === 'party' && <span className="text-neutral-500">{partyKind === 'vendors' ? 'Purchase #' : 'Invoice #'} </span>}{docCell(row)}</p>
                 <p className="break-words text-neutral-600 dark:text-neutral-400">
                   {variant === 'gl' ? row.description : descriptionParts(row).map((p, n) => p.invoice ? <Link key={n} className={link} to={invoiceHref(row, p.invoice)}>{p.text}</Link> : p.bold ? <b key={n}>{p.text}</b> : <span key={n}>{p.text}</span>)}
                 </p>
@@ -100,7 +100,7 @@ export function LedgerTable({ variant, partyKind, ledger, closingLabel, sortDir,
               <div className="shrink-0 text-right tabular-nums">
                 {row.debit ? <p>Dr {money(row.debit)}</p> : null}
                 {row.credit ? <p>Cr {money(row.credit)}</p> : null}
-                {!byAccount && <p className="font-medium">{money(row.runningBalance)}</p>}
+                {!byAccount && <p className="text-[15px] font-semibold">{money(row.runningBalance)}</p>}
               </div>
             </div>
           </li>

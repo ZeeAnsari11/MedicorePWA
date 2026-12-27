@@ -67,9 +67,12 @@ export function SsrPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">SSR</h1><p className="text-sm text-neutral-500">Secondary Sales Report: what was sold, by manufacturer, vendor and product.</p></div>
-        <div className="relative flex flex-wrap items-center justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="relative flex flex-1 flex-wrap gap-2 [&>*]:flex-1">
           {can(record, 'ssr:export') && (
             <>
               <button className={btn} aria-haspopup="menu" aria-expanded={reportMenu} disabled={!report || invalid || !online} onClick={() => setReportMenu((o) => !o)}>Download Report</button>
@@ -82,7 +85,6 @@ export function SsrPage() {
               )}
             </>
           )}
-          <FilterToggle />
         </div>
       </div>
       {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}

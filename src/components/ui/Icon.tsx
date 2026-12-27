@@ -5,7 +5,8 @@ const paths: Record<NavItem['icon'], string> = {
   sales: 'M6 6h15l-2 9H8L6 3H3M9 20h.01M18 20h.01',
   inventory: 'M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10',
   customers: 'M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c0-4 3.6-6 8-6s8 2 8 6',
-  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  more: 'M4 7h16M4 12h16M4 17h16',
+  new: 'M12 5v14M5 12h14',
 }
 
 export function Icon({ name, className }: { name: NavItem['icon']; className?: string }) {

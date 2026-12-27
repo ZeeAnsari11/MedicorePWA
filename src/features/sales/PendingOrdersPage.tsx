@@ -33,7 +33,7 @@ export default function PendingOrdersPage() {
               <li key={o.opId} className={`${cardCls} border-dashed`} data-testid={`unsent-order-${o.opId}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-medium">{(o.payload as QueuedPayload).label}</p>
+                    <p className="text-[15px] font-semibold">{(o.payload as QueuedPayload).label}</p>
                     <p className="text-neutral-500">{new Date(o.createdAt).toLocaleString()} · Not sent yet</p>
                     <p className="text-neutral-500 tabular-nums">{itemCount} {itemCount === 1 ? 'item' : 'items'} · {wholeAmount(Math.round(total))}</p>
                   </div>
@@ -56,7 +56,7 @@ export default function PendingOrdersPage() {
             <li key={o.id} className={cardCls} data-testid={`pending-order-${o.id}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium">Order {o.orderNumber} · {o.customerName ?? 'Walk-in'}</p>
+                  <p className="text-[15px] font-semibold">Order {o.orderNumber} · {o.customerName ?? 'Walk-in'}</p>
                   <p className="text-neutral-500">{new Date(o.placedAt).toLocaleString()}{o.orderBookerName ? ` · ${o.orderBookerName}` : ''}</p>
                   <p className="text-neutral-500 tabular-nums">{o.itemCount} {o.itemCount === 1 ? 'item' : 'items'} · {wholeAmount(o.grandTotal)}</p>
                 </div>

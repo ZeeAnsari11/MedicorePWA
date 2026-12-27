@@ -75,6 +75,7 @@ describe('New sale: the web rules', () => {
     expect(batchSelect).toHaveTextContent('A-SOON5')
     await setNum('Qty', '8')
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
+    await userEvent.click(screen.getByRole('button', { name: /Added Products/ }))
     const lines = screen.getByRole('list', { name: 'Sale lines' })
     expect(within(lines).getAllByRole('listitem')).toHaveLength(2) // 5 from A-SOON, 3 from B-LATE
     expect(within(lines).getByText('5 × 12.00')).toBeInTheDocument() // quantity × price is the bold part
@@ -106,6 +107,7 @@ describe('New sale: the web rules', () => {
     await setNum('Qty', '0')
     await setNum('Bonus', '3')
     await userEvent.click(screen.getByRole('button', { name: 'Add line' }))
+    await userEvent.click(screen.getByRole('button', { name: /Added Products/ }))
     expect(within(screen.getByRole('list', { name: 'Sale lines' })).getByText(/0 \+ 3 free × /)).toBeInTheDocument()
     expect(screen.getByTestId('grand-total')).toHaveTextContent('0')
   })
@@ -144,6 +146,7 @@ describe('New sale: the web rules', () => {
     await addLine('2')
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     expect(await screen.findByText(/changed, please retry/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Added Products/ }))
     expect(within(screen.getByRole('list', { name: 'Sale lines' })).getAllByRole('listitem')).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     await waitFor(() => expect(calls).toHaveLength(2))
@@ -285,6 +288,69 @@ describe('New sale: offline', () => {
     expect(order).toEqual(['customer', 'sale:srv-77'])
   })
 
+  it('offline, a new customer is added from the sale form and the order goes out after it with the real id', async () => {
+    const order: string[] = []
+    await openApp('/sales/new', [...SELL, 'customers:create'], {
+      ...base,
+      'GET /locations/cities': { body: [{ id: 'ci1', name: 'Kasur', isActive: true }] },
+      'GET /locations/territories': { body: [{ id: 'te1', name: 'North', cityId: 'ci1', isActive: true }] },
+      'POST /customers': (req: Req) => (order.push('customer'), { status: 201, body: { id: 'srv-88', ...req.body } }),
+      'POST /sales': (req: Req) => (order.push(`sale:${String(req.body.customerId)}`), posted()),
+    }, { heading: 'New Sale' })
+    await waitFor(async () => expect(await authStore.db()!.dexie.table('httpCache').count()).toBeGreaterThan(5))
+    setOnline(false)
+    await userEvent.click(screen.getByRole('button', { name: '+ New customer' }))
+    for (const [label, value] of Object.entries({ Name: 'Bilal Store', Address: 'Mall Road' })) await userEvent.type(screen.getByLabelText(label), value)
+    await userEvent.selectOptions(screen.getByLabelText('City'), 'Kasur')
+    await userEvent.selectOptions(screen.getByLabelText('Territory'), 'North')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    // picked on the sale straight away, as a customer not on the server yet
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Customer' })).toHaveValue('Bilal Store'))
+    await addLine('1')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    await screen.findByText(/Saved on this device/)
+    const db = authStore.db()!
+    const custOp = (await db.outbox.list()).find((o) => o.type === 'customers.create')!
+    expect((await db.outbox.list()).find((o) => o.type === 'sales.create')!.dependsOn).toEqual([custOp.opId])
+
+    setOnline(true)
+    await waitFor(async () => expect((await db.outbox.counts()).applied).toBe(2))
+    expect(order).toEqual(['customer', 'sale:srv-88'])
+  })
+
+  it('offline, a new customer in a new city and territory is saved with them, then the order follows', async () => {
+    const order: string[] = []
+    await openApp('/sales/new', [...SELL, 'customers:create', 'locations:create'], {
+      ...base,
+      'GET /locations/cities': { body: [{ id: 'ci1', name: 'Kasur', isActive: true }] },
+      'GET /locations/territories': { body: [{ id: 'te1', name: 'North', cityId: 'ci1', isActive: true }] },
+      'POST /customers': (req: Req) => (order.push(`customer:${String(req.body.city)}/${String(req.body.territory)}`), { status: 201, body: { id: 'srv-99', ...req.body } }),
+      'POST /sales': (req: Req) => (order.push(`sale:${String(req.body.customerId)}`), posted()),
+    }, { heading: 'New Sale' })
+    await waitFor(async () => expect(await authStore.db()!.dexie.table('httpCache').count()).toBeGreaterThan(5))
+    setOnline(false)
+    await userEvent.click(screen.getByRole('button', { name: '+ New customer' }))
+    for (const [label, value] of Object.entries({ Name: 'Pattoki Medicos', Address: 'Main Road' })) await userEvent.type(screen.getByLabelText(label), value)
+    await userEvent.click(screen.getByRole('button', { name: '+ New city' }))
+    await userEvent.type(screen.getByLabelText('New city name'), 'Pattoki')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await userEvent.click(screen.getByRole('button', { name: '+ New territory' }))
+    await userEvent.type(screen.getByLabelText('New territory name'), 'Main Bazar')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(screen.getByLabelText('City')).toHaveValue('Pattoki')
+    expect(screen.getByLabelText('Territory')).toHaveValue('Main Bazar')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Customer' })).toHaveValue('Pattoki Medicos'))
+    await addLine('1')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+    await screen.findByText(/Saved on this device/)
+
+    setOnline(true)
+    await waitFor(async () => expect((await authStore.db()!.outbox.counts()).applied).toBe(2))
+    // The server adds the new city and territory to the branch's lists when it saves the customer.
+    expect(order).toEqual(['customer:Pattoki/Main Bazar', 'sale:srv-99'])
+  })
+
   it('a queued sale the server refuses stays visible with the reason and does not vanish', async () => {
     const { view } = await openApp('/sales/new', SELL, { ...base, 'POST /sales': () => ({ status: 400, body: { message: 'Stock for batch "A-SOON" changed' } }) }, { heading: 'New Sale' })
     await waitFor(async () => expect(await authStore.db()!.dexie.table('httpCache').count()).toBeGreaterThan(3))
@@ -313,7 +379,8 @@ describe('Sales list and detail', () => {
   it('shows invoices with gross, returned, net, paid and remaining (web formulas)', async () => {
     await openApp('/sales', SELL, { ...base, 'GET /sales': list() }, { heading: 'Sales' })
     const row = await screen.findByTestId('sale-s1')
-    expect(row).toHaveTextContent('Inv 0007 · Ali Traders')
+    expect(row).toHaveTextContent('0007')
+    expect(row).toHaveTextContent('Ali Traders')
     expect(row).toHaveTextContent('Gross 120 · Returned 20 · Net 100 · Paid 50 · Remaining 50')
     expect(row).toHaveTextContent('Partially returned')
   })

@@ -28,7 +28,7 @@ export default function VendorsPage() {
     report: (rows) => rows.map((v) => ({ Company: v.company, Branch: bc.active.find((b) => b.id === v.branchId)?.name ?? '', Type: v.distributorType ?? '', Contact: [v.contactName, v.contactPhone].filter(Boolean).join(' · '), Address: v.address ?? '', Payable: wholeAmount(v.outstandingBalance ?? 0), Status: v.isActive ? 'Active' : 'Inactive' })),
     card: (v) => (
       <>
-        <p className="font-medium">{v.company}{v.distributorType && <span className="ml-1 text-neutral-500">· {v.distributorType}</span>}</p>
+        <p className="text-[15px] font-semibold">{v.company}{v.distributorType && <span className="ml-1 text-neutral-500">· {v.distributorType}</span>}</p>
         <p className="text-neutral-500">{[v.contactName, v.contactPhone].filter(Boolean).join(' · ')}</p>
         {v.address && <p className="text-neutral-500">{v.address}</p>}
         <p className="text-neutral-500">{v.branchId ? (record?.branches.find((b) => b.id === v.branchId)?.name ?? '') : ''}</p>

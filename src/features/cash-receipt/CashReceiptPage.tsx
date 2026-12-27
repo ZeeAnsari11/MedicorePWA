@@ -211,7 +211,7 @@ export default function CashReceiptPage() {
     setSaving(true); setFormError(null)
     try {
       const r = await performWrite<CashTransaction | PaymentTransaction>({
-        label: `Edit ${editing.number}`, type: 'cash-receipt.update', entity: 'cash-receipts', replaySafe: false,
+        label: `Edit ${editing.number}`, type: 'cash-receipt.update', entity: 'cash-receipts',
         request: { method: 'PATCH', path: `${RECEIPT_KIND[kind].root}/by-number/${encodeURIComponent(editing.number)}`, body: { expectedVersion: editing.version, rows: rows.map((x) => ({ entryId: x.entryId, invoiceId: x.invoiceId, amount: Number(x.amount), difference: num(x.difference) })) } },
       })
       invalidateApi()
@@ -285,7 +285,7 @@ export default function CashReceiptPage() {
         )}
       </div>
       {needBranch && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{text.branchHint}</p>}
-      {!online && <p role="status" className="text-xs text-neutral-500">You are offline. Invoices you looked up earlier are on this device; a new sheet is saved and sent when you are back online. Editing a saved transaction needs a connection.</p>}
+      {!online && <p role="status" className="text-xs text-neutral-500">You are offline. Invoices you looked up earlier are on this device; a new sheet or an edit is saved and sent when you are back online. Loading by number and vouchers need a connection.</p>}
 
       {saved && (
         <div className={`${cardCls} space-y-2`} role="status">
@@ -426,7 +426,7 @@ export default function CashReceiptPage() {
             <li key={r.key} className={`${cardCls} ${highlight && r.invoiceId === highlight ? 'border-l-4 border-l-teal-600 bg-teal-50 dark:bg-teal-900/20' : ''}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium">{i + 1}. {r.customerName}</p>
+                  <p className="text-[15px] font-semibold">{i + 1}. {r.customerName}</p>
                   <p className="text-neutral-500">{text.invoiceCol} {r.invoiceNumber} · {fmtDate(r.saleDate)}</p>
                   <p className="text-neutral-500 tabular-nums">{text.balCol} {money(computed[i].custBal)} · Invoice {money(r.voucherAmount)} · {text.settledCol} {money(r.received)}</p>
                 </div>
@@ -453,7 +453,7 @@ export default function CashReceiptPage() {
       </div>
       {!readOnly && (
         <div className="flex justify-end">
-          <button className={btnPrimary} onClick={() => void save()} disabled={!can(record, perm) || rows.length === 0 || saving || (!!editing && !online)}>{saving ? 'Saving...' : editing ? 'Save edits' : 'Save'}</button>
+          <button className={btnPrimary} onClick={() => void save()} disabled={!can(record, perm) || rows.length === 0 || saving}>{saving ? 'Saving...' : editing ? 'Save edits' : 'Save'}</button>
         </div>
       )}
       </>)}

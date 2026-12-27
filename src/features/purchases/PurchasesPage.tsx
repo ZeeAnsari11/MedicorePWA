@@ -20,7 +20,7 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
 const NO_FILTERS = { vendorId: '', paymentStatus: '', returnStatus: '', status: '', dateFrom: '', dateTo: '', search: '' }
 
 const statusClass = (s: string) =>
-  s === 'PAID' ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200' : s === 'PARTIAL' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
+  s === 'PAID' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : s === 'PARTIAL' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' : 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
 
 /** Purchases list: the web app's filters, columns and totals, with a saved copy offline. */
 export default function PurchasesPage() {
@@ -55,9 +55,12 @@ export default function PurchasesPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h1 className="text-xl font-semibold">Purchases</h1><p className="text-sm text-neutral-500">Stock received from vendors</p></div>
-        <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <div><h1 className="text-[22px] font-bold tracking-tight">Purchases</h1><p className="text-sm text-neutral-500">Stock received from vendors</p></div>
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 gap-2 [&>*]:flex-1">
           <ReportButton title="Purchases" rows={[]} getRows={reportRows} totalColumns={['Total', 'Purchase Return', 'Paid', 'Balance']}
             subtitle={f.dateFrom || f.dateTo ? `${f.dateFrom || 'start'} to ${f.dateTo || 'today'}` : 'All dates'}
             info={[`Vendor: ${vendorOptions.find((v) => v.value === f.vendorId)?.label ?? 'All'}`, `Payment: ${f.paymentStatus || 'All'}`, `Status: ${f.status || 'All'}`, ...(f.search ? [`Search: ${f.search}`] : [])]}
@@ -66,13 +69,12 @@ export default function PurchasesPage() {
               const billed = sum('Total'); const returned = sum('Purchase Return'); const paid = sum('Paid')
               return [['Purchases', printed.length], ['Total purchased', wholeAmount(billed)], ['Total paid', wholeAmount(paid)], ['Purchase returns', wholeAmount(returned)], ['Outstanding', wholeAmount(billed - returned - paid)]]
             }} />
-          {can(record, 'purchases:create') && <Link className={btnPrimary} to="/purchases/new">New Purchase</Link>}
-          <FilterToggle />
+          {can(record, 'purchases:create') && <Link className={`${btnPrimary} text-center`} to="/purchases/new">+ New Purchase</Link>}
         </div>
       </div>
 
+      <FilterPanel activeCount={Object.values(f).filter(Boolean).length}>
       <input className={inputCls} type="search" aria-label="Search purchases" placeholder="Search PO or vendor invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
-      <FilterPanel activeCount={Object.values(f).filter(Boolean).length - (f.search ? 1 : 0)}>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <SearchSelect label="Vendor filter" value={f.vendorId} options={vendorOptions} onChange={(v) => set({ vendorId: v })} emptyLabel="All vendors" />
         <select className={inputCls} aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
@@ -99,9 +101,9 @@ export default function PurchasesPage() {
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
 
       {paged?.summary && (
-        <dl className="grid grid-cols-2 gap-2 text-center text-sm sm:grid-cols-4" data-testid="purchases-summary">
+        <dl className="grid grid-cols-2 gap-2.5" data-testid="purchases-summary">
           {([['Total purchased', paged.summary.billed], ['Paid', paged.summary.paid], ...(paged.summary.returned !== undefined ? [['Returned', paged.summary.returned]] : []), ['Outstanding', paged.summary.outstanding]] as [string, number][]).map(([k, v]) => (
-            <div key={k} className={cardCls}><dt className="text-xs text-neutral-500">{k}</dt><dd className="font-medium tabular-nums">{wholeAmount(v)}</dd></div>
+            <div key={k} className={`${cardCls} !px-3.5 !py-3`}><dt>{k}</dt><dd className="mt-1 text-lg tabular-nums">{wholeAmount(v)}</dd></div>
           ))}
         </dl>
       )}
@@ -117,12 +119,14 @@ export default function PurchasesPage() {
               <button className="block w-full text-left" onClick={() => { setOpen(p.id); setParams({ open: p.id }, { replace: true }) }}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-medium">{p.purchaseNumber} · {p.vendorName ?? 'Vendor'}</p>
+                    <p className="text-[15px] font-semibold">{p.purchaseNumber}</p>
+                    <p className="text-[15px] font-semibold">{p.vendorName ?? 'Vendor'}</p>
                     <p className="text-neutral-500">{new Date(p.purchaseDate).toLocaleDateString()} · {p.items.length} item{p.items.length === 1 ? '' : 's'}{p.vendorInvoiceNumber ? ` · Vendor inv ${p.vendorInvoiceNumber}` : ''}</p>
                     <p className="text-neutral-500 tabular-nums">Total {wholeAmount(p.grandTotal)}{p.returnedTotal ? ` · Returned ${wholeAmount(p.returnedTotal)}` : ''} · Paid {wholeAmount(p.amountPaid)} · Balance {wholeAmount(balanceOf(p))}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className={`rounded-full px-2 py-0.5 text-xs ${statusClass(p.paymentStatus)}`}>{p.paymentStatus}</span>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusClass(p.paymentStatus)}`}>{p.paymentStatus}</span>
+                    <span className="text-base font-bold tabular-nums">{wholeAmount(p.grandTotal)}</span>
                     {p.status === 'CANCELLED' && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-800 dark:bg-red-900/40 dark:text-red-200">Cancelled</span>}
                     {(p.advanceApplied ?? 0) > 0 && <span className="text-xs text-neutral-500">Advance</span>}
                     {p.returnStatus === 'PARTIAL' && <span className="text-xs text-neutral-500">Partially returned</span>}

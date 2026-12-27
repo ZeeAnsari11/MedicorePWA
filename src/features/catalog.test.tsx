@@ -71,7 +71,7 @@ describe('Manufacturers', () => {
     expect(calls[1]).toMatchObject({ path: '/manufacturers/m1/status', body: { isActive: false } })
   })
 
-  it('shows the server refusal in the dialog; hides actions without permission; disables writes offline', async () => {
+  it('shows the server refusal in the dialog; hides actions without permission; offline, writes stay available and are queued', async () => {
     await openApp('/manufacturers', perms, { 'GET /manufacturers': { body: list }, 'POST /manufacturers': { status: 409, body: { message: 'Manufacturer already exists' } } }, { heading: 'Manufacturers' })
     await userEvent.click(await screen.findByRole('button', { name: 'New Manufacturer' }))
     await type('Name', 'GSK')
@@ -79,8 +79,8 @@ describe('Manufacturers', () => {
     expect(await screen.findByText('Manufacturer already exists')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     setOnline(false)
-    expect(screen.getByRole('button', { name: 'New Manufacturer' })).toBeDisabled()
-    expect(screen.getByText('Changes here need a connection.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New Manufacturer' })).toBeEnabled()
+    expect(screen.getByText('You are offline. This is saved on this device and sent when you are back online.')).toBeInTheDocument()
   })
 
   it('read-only users see no create/edit', async () => {

@@ -40,12 +40,13 @@ export default function Shell() {
   return (
     <div className="flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <header
-        className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-neutral-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/90"
+        className="sticky top-0 z-20 flex items-center justify-between gap-2 bg-ink-navy px-4 py-3 text-white"
         style={{ paddingTop: 'calc(0.75rem + var(--safe-top))' }}
       >
-        <div className="flex min-w-0 shrink-0 items-center gap-2">
-          <button aria-label="Open menu" className="relative min-h-11 min-w-11 rounded-lg border border-neutral-300 text-lg dark:border-neutral-700" onClick={() => setMenuOpen(true)}>☰{pendingOrders > 0 && <span aria-hidden className="absolute -right-1 -top-1 size-3 rounded-full bg-red-500 ring-2 ring-white dark:ring-neutral-900" />}</button>
-          <span className="hidden text-lg font-semibold text-teal-700 min-[400px]:inline dark:text-teal-400">Medicore</span>
+        <div className="flex min-w-0 shrink-0 items-center gap-2.5">
+          <button aria-label="Open menu" className="relative min-h-11 min-w-11 rounded-[10px] border border-white/20 text-lg text-indigo-100" onClick={() => setMenuOpen(true)}>☰{pendingOrders > 0 && <span aria-hidden className="absolute -right-1 -top-1 size-3 rounded-full bg-red-500 ring-2 ring-ink-navy" />}</button>
+          <svg aria-hidden viewBox="0 0 48 48" className="size-8 shrink-0"><rect width="48" height="48" rx="12" fill="#4F46E5" /><g transform="rotate(-40 24 24)"><rect x="8" y="16" width="32" height="16" rx="8" fill="#fff" /><path d="M24 16h8a8 8 0 010 16h-8z" fill="#C7D2FE" /></g><path d="M11 25h6l3-6 4 11 3-5h9" stroke="#312E81" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span className="hidden text-lg font-bold tracking-tight min-[400px]:inline">Medicore</span>
         </div>
         <div className="flex min-w-0 items-center justify-end gap-1.5">
           <BranchPicker />
@@ -53,7 +54,7 @@ export default function Shell() {
           <ConnectionChip />
           <button
             aria-label="Lock now"
-            className="rounded-full border border-neutral-300 px-2.5 py-1 text-xs dark:border-neutral-700"
+            className="rounded-full border border-white/25 px-2.5 py-1 text-xs text-indigo-100"
             onClick={() => authStore.lock()}
           >
             Lock
@@ -79,18 +80,24 @@ export default function Shell() {
         <ul className="mx-auto flex max-w-3xl">
           {items.map((item) => (
             <li key={item.to} className="flex-1">
-              <NavLink
-                to={item.to}
-                end={item.to === '/' || item.to === '/more'}
-                className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${
-                    isActive ? 'text-teal-700 dark:text-teal-400' : 'text-neutral-500'
-                  }`
-                }
-              >
-                <Icon name={item.icon} />
-                {item.label}
-              </NavLink>
+              {item.fab ? (
+                <NavLink to={item.to} end aria-label={item.label} className="flex min-h-14 flex-col items-center justify-center">
+                  <span className="-mt-5 flex size-12 items-center justify-center rounded-full bg-teal-700 text-white shadow-lg shadow-indigo-600/40"><Icon name={item.icon} className="h-6 w-6" /></span>
+                </NavLink>
+              ) : (
+                <NavLink
+                  to={item.to}
+                  end={item.to === '/' || item.to === '/more'}
+                  className={({ isActive }) =>
+                    `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                      isActive ? 'text-teal-700 dark:text-teal-400' : 'text-neutral-500'
+                    }`
+                  }
+                >
+                  <Icon name={item.icon} />
+                  {item.label}
+                </NavLink>
+              )}
             </li>
           ))}
         </ul>

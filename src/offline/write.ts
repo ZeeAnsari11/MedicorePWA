@@ -15,10 +15,10 @@ export type WriteSpec = {
   entity: string
   request: QueuedRequest
   /**
-   * True only when replaying the request can never apply it twice (it carries a `clientOpId`, or repeating it has no
-   * further effect). When false the write is online-only: offline, or an unknown outcome, is reported as a failure.
+   * Every write carries an `Idempotency-Key` (the op id), and the API does a keyed write at most once, so any write can
+   * be queued offline and replayed (default). Set false only for an action that must never run later than now.
    */
-  replaySafe: boolean
+  replaySafe?: boolean
   /** Local id of the thing being created (the `clientOpId`), used to show it as pending and to map its server id. */
   clientId?: string
   dependsOn?: string[]
@@ -50,13 +50,16 @@ export function scopeFor(db: UserDb | null): { tenantId: string; userId: string 
  */
 export async function performWrite<T>(spec: WriteSpec, opts: { db?: UserDb | null; onQueued?: () => void } = {}): Promise<WriteResult<T>> {
   const db = opts.db ?? authStore.db()
+  const replaySafe = spec.replaySafe !== false
+  // One id for the attempt now and any replay later: the server recognises a repeat by it and does not apply it twice.
+  const opId = uuidv7()
   const queue = async (): Promise<WriteResult<T>> => {
-    if (!spec.replaySafe) throw new OfflineWriteError()
+    if (!replaySafe) throw new OfflineWriteError()
     const { tenantId, userId } = scopeFor(db)
     const clientId = spec.clientId ?? uuidv7()
     const payload: QueuedPayload = { request: spec.request, label: spec.label, ...(spec.meta === undefined ? {} : { meta: spec.meta }) }
     const op: OutboxOp = newOp({
-      type: spec.type, entity: spec.entity, clientId, payload, tenantId, ownerUserId: userId, deviceId: await db!.deviceId(),
+      opId, type: spec.type, entity: spec.entity, clientId, payload, tenantId, ownerUserId: userId, deviceId: await db!.deviceId(),
       branchId: spec.request.branch ?? null, dependsOn: spec.dependsOn,
     })
     await db!.outbox.add(op)
@@ -66,14 +69,16 @@ export async function performWrite<T>(spec: WriteSpec, opts: { db?: UserDb | nul
 
   if (!isOnlineNow()) return queue()
   try {
-    const data = await apiFetch<T>(spec.request.path, { method: spec.request.method, body: spec.request.body, branch: spec.request.branch })
+    const data = await apiFetch<T>(spec.request.path, {
+      method: spec.request.method, body: spec.request.body, branch: spec.request.branch, headers: { 'Idempotency-Key': opId },
+    })
     const text = successMessage(spec, data as Record<string, unknown> | undefined)
     if (text) toast.success(text)
     return { status: 'done', data }
   } catch (e) {
     // Unknown outcome (the server may or may not have applied it). Replay-safe writes are queued and de-duplicated.
     if (e instanceof ApiError && e.isNetwork) {
-      if (spec.replaySafe) return queue()
+      if (replaySafe) return queue()
       throw new OfflineWriteError('The connection dropped before the server answered. Check the list before trying again.')
     }
     throw e

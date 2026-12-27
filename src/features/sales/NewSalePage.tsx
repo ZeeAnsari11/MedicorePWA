@@ -21,6 +21,7 @@ import { uuidv7 } from '@/sync/ids'
 import { useBranchChoice } from '../shared/branch'
 import { dealerPriceFromCp } from '../purchases/lines'
 import type { CustomerRow } from '../customers/api'
+import { CustomerFormDialog } from '../customers/CustomersPage'
 import type { Sale, SaleItem } from './api'
 import type { ProductRow } from '../products/api'
 import type { ConfigBranch } from '../configurations/config-api'
@@ -84,6 +85,7 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
   const [customerId, setCustomerId] = useState(editSale?.customerId ?? queuedBody?.customerId ?? '') // '' = not chosen yet; an order always names a customer (the Walk-in Customer for a walk-in)
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [detailsCollapsed, setDetailsCollapsed] = useState(false)
+  const [showLines, setShowLines] = useState(false)
   const [status, setStatus] = useState<PaymentStatus>('UNPAID')
   const [partialAmount, setPartialAmount] = useState('')
   const [pickedBooker, setPickedBooker] = useState('')
@@ -118,6 +120,7 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
     [customers.data, pendingCustomers],
   )
   const pendingCustomerOp = pendingCustomers.find((o) => o.clientId === customerId)
+  const [addingCustomer, setAddingCustomer] = useState(false)
 
   // The invoice total is a whole amount (1,012.2 becomes 1,012); the lines keep their decimals.
   const grandTotal = Math.round(lines.reduce((s, l) => s + lineTotal(l), 0))
@@ -237,7 +240,7 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
     if (editSale) {
       try {
         await performWrite({
-          label: isPendingOrder ? `Edit order ${editSale.orderNumber}` : `Edit invoice ${editSale.invoiceNumber}`, type: 'sales.update', entity: 'sales', replaySafe: false,
+          label: isPendingOrder ? `Edit order ${editSale.orderNumber}` : `Edit invoice ${editSale.invoiceNumber}`, type: 'sales.update', entity: 'sales',
           request: { method: 'PATCH', path: isPendingOrder ? `/sales/orders/${editSale.id}` : `/sales/${editSale.id}`, body: { customerId: customerId || undefined, notes: notes.trim(), items } },
         })
         invalidateApi()
@@ -281,7 +284,7 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
     setSaving(true); setError(null)
     try {
       await performWrite({
-        label: `Delivery challan · ${customerOptions.find((c) => c.value === customerId)?.label ?? ''}`, type: 'delivery-challans.create', entity: 'delivery-challans', replaySafe: false,
+        label: `Delivery challan · ${customerOptions.find((c) => c.value === customerId)?.label ?? ''}`, type: 'delivery-challans.create', entity: 'delivery-challans',
         request: { method: 'POST', path: '/delivery-challans', body: {
           branchId, orderBookerId: canPickBooker ? bookerId : undefined, customerId, notes: notes.trim() || undefined,
           items: newLines.map((l) => ({
@@ -330,23 +333,23 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
           <label className="block text-sm">Customer
             <SearchSelect label="Customer" value={customerId} options={customerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
           </label>
+          {/* A customer not in the list yet is added here; offline it is saved on this device and the order waits for it. */}
+          {!isEdit && branchId && can(record, 'customers:create') && (
+            <button type="button" className={`${btn} mt-2`} onClick={() => setAddingCustomer(true)}>+ New customer</button>
+          )}
         </section>
       ) : (
       <section className={sectionCls} aria-label="Sale information">
         <button type="button" className="flex min-h-11 w-full items-center gap-3 text-left" aria-expanded={!detailsCollapsed} aria-controls="sale-details" onClick={() => setDetailsCollapsed((c) => !c)}>
           <SectionIcon><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></SectionIcon>
-          <span className="min-w-0 flex-1"><b className="text-base">Sale Information</b>{detailsCollapsed && <span className="block truncate text-xs text-neutral-500">{customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · {PAYMENT_METHODS.find((m) => m.value === method)?.label} · {bookerName}</span>}</span>
-          <span aria-hidden>{detailsCollapsed ? '▸' : '▾'}</span>
+          <span className="min-w-0 flex-1"><b className="text-base">Sale Information</b>{detailsCollapsed && <span className="block truncate text-xs text-neutral-500">{customerOptions.find((c) => c.value === customerId)?.label ?? 'Walk-in'} · {bookerName}</span>}</span>
+          <span aria-hidden className="text-neutral-500">{detailsCollapsed ? '⌄' : '⌃'}</span>
         </button>
       <div id="sale-details" hidden={detailsCollapsed} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Customer
-          <SearchSelect label="Customer" value={customerId} options={customerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
+          <SearchSelect label="Customer" value={customerId} options={customerOptions} onChange={(id) => { setCustomerId(id); if (id) setDetailsCollapsed(true) }} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
+          {customerId && <span className="mt-1 block text-xs text-neutral-500">Previous balance {wholeAmount((customers.data ?? []).find((c) => c.id === customerId)?.outstandingBalance ?? 0)} · Advance {wholeAmount(advBalance)}</span>}
         </label>
-        {!isEdit && <label className="block text-sm">Payment method
-          <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
-            {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-          </select>
-        </label>}
         <label className="block text-sm">Branch *
           {bc.lockedBranchId || isEdit ? (
             <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} />
@@ -384,19 +387,28 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
       </section>
 
       <div className="space-y-2">
-        <div className="flex items-center gap-3 rounded-2xl bg-teal-50 p-3 dark:bg-teal-900/20">
+        <button type="button" className="flex w-full items-center gap-3 rounded-2xl bg-teal-50 p-3 text-left dark:bg-teal-900/20" aria-haspopup="dialog" disabled={lines.length === 0} onClick={() => setShowLines(true)}>
           <SectionIcon><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></SectionIcon>
           <div className="min-w-0 flex-1">
             <h2 className="font-semibold">Added Products</h2>
             {lines.length === 0 && <p className="text-xs text-neutral-500">Search and add products to your sale.</p>}
           </div>
           <span role="status" aria-label="Item count" className="shrink-0 text-sm font-medium text-teal-700 dark:text-teal-300">{lines.length} {lines.length === 1 ? 'item' : 'items'}</span>
-        </div>
-        <ul className="flex flex-col-reverse gap-1" aria-label="Sale lines">
+          {lines.length > 0 && <span aria-hidden className="text-neutral-400">›</span>}
+        </button>
+        {showLines && (
+          <div role="dialog" aria-modal="true" aria-label="Items in this order" className="fixed inset-0 z-50 flex flex-col bg-neutral-50 dark:bg-neutral-950">
+            <div className="flex items-center gap-3 bg-ink-navy px-4 py-3 text-white">
+              <button type="button" className="min-h-9 rounded-lg border border-white/25 px-3 text-sm" onClick={() => setShowLines(false)}>‹ Back</button>
+              <h2 className="flex-1 text-base font-semibold">Items in this order</h2>
+              <span className="text-sm text-slate-300">{lines.length} {lines.length === 1 ? 'item' : 'items'}</span>
+            </div>
+            <div className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto p-4">
+          <ul className="space-y-2" aria-label="Sale lines">
           {lines.map((l, i) => (
             <li key={l.key} className={`flex items-center justify-between gap-2 rounded-lg border border-neutral-300 p-2 text-sm dark:border-neutral-700 ${editing?.groupId === l.groupId ? 'border-teal-600' : ''}`} data-testid={`line-${i}`}>
               <span aria-hidden className="w-6 shrink-0 text-right text-xs tabular-nums text-neutral-500">{i + 1}</span>
-              <button className="min-w-0 flex-1 text-left" disabled={l.fromChallan} onClick={() => onEdit(l)}>
+              <button className="min-w-0 flex-1 text-left" disabled={l.fromChallan} onClick={() => { setShowLines(false); onEdit(l) }}>
                 <span className="font-medium">{l.productName}{l.fromChallan && <span className="ml-2 rounded-full border border-neutral-300 px-2 text-xs font-normal" title={`From delivery challan ${l.challanNumber ?? ''}`}>DC</span>}</span>
                 <span className="block text-xs text-neutral-500">Batch {l.batchNumber} · <b className="font-semibold text-neutral-900 dark:text-neutral-100">{l.quantity}{l.bonus ? ` + ${l.bonus} free` : ''} × {moneyAmount(l.unitPrice)}</b>{l.discountPercent ? ` · −${l.discountPercent}%` : ''}{l.taxPercent ? ` · +${l.taxPercent}% tax` : ''}</span>
               </button>
@@ -405,6 +417,13 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
             </li>
           ))}
         </ul>
+            </div>
+            <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 border-t border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+              <p className="text-sm text-neutral-500">Total <b className="ml-1 text-lg text-neutral-900 tabular-nums dark:text-neutral-100">{moneyAmount(lines.reduce((n, l) => n + lineTotal(l), 0))}</b></p>
+              <button type="button" className={btnPrimary} onClick={() => setShowLines(false)}>Done</button>
+            </div>
+          </div>
+        )}
         {challanIds.length === 0 && openChallans.length > 0 && (
           <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
             {customerOptions.find((c) => c.value === customerId)?.label ?? 'This customer'} has delivery challan {openChallans.map((c) => c.challanNumber).join(', ')}. Its items are added, locked, when you enter the first product.
@@ -432,6 +451,11 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
           {/* Payment status and Amount paid are for admins; everyone else books the order unpaid (as on the web). */}
           {isEdit && isAdmin(record) && <p className="col-span-2 text-sm text-neutral-500">{isPendingOrder ? 'Payment is recorded once the order is processed.' : 'Unpaid invoice: payment is recorded separately after saving.'}</p>}
           {isAdmin(record) && !isEdit && <>
+          <label className="block text-sm">Payment method
+            <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+              {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+          </label>
           <label className="block text-sm">Payment status
             <select className={inputCls} value={status} disabled={walkIn} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
               <option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option>
@@ -455,9 +479,9 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
       <div id="sale-actions" className="flex justify-end gap-2">
         <button className={btn} onClick={() => { draft.clear(); nav(backTo) }}>Cancel</button>
         {!isEdit && can(record, 'delivery_challan:create') && (
-          <button className={btn} disabled={saving || !online || !branchId || !customerId || !!pendingCustomerOp || newLines.length === 0} title={!customerId ? 'Choose a customer first' : !online ? 'Needs a connection' : undefined} onClick={() => setChallanPrompt(true)}>Delivery Challan</button>
+          <button className={btn} disabled={saving || !branchId || !customerId || !!pendingCustomerOp || newLines.length === 0} title={!customerId ? 'Choose a customer first' : !online ? 'Needs a connection' : undefined} onClick={() => setChallanPrompt(true)}>Delivery Challan</button>
         )}
-        <button className={btnPrimary} disabled={saving || (isEdit && !queued && !online) || !branchId || !customerId || lines.length === 0} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Selling…') : isEdit ? 'Save Changes' : 'Complete Sale'}</button>
+        <button className={btnPrimary} disabled={saving || !branchId || !customerId || lines.length === 0} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Selling…') : isEdit ? 'Save Changes' : 'Complete Sale'}</button>
       </div>
 
       {lines.length > 0 && (
@@ -483,6 +507,19 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
         </>}>
           <p className="text-sm">This customer has <b className="tabular-nums">{moneyAmount(advBalance)}</b> advance. Apply <b className="tabular-nums">{moneyAmount(advOffer)}</b> to this invoice?</p>
         </Modal>
+      )}
+
+      {addingCustomer && (
+        <CustomerFormDialog
+          editing={null}
+          branchId={branchId || undefined}
+          onClose={() => setAddingCustomer(false)}
+          onSaved={(id) => {
+            setAddingCustomer(false)
+            invalidateApi()
+            if (id) setCustomerId(id)
+          }}
+        />
       )}
     </section>
   )
@@ -599,6 +636,12 @@ function EntryRow({
           onChange={(id) => { set({ productId: id, batchId: '', unitPrice: '' }); setPriceTouched(false) }}
         />
         {err('product')}
+        {product && (
+          <div className="mt-2 flex items-start justify-between gap-2 rounded-xl bg-neutral-50 px-3 py-2 dark:bg-neutral-900">
+            <div className="min-w-0"><p className="truncate text-sm font-semibold">{product.name}{product.packing ? <span className="font-normal text-neutral-500"> · {product.packing}</span> : null}</p>{product.genericName && <p className="truncate text-xs text-neutral-500">Generic: {product.genericName}</p>}</div>
+            {stockKnown && <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${available.reduce((n, b) => n + b.quantity, 0) > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'}`}>{available.reduce((n, b) => n + b.quantity, 0)} in stock</span>}
+          </div>
+        )}
         {product && canViewPrices && <p className="mt-1 text-xs font-semibold leading-tight">TP {priceAmount(priceForBatch(selectedBatch))} · CP {priceAmount(costNow)} · DP {priceAmount(dealerPriceFromCp(costNow))}{product.rp !== undefined ? ` · RP ${moneyAmount(product.rp)}` : ''}</p>}
       </div>
       <div className="grid grid-cols-2 gap-2">

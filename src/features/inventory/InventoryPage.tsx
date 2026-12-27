@@ -41,7 +41,7 @@ function BatchDialog({ productId, productName, warnDays, onClose }: { productId:
             <li key={b.id} className={cardCls}>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-medium">{b.batchNumber}</p>
+                  <p className="text-[15px] font-semibold">{b.batchNumber}</p>
                   <p className="text-neutral-500">Expires {new Date(b.expiryDate).toLocaleDateString()}</p>
                   <p className="text-neutral-500 tabular-nums">Purchase {b.purchasePrice != null ? priceAmount(b.purchasePrice) : '—'} · Sale {b.sellingPrice != null ? priceAmount(b.sellingPrice) : '—'}</p>
                 </div>
@@ -108,12 +108,15 @@ export default function InventoryPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">Inventory</h1>
+          <h1 className="text-[22px] font-bold tracking-tight">Inventory</h1>
           <p className="text-sm text-neutral-500">Batch-level stock on hand, by branch</p>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 gap-2 [&>*]:flex-1">
           <ReportButton title="Inventory" subtitle={dated ? `${range.from || 'start'} to ${range.to || 'today'}` : 'Current stock'} info={[`Stock: ${choices.find((f) => f.value === active)?.label ?? 'All stock'}`]}
             summary={stats.map(([k, v]) => [k, v] as [string, number])} totalColumns={['On hand', 'Closing', 'Opening', 'Received', 'Sold']}
             rows={shown.map((r) => ({
@@ -122,12 +125,11 @@ export default function InventoryPage() {
               ...(!dated ? { 'Expired units': r.expiredQuantity ?? 0, 'Nearest expiry': r.nearestExpiryDate ? new Date(r.nearestExpiryDate).toLocaleDateString('en-CA') : '' } : {}),
             }))} />
           {can(record, 'inventory:adjust') && <button className={btnPrimary} onClick={() => setAdjusting(true)}>Adjust Stock</button>}
-          <FilterToggle />
         </div>
       </div>
 
+      <FilterPanel activeCount={(active !== 'all' ? 1 : 0) + (dated ? 1 : 0) + (search ? 1 : 0)}>
       <input className={inputCls} type="search" aria-label="Search inventory" placeholder="Search inventory..." value={search} onChange={(e) => setSearch(e.target.value)} />
-      <FilterPanel activeCount={(active !== 'all' ? 1 : 0) + (dated ? 1 : 0)}>
       <div className="grid grid-cols-1 gap-2">
         <select className={inputCls} aria-label="Stock status" value={active} onChange={(e) => setStockFilter(e.target.value as StockFilter)}>
           {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
@@ -143,12 +145,12 @@ export default function InventoryPage() {
 
       {rollup.length > 0 && (
         <>
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="inventory-stats">
+          <dl className="grid grid-cols-2 gap-2.5" data-testid="inventory-stats">
             {stats.map(([k, v, hint]) => (
-              <div key={k} className={cardCls}><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-xl font-semibold tabular-nums">{v}</dd>{hint && <p className="text-xs text-neutral-500">{hint}</p>}</div>
+              <div key={k} className={`${cardCls}`}><dt>{k}</dt><dd className="mt-1 text-xl tabular-nums">{v}</dd>{hint && <p className="text-xs text-neutral-500">{hint}</p>}</div>
             ))}
             {report.data && ([['Stock value (cost)', report.data.summary.totalCostValue], ['Stock value (trade)', report.data.summary.totalRetailValue]] as const).map(([k, v]) => (
-              <div key={k} className={cardCls}><dt className="text-xs uppercase tracking-wide text-neutral-500">{k}</dt><dd className="text-xl font-semibold tabular-nums">{wholeAmount(v)}</dd></div>
+              <div key={k} className={`${cardCls}`}><dt>{k}</dt><dd className="mt-1 text-xl tabular-nums">{wholeAmount(v)}</dd></div>
             ))}
           </dl>
           {dated && <p className="text-xs text-neutral-500">Stock is rebuilt from the stock movements. Expiry details only exist for today. Stock values are as of now.</p>}
@@ -165,7 +167,7 @@ export default function InventoryPage() {
                 <button className="block w-full text-left" onClick={() => setDetail({ id: r.productId, name: r.productName })}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-medium">{r.productName} <span className="text-neutral-500">· {r.unit}</span></p>
+                      <p className="text-[15px] font-semibold">{r.productName} <span className="font-normal text-neutral-500">· {r.unit}</span></p>
                       {r.barcode && <p className="text-neutral-500">{r.barcode}</p>}
                       {(vendorsByProduct.get(r.productId) ?? []).length > 0 && <p className="text-neutral-500">{(vendorsByProduct.get(r.productId) ?? []).map((v, i, all) => <span key={v.vendorId} className={i === 0 && all.length > 1 ? 'font-semibold' : undefined}>{i > 0 && ', '}{v.company}: {formatRs(v.purchasePrice)}</span>)}</p>}
                       {range.from && <p className="text-neutral-500 tabular-nums">Opening {r.openingQuantity ?? 0} · Received {r.receivedQuantity ?? 0} · Sold {r.soldQuantity ?? 0}</p>}

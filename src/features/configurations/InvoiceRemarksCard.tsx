@@ -20,10 +20,10 @@ async function shrinkScan(file: File): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.8)
 }
 
-type Props = { branchId: string | null; branch?: ConfigBranch; canEdit: boolean; online: boolean }
+type Props = { branchId: string | null; branch?: ConfigBranch; canEdit: boolean }
 
 /** "Show Remarks on Sales Invoice": the switch (every customer of the branch), the Notes, the stamp wording and the scanned signature. */
-export function InvoiceRemarksCard({ branchId, branch, canEdit, online }: Props) {
+export function InvoiceRemarksCard({ branchId, branch, canEdit }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const config = useApiQuery<InvoiceRemarksConfig>(branchId ? '/customers/invoice-remarks-config' : null, { branchId })
   const stamp = useApiQuery<{ dataUrl: string | null }>(branchId && branch?.hasStampImage ? `/branches/${branchId}/stamp-image` : null)
@@ -36,12 +36,12 @@ export function InvoiceRemarksCard({ branchId, branch, canEdit, online }: Props)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   useEffect(() => { setNotes(branch?.invoiceNotes ?? ''); setRemarks(branch?.invoiceRemarks ?? ''); setNotes2(branch?.invoiceNotes2 ?? ''); setTitle(branch?.stampTitle ?? ''); setName(branch?.stampName ?? '') }, [branch?.invoiceNotes, branch?.invoiceRemarks, branch?.invoiceNotes2, branch?.stampTitle, branch?.stampName, branchId])
   const dirty = notes !== (branch?.invoiceNotes ?? '') || remarks !== (branch?.invoiceRemarks ?? '') || notes2 !== (branch?.invoiceNotes2 ?? '') || title !== (branch?.stampTitle ?? '') || name !== (branch?.stampName ?? '')
-  const off = !canEdit || !branchId || !online || busy
+  const off = !canEdit || !branchId || busy
   const c = config.data
 
   const run = async (key: string, label: string, request: { method: 'PATCH' | 'PUT' | 'DELETE'; path: string; body?: unknown }, ok: string) => {
     setBusy(true); setMessage(null)
-    try { await performWrite({ label, type: `configurations.${key}`, entity: 'configurations', replaySafe: false, request }); invalidateApi(); setMessage({ ok: true, text: ok }) }
+    try { await performWrite({ label, type: `configurations.${key}`, entity: 'configurations', request }); invalidateApi(); setMessage({ ok: true, text: ok }) }
     catch (e) { setMessage({ ok: false, text: e instanceof ApiError ? e.message : (e as Error).message }) } finally { setBusy(false) }
   }
 
@@ -49,7 +49,7 @@ export function InvoiceRemarksCard({ branchId, branch, canEdit, online }: Props)
     <div className={`${cardCls} space-y-3`}>
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <p className="font-medium">Show Remarks on Sales Invoice</p>
+          <p className="text-[15px] font-semibold">Show Remarks on Sales Invoice</p>
           <p className="text-neutral-500">Prints Note 1, the Remarks (these and the sale's own), Note 2 and the pharmacist stamp at the bottom of every sale invoice of the selected branch. Turns the option on or off for every customer of the branch; a customer can still be switched off on its own.{c && c.total > 0 && c.branchEnabled && !c.allEnabled && <> On for {c.enabled} of {c.total} customers; the others were turned off one by one.</>}</p>
         </div>
         <input type="checkbox" role="switch" className="mt-1 size-6 shrink-0" aria-label="Show Remarks on Sales Invoice" checked={c?.branchEnabled ?? branch?.showInvoiceRemarks ?? true} disabled={off || config.loading}

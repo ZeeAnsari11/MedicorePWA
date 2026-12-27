@@ -25,7 +25,7 @@ const bodyId = (v: unknown, field: string): string | undefined => {
 
 /**
  * Sends a stored request to the existing API. Only an explicit success counts as applied; a refusal from the server is
- * kept with the server's own explanation; anything uncertain is retried (safe because creates carry a `clientOpId`).
+ * kept with the server's own explanation; anything uncertain is retried (safe: every request carries its op id as `Idempotency-Key`).
  */
 export const restReplayTransport: SyncTransport = {
   available: true,
@@ -33,7 +33,11 @@ export const restReplayTransport: SyncTransport = {
     const { request } = (op.payload ?? {}) as Partial<QueuedPayload>
     if (!request?.path || !request.method) return { kind: 'rejected', code: 'bad_payload', message: 'This queued change has no request to send. Edit or discard it.' }
     try {
-      const res = await apiFetch<unknown>(request.path, { method: request.method, body: request.body, signal: ctx.signal, branch: request.branch })
+      const res = await apiFetch<unknown>(request.path, {
+        method: request.method, body: request.body, signal: ctx.signal, branch: request.branch,
+        // The op id: the API answers a repeat with the first result instead of applying it again.
+        headers: { 'Idempotency-Key': op.opId },
+      })
       return { kind: 'applied', result: res, canonicalId: request.idFrom ? bodyId(res, request.idFrom) : undefined, serverUpdatedAt: bodyId(res, 'updatedAt') }
     } catch (e) {
       if (!(e instanceof ApiError)) return { kind: 'retryable', code: 'client_error', message: (e as Error).message }

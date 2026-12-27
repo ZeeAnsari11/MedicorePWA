@@ -84,14 +84,14 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
     if (problem) return setMessage(problem)
     const cumulative = round2(s.amountPaid + amount)
     const ok = await run(() => performWrite({
-      label: `Payment ${amount.toFixed(2)} · invoice ${s.invoiceNumber}`, type: 'sales.payment', entity: 'sales', replaySafe: false,
+      label: `Payment ${amount.toFixed(2)} · invoice ${s.invoiceNumber}`, type: 'sales.payment', entity: 'sales',
       request: { method: 'PATCH', path: `/sales/${s.id}/payment`, body: { paymentStatus: outstanding - amount <= 0.01 ? 'PAID' : 'PARTIAL', amountPaid: cumulative, method, paymentDate: paymentDateTime(day), reference: reference.trim() || undefined } },
     }))
     if (ok) { setTyped(null); setReference(''); setDay(today()) }
   }
 
   const submitReturn = (body: unknown) => run(() => performWrite({
-    label: `Sale return · invoice ${s?.invoiceNumber ?? ''}`, type: 'returns.sale', entity: 'returns', replaySafe: false,
+    label: `Sale return · invoice ${s?.invoiceNumber ?? ''}`, type: 'returns.sale', entity: 'returns',
     request: { method: 'POST', path: `/sales/${saleId}/returns`, body },
   }))
 
@@ -119,16 +119,16 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
   const footer = ret.active ? (
     <>
       <button className={btn} disabled={busy} onClick={ret.cancel}>Cancel</button>
-      <button className={btnPrimary} disabled={busy || !online || !ret.canConfirm} onClick={async () => { if (await submitReturn(ret.confirmBody())) ret.finish() }}>{busy ? 'Saving...' : 'Confirm return'}</button>
+      <button className={btnPrimary} disabled={busy || !ret.canConfirm} onClick={async () => { if (await submitReturn(ret.confirmBody())) ret.finish() }}>{busy ? 'Saving...' : 'Confirm return'}</button>
     </>
   ) : (
     <>
       {s && !pending && <button className={btn} disabled={!online || busy} onClick={() => void run(() => openPdf(`/sales/${s.id}/pdf`))}>Sale Invoice</button>}
       {canEdit && s && <button className={btn} onClick={() => nav(`/sales/${s.id}/edit`)}>Edit</button>}
       {canReturn && <button className={btn} onClick={ret.start}>Return items</button>}
-      {canReturn && ret.canFullReturn && <button className="rounded-lg border border-red-600 px-3 py-2 text-sm text-red-700 dark:text-red-400" disabled={!online} onClick={() => setConfirmFull(true)}>Full Return</button>}
+      {canReturn && ret.canFullReturn && <button className="rounded-lg border border-red-600 px-3 py-2 text-sm text-red-700 dark:text-red-400" onClick={() => setConfirmFull(true)}>Full Return</button>}
       <button className={btn} onClick={onClose}>Close</button>
-      {canRecord && <button className={btnPrimary} disabled={busy || !online || invalidAmount || !day} onClick={() => void recordPayment()}>{busy ? 'Saving...' : 'Record payment'}</button>}
+      {canRecord && <button className={btnPrimary} disabled={busy || invalidAmount || !day} onClick={() => void recordPayment()}>{busy ? 'Saving...' : 'Record payment'}</button>}
     </>
   )
 
@@ -166,7 +166,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
             )}
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span><span className="text-neutral-500">Order Booker:</span> <span className="font-medium">{s.orderBookerName ?? '—'}</span></span>
-              {admin && !reassign && !readOnly && !pending && <button className="rounded px-2 text-xs underline" disabled={!online} onClick={() => setReassign({ bookerId: '', reason: '' })}>Reassign</button>}
+              {admin && !reassign && !readOnly && !pending && <button className="rounded px-2 text-xs underline" onClick={() => setReassign({ bookerId: '', reason: '' })}>Reassign</button>}
             </div>
             {pending && <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">Pending order — it gets its invoice number when it is confirmed in Process Orders.</p>}
           </div>
@@ -183,7 +183,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
                 <input className={inputCls} maxLength={300} value={reassign.reason} onChange={(e) => setReassign({ ...reassign, reason: e.target.value })} />
               </label>
               <div className="flex gap-2">
-                <button className={btnPrimary} disabled={busy || !online || !reassign.bookerId} onClick={async () => { if (await run(() => performWrite({ label: 'Reassign order booker', type: 'sales.booker', entity: 'sales', replaySafe: false, request: { method: 'PATCH', path: `/sales/${s.id}/order-booker`, body: { orderBookerId: reassign.bookerId, reason: reassign.reason.trim() || undefined } } }))) setReassign(null) }}>{busy ? 'Saving...' : 'Reassign'}</button>
+                <button className={btnPrimary} disabled={busy || !reassign.bookerId} onClick={async () => { if (await run(() => performWrite({ label: 'Reassign order booker', type: 'sales.booker', entity: 'sales', request: { method: 'PATCH', path: `/sales/${s.id}/order-booker`, body: { orderBookerId: reassign.bookerId, reason: reassign.reason.trim() || undefined } } }))) setReassign(null) }}>{busy ? 'Saving...' : 'Reassign'}</button>
                 <button className={btn} onClick={() => setReassign(null)}>Cancel</button>
               </div>
             </div>
@@ -301,7 +301,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
               )}
             </div>
           )}
-          {!online && <p className="text-xs text-neutral-500">Payments, returns, PDFs and changes need a connection.</p>}
+          {!online && <p className="text-xs text-neutral-500">You are offline. Payments, returns and changes are saved on this device and sent when you are back online; PDFs need a connection.</p>}
           {s.isEditable === false && s.lockReason && !readOnly && <p className="text-xs text-neutral-500">Not editable: {s.lockReason}</p>}
         </>
       )}

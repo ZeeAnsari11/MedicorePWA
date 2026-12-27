@@ -287,12 +287,24 @@ describe('Customers: offline', () => {
     expect(srv.log).toHaveLength(0)
   })
 
-  it('adding a city needs a connection', async () => {
-    await open(['customers:read', 'customers:create', 'locations:create'])
+  it('offline, a new city and territory go out with the customer (the server adds them to its lists)', async () => {
+    const { srv } = await open(['customers:read', 'customers:create', 'locations:create'])
     await screen.findByText('Ali Traders')
     setOnline(false)
     await userEvent.click(screen.getByRole('button', { name: 'New Customer' }))
-    expect(screen.getByRole('button', { name: '+ New city' })).toBeDisabled()
-    expect(screen.getByText(/needs a connection/)).toBeInTheDocument()
+    await fill({ Name: 'Bilal Store', Address: 'Mall Road' })
+    await userEvent.click(screen.getByRole('button', { name: '+ New city' }))
+    await userEvent.type(screen.getByLabelText('New city name'), 'Pattoki')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await userEvent.click(screen.getByRole('button', { name: '+ New territory' }))
+    await userEvent.type(screen.getByLabelText('New territory name'), 'Main Bazar')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Bilal Store')
+    expect(srv.log).toHaveLength(0)
+
+    setOnline(true)
+    await waitFor(() => expect(srv.log).toHaveLength(1))
+    expect(srv.log[0].body).toMatchObject({ name: 'Bilal Store', city: 'Pattoki', territory: 'Main Bazar' })
   })
 })

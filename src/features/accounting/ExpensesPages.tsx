@@ -82,9 +82,11 @@ export function ExpensesPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Expenses</h1><p className="text-sm text-neutral-500">Everything you spend, by category and sub-category.</p></div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FilterToggle />
+      </div>
+      <div className="flex gap-2">
+        <div className="flex flex-1 flex-wrap gap-2 [&>*]:flex-1">
           {can(record, 'acc_expenses:create') && <button className={btnPrimary} onClick={() => setRecording(true)}>Record Expense</button>}
-          <FilterToggle />
         </div>
       </div>
       <ExpenseNav />
@@ -261,7 +263,7 @@ function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId
       {quick && (
         <NameDialog title={quick.kind === 'main' ? 'New category' : `New sub-category of ${mainCat?.name}`} label="Name" submitLabel="Create" onClose={() => setQuick(null)}
           onSubmit={async (name) => {
-            const r = await performWrite<{ id: string }>({ label: `Add category ${name}`, type: 'expense-categories.create', entity: 'expense-categories', replaySafe: false, request: { method: 'POST', path: '/accounting/expense-categories', body: { name, parentId: quick.kind === 'sub' ? categoryId : undefined, branchId: quick.kind === 'main' ? branchId : undefined } } })
+            const r = await performWrite<{ id: string }>({ label: `Add category ${name}`, type: 'expense-categories.create', entity: 'expense-categories', request: { method: 'POST', path: '/accounting/expense-categories', body: { name, parentId: quick.kind === 'sub' ? categoryId : undefined, branchId: quick.kind === 'main' ? branchId : undefined } } })
             invalidateApi()
             if (r.status === 'done') { if (quick.kind === 'main') { setCategoryId(r.data.id); setSubCategoryId('') } else setSubCategoryId(r.data.id) }
           }} />
@@ -272,7 +274,6 @@ function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId
 
 /** A name box in a small dialog (new / rename category). The error of a refused save stays in the dialog. */
 function NameDialog({ title, label, initialName = '', submitLabel, description, extra, onSubmit, onClose }: { extra?: React.ReactNode; title: string; label: string; initialName?: string; submitLabel: string; description?: string; onSubmit: (name: string) => Promise<unknown>; onClose: () => void }) {
-  const online = useOnline()
   const [name, setName] = useState(initialName)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -282,7 +283,7 @@ function NameDialog({ title, label, initialName = '', submitLabel, description, 
     try { await onSubmit(name.trim()); onClose() } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <Modal title={title} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy || !online} onClick={() => void go()}>{busy ? 'Saving...' : submitLabel}</button></>}>
+    <Modal title={title} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void go()}>{busy ? 'Saving...' : submitLabel}</button></>}>
       {description && <p className="text-sm text-neutral-500">{description}</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {extra}
@@ -311,7 +312,7 @@ export function ExpenseCategoriesPage() {
   const subs = selected?.subCategories ?? []
 
   const write = async (label: string, type: string, request: { method: 'POST' | 'PATCH' | 'DELETE'; path: string; body?: unknown }) => {
-    const r = await performWrite<{ id: string }>({ label, type, entity: 'expense-categories', replaySafe: false, request })
+    const r = await performWrite<{ id: string }>({ label, type, entity: 'expense-categories', request })
     invalidateApi()
     return r
   }
@@ -325,9 +326,9 @@ export function ExpenseCategoriesPage() {
 
   const RowActions = ({ c, system }: { c: ExpenseCategory; system?: boolean }) => system || (!canUpdate && !canDelete) ? null : (
     <span className="flex flex-wrap gap-1">
-      {canUpdate && <button className={btn} disabled={!online || busy} onClick={() => setDialog({ type: 'rename', category: c })}>Rename</button>}
-      {canUpdate && <button className={btn} disabled={!online || busy} onClick={() => void toggle(c)}>{c.isActive ? 'Deactivate' : 'Activate'}</button>}
-      {canDelete && <button className={btn} disabled={!online || busy} onClick={() => setDialog({ type: 'delete', category: c })}>Delete</button>}
+      {canUpdate && <button className={btn} disabled={busy} onClick={() => setDialog({ type: 'rename', category: c })}>Rename</button>}
+      {canUpdate && <button className={btn} disabled={busy} onClick={() => void toggle(c)}>{c.isActive ? 'Deactivate' : 'Activate'}</button>}
+      {canDelete && <button className={btn} disabled={busy} onClick={() => setDialog({ type: 'delete', category: c })}>Delete</button>}
     </span>
   )
 
@@ -335,11 +336,11 @@ export function ExpenseCategoriesPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h1 className="text-xl font-semibold">Expenses</h1><p className="text-sm text-neutral-500">Group spending into categories, then break each into sub-categories.</p></div>
-        {canCreate && <button className={btnPrimary} disabled={!online} onClick={() => setDialog({ type: 'new-main' })}>New Category</button>}
+        {canCreate && <button className={btnPrimary} onClick={() => setDialog({ type: 'new-main' })}>New Category</button>}
       </div>
       <ExpenseNav />
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
-      {!online && <p className="text-xs text-neutral-500">Changing categories needs a connection.</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {q.error && !q.data ? <ErrorState title="Failed to load categories" detail={q.error.message} onRetry={() => void q.refresh()} />
         : q.loading && !q.data ? <LoadingState />
@@ -373,7 +374,7 @@ export function ExpenseCategoriesPage() {
                 {canCreate && selected.isActive && (
                   <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void addSub() }}>
                     <input className={inputCls} maxLength={80} aria-label="New sub-category name" placeholder={`Add a sub-category to ${selected.name}, e.g. ${selected.name === 'Salary' ? 'Ali Salary' : 'Electricity Bill'}`} value={newSub} onChange={(e) => setNewSub(e.target.value)} />
-                    <button type="submit" className={btnPrimary} disabled={newSub.trim().length < 2 || busy || !online}>Add</button>
+                    <button type="submit" className={btnPrimary} disabled={newSub.trim().length < 2 || busy}>Add</button>
                   </form>
                 )}
                 {subs.length === 0 ? <p className="rounded-lg border border-dashed border-neutral-300 px-4 py-6 text-center text-sm text-neutral-500 dark:border-neutral-700">No sub-categories yet. Expenses can still be recorded straight under {selected.name}.</p> : (
@@ -400,7 +401,7 @@ export function ExpenseCategoriesPage() {
           onSubmit={(name) => write(`Rename ${dialog.category.name}`, 'expense-categories.update', { method: 'PATCH', path: `/accounting/expense-categories/${dialog.category.id}`, body: { name } })} />
       )}
       {dialog?.type === 'delete' && (
-        <Modal title={`Delete ${dialog.category.name}?`} onClose={() => !busy && setDialog(null)} footer={<><button className={btn} disabled={busy} onClick={() => setDialog(null)}>Cancel</button><button className={btnDanger} disabled={busy || !online || dialog.category.expenseCount > 0} onClick={() => void run(async () => { await write(`Delete ${dialog.category.name}`, 'expense-categories.delete', { method: 'DELETE', path: `/accounting/expense-categories/${dialog.category.id}` }); if (dialog.category.id === selected?.id) setSelectedId(null); setDialog(null) })}>{busy ? 'Deleting...' : 'Delete'}</button></>}>
+        <Modal title={`Delete ${dialog.category.name}?`} onClose={() => !busy && setDialog(null)} footer={<><button className={btn} disabled={busy} onClick={() => setDialog(null)}>Cancel</button><button className={btnDanger} disabled={busy || dialog.category.expenseCount > 0} onClick={() => void run(async () => { await write(`Delete ${dialog.category.name}`, 'expense-categories.delete', { method: 'DELETE', path: `/accounting/expense-categories/${dialog.category.id}` }); if (dialog.category.id === selected?.id) setSelectedId(null); setDialog(null) })}>{busy ? 'Deleting...' : 'Delete'}</button></>}>
           <p className="text-sm text-neutral-500">{dialog.category.expenseCount > 0 ? `${plural(dialog.category.expenseCount, 'expense')} use it, so it can't be deleted. Deactivate it instead to stop using it for new expenses.` : 'This cannot be undone.'}</p>
         </Modal>
       )}

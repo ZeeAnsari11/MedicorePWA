@@ -240,6 +240,9 @@ export function CustomerFormDialog({ editing, onClose, onSaved, branchId }: { ed
   const branches = useApiQuery<BranchRow[]>('/branches')
   const cities = useApiQuery<CityRow[]>('/locations/cities')
   const territories = useApiQuery<TerritoryRow[]>('/locations/territories')
+  // Users who may create customers but not read the location lists (e.g. order bookers) get none from the server:
+  // the places already used by the customers saved on this device (online or offline) are offered instead.
+  const savedCustomers = useApiQuery<CustomerRow[]>('/customers')
   const opId = useRef(uuidv7()) // one id per form: pressing Save twice, or a retry, can never create two customers
   const e0 = editing?.row
   const [v, setV] = useState<CustomerForm>({
@@ -264,10 +267,25 @@ export function CustomerFormDialog({ editing, onClose, onSaved, branchId }: { ed
   const showOnInvoice = v.showOutstandingOnInvoice ?? branchShows(v.branchId || e0?.branchId)
   // ...and the branch's "Show Remarks on Sales Invoice" switch (on unless it was turned off).
   const showRemarks = v.showRemarksOnInvoice ?? (branches.data ?? []).find((b) => b.id === (v.branchId || e0?.branchId))?.showInvoiceRemarks ?? true
-  const branchCities = (cities.data ?? []).filter((c) => c.isActive && (!c.branchId || c.branchId === v.branchId))
+  const derived = useMemo(() => {
+    const cs = new Map<string, CityRow>()
+    const ts = new Map<string, TerritoryRow>()
+    for (const c of savedCustomers.data ?? []) {
+      const city = c.city?.trim()
+      if (!city) continue
+      cs.set(city.toLowerCase(), { id: city, name: city, isActive: true })
+      const t = c.territory?.trim()
+      if (t) ts.set(`${city.toLowerCase()}|${t.toLowerCase()}`, { id: `${city}|${t}`, name: t, cityId: city, isActive: true })
+    }
+    return { cities: [...cs.values()].sort((a, b) => a.name.localeCompare(b.name)), territories: [...ts.values()].sort((a, b) => a.name.localeCompare(b.name)) }
+  }, [savedCustomers.data])
+  const haveLocationLists = (cities.data?.length ?? 0) > 0
+  const branchCities = (haveLocationLists ? cities.data ?? [] : derived.cities).filter((c) => c.isActive && (!c.branchId || c.branchId === v.branchId))
   const cityRow = branchCities.find((c) => c.name === v.city)
-  const cityTerritories = (territories.data ?? []).filter((t) => t.isActive && cityRow && t.cityId === cityRow.id)
-  const canAddPlace = can(record, 'locations:create')
+  const cityTerritories = (haveLocationLists ? territories.data ?? [] : derived.territories).filter((t) => t.isActive && cityRow && t.cityId === cityRow.id)
+  // Anyone who can create a customer can name a new city/territory on it; the server adds it to the lists when the customer is saved.
+  const canCreatePlaceRecord = can(record, 'locations:create')
+  const canAddPlace = canCreatePlaceRecord || can(record, 'customers:create') || can(record, 'sales:create')
   // Places typed for customers still waiting to sync (same branch): offered too, so a second offline customer can use them.
   const pendingCustomerOps = usePendingOps('customers')
   const pendingPlaces = useMemo(() => {
@@ -288,7 +306,7 @@ export function CustomerFormDialog({ editing, onClose, onSaved, branchId }: { ed
     setFailure(null)
     // Offline (or a territory under a city that is not on the server yet), the name is only put on the form: saving the
     // customer adds the city/territory to the branch's lists on the server (the API's locations.ensure), when it syncs.
-    if (!online || (newPlace === 'territory' && !cityRow)) {
+    if (!online || !canCreatePlaceRecord || !haveLocationLists || (newPlace === 'territory' && !cityRow)) {
       set(newPlace, name)
       if (newPlace === 'city') set('territory', '')
       setNewPlace(null)

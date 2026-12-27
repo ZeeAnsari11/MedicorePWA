@@ -1,4 +1,5 @@
 import Dexie from 'dexie'
+import { markUnlocked } from './token-session'
 import { vi } from 'vitest'
 import { apiFetch, ApiError } from '@/api/client'
 import { MIGRATIONS, UserDb } from '@/db'
@@ -215,10 +216,23 @@ describe('session lifecycle', () => {
       loginWith(jwt(86_000))
       await authStore.login(creds)
       await authStore.completePinSetup('482915')
+      sessionStorage.clear() // the app was closed: nothing remembers it was unlocked
       await authStore.init()
       expect(authStore.get().phase).toBe('locked')
       expect(await authStore.unlock('482915')).toEqual({ ok: true })
       expect(authStore.get().phase).toBe('active')
+    })
+
+    it('with a PIN: refreshing the page while unlocked stays on the same screen (no lock)', async () => {
+      loginWith(jwt(86_000))
+      await authStore.login(creds)
+      await authStore.completePinSetup('482915')
+      markUnlocked(true) // what the app does once the user is past the lock screen
+      await authStore.init() // page refresh
+      expect(authStore.get().phase).toBe('active')
+      authStore.lock()
+      await authStore.init() // refresh after locking: still locked
+      expect(authStore.get().phase).toBe('locked')
     })
 
     it('after the 24 h the token expires and a server sign-in is needed again', async () => {

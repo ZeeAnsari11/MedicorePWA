@@ -4,7 +4,7 @@ import { accountDbName, UserDb } from '@/db'
 import { clearRegistry, readRegistry, writeRegistry } from '@/db/registry'
 import { requestPersistence } from '@/db/storage'
 import { syncStatusStore } from '@/stores/sync-status'
-import { IDLE_MS, loadToken, markActive, saveToken, wasActiveWithin } from './token-session'
+import { loadToken, markUnlocked, saveToken, wasUnlockedThisSession } from './token-session'
 import { hasPin, setPin, verifyPin, type VerifyResult } from './pin'
 import { isAdmin } from './permissions'
 import type { BranchLite, LoginResponse, MeResponse, SessionRecord } from './types'
@@ -190,8 +190,8 @@ export const authStore = {
         token: savedToken,
         pinSetupDeferred: !!savedToken && !pinConfigured,
         pinConfigured,
-        // A restart starts locked when a PIN exists; a plain refresh while still signed in and recently active does not.
-        locked: pinConfigured && !(savedToken && db.protector.level === 'L1' && wasActiveWithin(IDLE_MS)),
+        // Reopening the app starts locked when a PIN exists; refreshing the page while already unlocked does not.
+        locked: pinConfigured && !(savedToken && db.protector.level === 'L1' && wasUnlockedThisSession()),
       })
     } catch (e) {
       closeDb()
@@ -295,6 +295,7 @@ export const authStore = {
           return { ok: false, reason: 'locked_out' }
         }
       }
+      markUnlocked(true)
       commit({ locked: false })
     } else if (result.reason === 'locked_out') {
       commit({ pinConfigured: false }) // PIN dropped after too many guesses; data kept, sign-in required
@@ -305,7 +306,7 @@ export const authStore = {
   lock() {
     if (state.record && state.pinConfigured) {
       db?.protector.lock()
-      markActive(null)
+      markUnlocked(false)
       commit({ locked: true })
     }
   },

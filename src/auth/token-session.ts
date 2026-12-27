@@ -44,23 +44,25 @@ export function loadToken(): string | null {
   return null
 }
 
-const ACTIVE_KEY = 'medicore.last-active'
+const UNLOCKED_KEY = 'medicore.unlocked-session'
 export const IDLE_MS = 5 * 60_000
 
-/** Remembers when the user last touched the app, so a plain page refresh within the idle window does not lock it. */
-export function markActive(at: number | null = Date.now()): void {
+/**
+ * Remembers, for this tab only (sessionStorage survives a page refresh but not closing the app), that the user is past the
+ * lock screen, so refreshing the page keeps them where they are. Cleared when the app locks.
+ */
+export function markUnlocked(on: boolean): void {
   try {
-    if (at === null) localStorage.removeItem(ACTIVE_KEY)
-    else localStorage.setItem(ACTIVE_KEY, String(at))
+    if (on) sessionStorage.setItem(UNLOCKED_KEY, '1')
+    else sessionStorage.removeItem(UNLOCKED_KEY)
   } catch {
     /* storage unavailable: a refresh locks as before */
   }
 }
 
-export function wasActiveWithin(ms: number, now = Date.now()): boolean {
+export function wasUnlockedThisSession(): boolean {
   try {
-    const at = Number(localStorage.getItem(ACTIVE_KEY))
-    return Number.isFinite(at) && at > 0 && now - at < ms
+    return sessionStorage.getItem(UNLOCKED_KEY) === '1'
   } catch {
     return false
   }

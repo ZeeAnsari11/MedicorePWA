@@ -1,13 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { authStore, useAuth } from '@/auth/auth-store'
 import { isAdmin } from '@/auth/permissions'
 import SignOutDialog from '@/auth/SignOutDialog'
-import { useOnline } from '@/hooks/useOnline'
 import { formatBytes, useStorageInfo } from '@/db/storage'
 import { useTheme, type ThemePref } from '@/hooks/useTheme'
 import { useSyncStatus } from '@/stores/sync-status'
-import { checkApiHealth, type ApiHealth } from '@/lib/api-health'
 import { Select } from '@/components/ui/Select'
 
 const themes: ThemePref[] = ['system', 'light', 'dark']
@@ -16,17 +14,9 @@ const card = 'rounded-lg border border-neutral-300 p-3 text-sm dark:border-neutr
 export default function MorePage() {
   const { pref, setPref } = useTheme()
   const { record } = useAuth()
-  const online = useOnline()
-  const [health, setHealth] = useState<ApiHealth | null>(null)
   const [signingOut, setSigningOut] = useState(false)
   const { info: storage, persist } = useStorageInfo()
   const { pending, needsAttention } = useSyncStatus()
-
-  useEffect(() => {
-    const ctrl = new AbortController()
-    void checkApiHealth(ctrl.signal).then(setHealth)
-    return () => ctrl.abort()
-  }, [online])
 
   const admin = isAdmin(record)
   const activeBranches = record?.branches.filter((b) => b.isActive) ?? []
@@ -130,16 +120,6 @@ export default function MorePage() {
           </div>
         </div>
       )}
-
-      <div>
-        <h2 className="mb-2 text-sm font-medium text-neutral-500">Diagnostics</h2>
-        <ul className="space-y-1 text-sm">
-          <li data-testid="net">Network: {online ? 'online' : 'offline'}</li>
-          <li data-testid="api">
-            API: {health === null ? 'checking…' : health.ok ? 'reachable' : `unreachable (${health.reason})`}
-          </li>
-        </ul>
-      </div>
 
       {signingOut && <SignOutDialog onClose={() => setSigningOut(false)} />}
     </section>

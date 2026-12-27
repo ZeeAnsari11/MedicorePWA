@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { authStore } from './auth-store'
-import { IDLE_MS, markActive } from './token-session'
+import { IDLE_MS, markUnlocked } from './token-session'
 
 const HIDDEN_MS = 60_000
 
@@ -11,10 +11,8 @@ export function useIdleLock(enabled: boolean) {
     let idle = setTimeout(() => authStore.lock(), IDLE_MS)
     let hiddenAt: number | null = null
 
-    markActive()
-    let lastMark = Date.now()
+    markUnlocked(true)
     const reset = () => {
-      if (Date.now() - lastMark > 5_000) { markActive(); lastMark = Date.now() }
       clearTimeout(idle)
       idle = setTimeout(() => authStore.lock(), IDLE_MS)
     }
@@ -30,7 +28,6 @@ export function useIdleLock(enabled: boolean) {
     const events = ['pointerdown', 'keydown', 'touchstart'] as const
     events.forEach((e) => window.addEventListener(e, reset, { passive: true }))
     document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('pagehide', () => markActive())
     return () => {
       clearTimeout(idle)
       events.forEach((e) => window.removeEventListener(e, reset))

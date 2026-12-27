@@ -43,3 +43,25 @@ export function loadToken(): string | null {
   }
   return null
 }
+
+const ACTIVE_KEY = 'medicore.last-active'
+export const IDLE_MS = 5 * 60_000
+
+/** Remembers when the user last touched the app, so a plain page refresh within the idle window does not lock it. */
+export function markActive(at: number | null = Date.now()): void {
+  try {
+    if (at === null) localStorage.removeItem(ACTIVE_KEY)
+    else localStorage.setItem(ACTIVE_KEY, String(at))
+  } catch {
+    /* storage unavailable: a refresh locks as before */
+  }
+}
+
+export function wasActiveWithin(ms: number, now = Date.now()): boolean {
+  try {
+    const at = Number(localStorage.getItem(ACTIVE_KEY))
+    return Number.isFinite(at) && at > 0 && now - at < ms
+  } catch {
+    return false
+  }
+}

@@ -12,6 +12,8 @@ import { PwaPrompts } from './PwaPrompts'
 import { LicenseBanner } from './LicenseBanner'
 import { useSyncRuntime } from '@/sync/runtime'
 import { useApiQuery } from '@/offline/query'
+import { useRealtime } from '@/features/dashboard/useRealtime'
+import { useBranchScope } from '@/features/shared/branch'
 
 function SessionBanner() {
   const { phase, sessionExpired, record } = useAuth()
@@ -32,6 +34,7 @@ function SessionBanner() {
 export default function Shell() {
   const { record } = useAuth()
   useSyncRuntime()
+  useRealtime(useBranchScope()) // keeps every open screen (Pending Orders, badges…) in step with the server without a refresh
   const [menuOpen, setMenuOpen] = useState(false)
   // Orders still waiting to be processed, on any day: the Process Orders badge (as on the web sidebar).
   const pendingOrders = useApiQuery<{ count: number }>(can(record, 'process_orders:read') ? '/sales/orders/count' : null).data?.count ?? 0

@@ -4,7 +4,7 @@ import { accountDbName, UserDb } from '@/db'
 import { clearRegistry, readRegistry, writeRegistry } from '@/db/registry'
 import { requestPersistence } from '@/db/storage'
 import { syncStatusStore } from '@/stores/sync-status'
-import { loadToken, saveToken } from './token-session'
+import { IDLE_MS, loadToken, markActive, saveToken, wasActiveWithin } from './token-session'
 import { hasPin, setPin, verifyPin, type VerifyResult } from './pin'
 import { isAdmin } from './permissions'
 import type { BranchLite, LoginResponse, MeResponse, SessionRecord } from './types'
@@ -190,7 +190,8 @@ export const authStore = {
         token: savedToken,
         pinSetupDeferred: !!savedToken && !pinConfigured,
         pinConfigured,
-        locked: pinConfigured, // a restart always starts locked when a PIN exists
+        // A restart starts locked when a PIN exists; a plain refresh while still signed in and recently active does not.
+        locked: pinConfigured && !(savedToken && db.protector.level === 'L1' && wasActiveWithin(IDLE_MS)),
       })
     } catch (e) {
       closeDb()
@@ -304,6 +305,7 @@ export const authStore = {
   lock() {
     if (state.record && state.pinConfigured) {
       db?.protector.lock()
+      markActive(null)
       commit({ locked: true })
     }
   },

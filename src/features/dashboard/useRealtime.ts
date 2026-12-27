@@ -55,6 +55,17 @@ export function useRealtime(branchId: string | null) {
     return () => ctrl.abort()
   }, [branchId, online])
 
+  // Back in the foreground (or the network is back): re-read now instead of waiting for the next event or timer.
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') invalidateApi() }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', invalidateApi)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', invalidateApi)
+    }
+  }, [])
+
   useEffect(() => {
     if (connected || !online) return
     const id = setInterval(invalidateApi, POLL_WHILE_DISCONNECTED_MS)

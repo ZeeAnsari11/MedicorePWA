@@ -11,6 +11,7 @@ import type { ManufacturerRow } from '../products/api'
 import { openPdf } from '../sales/openPdf'
 import { useBranchScope } from '../shared/branch'
 import { balanceSheetSides, bracket, breakdownTotals, cashFlowSides, daysAgoISO, GROUPS, profitPercent, statementQuery, todayISO, type BalanceRow, type SheetGroup, type BalanceSheet, type Breakdown, type CashFlow, type ProfitGroupBy, type ProfitLoss, type ProfitStatement } from './reports-api'
+import { Select } from '@/components/ui/Select'
 
 const money = wholeAmount
 
@@ -251,7 +252,7 @@ function MarginStatement({ branchId, from, to }: { branchId: string | null; from
   return (
     <div className="space-y-3">
       <div className={`${cardCls} space-y-2`}>
-        <label className="block text-sm">Company<select className={inputCls} value={manufacturerId} onChange={(e) => setManufacturerId(e.target.value)}><option value="">All companies</option>{(manufacturers.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+        <label className="block text-sm">Company<Select className={inputCls} value={manufacturerId} onChange={(e) => setManufacturerId(e.target.value)}><option value="">All companies</option>{(manufacturers.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select></label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={excludeReturns} onChange={(e) => setExcludeReturns(e.target.checked)} />Exclude sale return from net sales</label>
         <button className={btnPrimary} disabled={!online || from > to} onClick={() => { setPdfError(null); openPdf(`/reports/profit-statement/pdf?${statementQuery(p)}`).catch((e: Error) => setPdfError(e.message)) }}>Print / PDF</button>
         {pdfError && <p role="alert" className="text-sm text-red-600">{pdfError}</p>}

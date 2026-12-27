@@ -5,6 +5,7 @@ import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import type { VendorProductRow } from './api'
+import { Select } from '@/components/ui/Select'
 
 type Vendor = { id: string; company: string; isActive?: boolean }
 
@@ -55,10 +56,10 @@ export function VendorPricing({ productId }: { productId: string }) {
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        <select className={`${inputCls} flex-1`} aria-label="Vendor to add" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
+        <Select className={`${inputCls} flex-1`} aria-label="Vendor to add" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
           <option value="">Select vendor</option>
           {available.map((v) => <option key={v.id} value={v.id}>{v.company}</option>)}
-        </select>
+        </Select>
         <input className={`${inputCls} w-28`} type="number" step="0.01" min={0} placeholder="Price (optional)" aria-label="New vendor price" value={price} onChange={(e) => setPrice(e.target.value)} />
         <button className={btnPrimary} onClick={async () => { if (!vendorId || (price.trim() !== '' && !valid(price))) return setMessage(vendorId ? 'Enter a valid price, or leave it empty' : 'Pick a vendor'); if (await send('Link vendor', 'POST', '/vendor-products', { vendorId, productId, ...(price.trim() !== '' ? { purchasePrice: Number(price) } : {}) })) { setVendorId(''); setPrice('') } }}>Add</button>
       </div>

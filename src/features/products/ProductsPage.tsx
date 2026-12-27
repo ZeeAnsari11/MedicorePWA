@@ -15,6 +15,7 @@ import { performWrite } from '@/offline/write'
 import type { ManufacturerRow, ProductRow, ProductVendorSummary } from './api'
 import { BarcodeDialog } from './BarcodeDialog'
 import { ProductFormDialog } from './ProductFormDialog'
+import { Select } from '@/components/ui/Select'
 
 const money = (n?: number) => (typeof n === 'number' ? moneyAmount(n) : '—')
 
@@ -65,10 +66,10 @@ export default function ProductsPage() {
       </div>
       <input className={inputCls} type="search" aria-label="Search products" placeholder="Search name, generic name or barcode" value={search} onChange={(e) => setSearch(e.target.value)} />
       <FilterPanel activeCount={mfr ? 1 : 0}>
-        <select className={`${inputCls} w-full`} aria-label="Manufacturer" value={mfr} onChange={(e) => setMfr(e.target.value)}>
+        <Select className={`${inputCls} w-full`} aria-label="Manufacturer" value={mfr} onChange={(e) => setMfr(e.target.value)}>
           <option value="">All manufacturers</option>
           {(manufacturers.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </select>
+        </Select>
       </FilterPanel>
       <DataNotice fromCache={products.fromCache} cachedAt={products.cachedAt} />
       {!online && (canCreate || canUpdate) && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}

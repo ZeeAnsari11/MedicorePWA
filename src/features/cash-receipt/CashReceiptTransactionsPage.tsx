@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useApiQuery } from '@/offline/query'
 import { useBranchScope } from '../shared/branch'
 import { KIND_TEXT, RECEIPT_KIND, summaryOf, type CashTransactionSummary, type PaginatedTransactions, type PaymentSummary, type ReceiptKind } from './api'
+import { Select } from '@/components/ui/Select'
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
 const money = wholeAmount
@@ -95,7 +96,7 @@ export default function CashReceiptTransactionsPage() {
               {items.length === 0 && <EmptyState title="No transactions match the current filters." />}
             </ul>
             <label className="flex items-center justify-end gap-2 text-sm text-neutral-500">Rows per page
-              <select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+              <Select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</Select>
             </label>
             <div className="flex items-center justify-between text-sm">
               <button className={btn} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>

@@ -22,6 +22,7 @@ import {
   branchCpPercent, buildPriceRows, cpPercentFor, editProblem, EMPTY_DRAFT, isBatchMove, linesFromPurchase, lineTotal, mergeIdenticalLines, priceHint, todayIso, validateEntry,
   type EntryDraft, type PriceChangeRow, type PurchaseLine,
 } from './lines'
+import { Select } from '@/components/ui/Select'
 
 let seq = 0
 const money = moneyAmount
@@ -262,10 +263,10 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
           {bc.lockedBranchId || isEdit ? (
             <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} />
           ) : (
-            <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => changeBranch(e.target.value)}>
+            <Select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => changeBranch(e.target.value)}>
               <option value="">Select branch</option>
               {bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}
-            </select>
+            </Select>
           )}
         </label>
         <label className="block text-sm">Vendor *
@@ -278,9 +279,9 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
           <input className={inputCls} type="date" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <label className="block text-sm">Rate is
-          <select className={inputCls} aria-label="Rate basis" value={rateBasis} onChange={(e) => setRateBasis(e.target.value as 'TP' | 'CP')} disabled={lines.length > 0 && !isEdit}>
+          <Select className={inputCls} aria-label="Rate basis" value={rateBasis} onChange={(e) => setRateBasis(e.target.value as 'TP' | 'CP')} disabled={lines.length > 0 && !isEdit}>
             <option value="TP">TP (trade price)</option><option value="CP">CP (cost price)</option>
-          </select>
+          </Select>
           {lines.length > 0 && !isEdit && <span className="block text-xs text-neutral-500">Remove the lines to change it.</span>}
         </label>
       </div>
@@ -367,9 +368,9 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
       <div className={`${cardCls} space-y-2`}>
         {!isEdit && <div className="grid grid-cols-2 gap-2">
           <label className="block text-sm">Payment status
-            <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
+            <Select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
               <option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option>
-            </select>
+            </Select>
           </label>
           <label className="block text-sm">Amount paid
             <input className={inputCls} type="number" inputMode="decimal" min={0} readOnly={status !== 'PARTIAL'} value={amountPaid} onChange={(e) => setPartialAmount(e.target.value)} />

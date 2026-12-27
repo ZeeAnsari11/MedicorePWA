@@ -14,6 +14,7 @@ import { useApiQuery } from '@/offline/query'
 import { openPdf } from '../sales/openPdf'
 import { useBranchScope } from '../shared/branch'
 import { cellText, columnsFor, ssrColumnKeys, ssrParams, ssrPresets, ssrQuery, VIEWS, type SsrInvoice, type SsrReport, type SsrRow, type SsrView } from './ssr-api'
+import { Select } from '@/components/ui/Select'
 
 const money = wholeAmount
 const errText = (e: unknown) => (e as Error).message
@@ -145,7 +146,7 @@ function Controls({ report, search, onSearch, sort, onSort, hidden, onHidden }: 
     <div className="space-y-2">
       <input className={inputCls} type="search" aria-label="Search in table" placeholder="Search in table..." value={search} onChange={(e) => onSearch(e.target.value)} />
       <div className="grid grid-cols-[1fr_auto_auto] gap-2">
-        <select className={inputCls} aria-label="Sort by" value={field} onChange={(e) => onSort(`${e.target.value}:desc`)}>{sortable.map((c) => <option key={c.key} value={c.sortKey}>Sort: {c.label}</option>)}</select>
+        <Select className={inputCls} aria-label="Sort by" value={field} onChange={(e) => onSort(`${e.target.value}:desc`)}>{sortable.map((c) => <option key={c.key} value={c.sortKey}>Sort: {c.label}</option>)}</Select>
         <button className={btn} aria-label={dir === 'asc' ? 'Ascending' : 'Descending'} onClick={() => onSort(`${field}:${dir === 'asc' ? 'desc' : 'asc'}`)}>{dir === 'asc' ? '▲' : '▼'}</button>
         <button className={btn} aria-expanded={open} onClick={() => setOpen((o) => !o)}>Columns</button>
       </div>

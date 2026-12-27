@@ -2,6 +2,7 @@ import JsBarcode from 'jsbarcode'
 import { useEffect, useRef, useState } from 'react'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import type { ProductRow } from './api'
+import { Select } from '@/components/ui/Select'
 
 type Format = 'CODE128' | 'EAN13'
 
@@ -40,10 +41,10 @@ export function BarcodeDialog({ product, onClose }: { product: ProductRow; onClo
       <p className="text-sm">{product.name}{value && <span className="text-neutral-500"> · {value}</span>}</p>
       <div className="flex gap-3">
         <label className="block flex-1 text-sm">Format
-          <select className={inputCls} value={format} onChange={(e) => setFormat(e.target.value as Format)}>
+          <Select className={inputCls} value={format} onChange={(e) => setFormat(e.target.value as Format)}>
             <option value="CODE128">Code 128</option>
             <option value="EAN13">EAN-13 (12 digits)</option>
-          </select>
+          </Select>
         </label>
         <label className="block w-36 text-sm">Number of labels
           <input className={inputCls} type="number" min={1} max={60} value={count} onChange={(e) => setCount(e.target.value)} />

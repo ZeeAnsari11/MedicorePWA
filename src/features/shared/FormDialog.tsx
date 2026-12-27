@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useDialogDraft } from '@/lib/form-draft'
+import { Select } from '@/components/ui/Select'
 
 export type FieldOption = { value: string; label: string }
 export type Field = {
@@ -22,12 +23,14 @@ export type Values = Record<string, string>
 
 /** Field-driven form in a dialog: required/extra validation, inline messages, server error shown above the buttons. */
 export function FormDialog({
-  title, fields, initial, submitLabel = 'Save', onSubmit, onClose, onChange, children, draft: draftName,
+  title, fields, initial, submitLabel = 'Save', altSubmit, onSubmit, onClose, onChange, children, draft: draftName,
 }: {
   title: string
   fields: Field[]
   initial: Values
   submitLabel?: string
+  /** A second save button that submits the form with these values added (e.g. "Save as Manufacturer + Vendor"). */
+  altSubmit?: { label: string; values: Values }
   onSubmit: (values: Values) => Promise<void>
   onClose: () => void
   /** Lets the caller react to a change (e.g. clear a dependent field). Return the values to store. */
@@ -48,7 +51,7 @@ export function FormDialog({
       return onChange ? onChange(next, name) : next
     })
 
-  const submit = async () => {
+  const submit = async (extra?: Values) => {
     const errs: Record<string, string> = {}
     for (const f of fields.filter((x) => !x.hidden)) {
       const val = v[f.name] ?? ''
@@ -63,7 +66,7 @@ export function FormDialog({
     setBusy(true)
     setFailure(null)
     try {
-      await onSubmit(v)
+      await onSubmit(extra ? { ...v, ...extra } : v)
       draft.clear()
     } catch (e) {
       setFailure((e as Error).message)
@@ -72,7 +75,7 @@ export function FormDialog({
   }
 
   return (
-    <Modal title={title} onClose={onClose} footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void submit()}>{busy ? 'Saving…' : submitLabel}</button></>}>
+    <Modal title={title} onClose={onClose} footer={<><button className={btn} onClick={onClose}>Cancel</button>{altSubmit && <button className={btn} disabled={busy} onClick={() => void submit(altSubmit.values)}>{altSubmit.label}</button>}<button className={btnPrimary} disabled={busy} onClick={() => void submit()}>{busy ? 'Saving…' : submitLabel}</button></>}>
       {draft.resumed && <DraftNotice what={draftName ?? ''} onDiscard={() => { draft.clear(); setV(initial); setErrors({}) }} />}
       {fields.filter((f) => !f.hidden).map((f) => (
         <div key={f.name}>
@@ -96,10 +99,10 @@ export function FormDialog({
               <>
                 {f.label}
                 {f.type === 'select' ? (
-                  <select className={inputCls} value={v[f.name] ?? ''} disabled={f.disabled} onChange={(e) => set(f.name, e.target.value)}>
+                  <Select className={inputCls} value={v[f.name] ?? ''} disabled={f.disabled} onChange={(e) => set(f.name, e.target.value)}>
                     <option value="">{f.placeholder ?? `Select ${f.label.toLowerCase()}`}</option>
                     {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                  </Select>
                 ) : (
                   <input className={inputCls} type={f.type ?? 'text'} step={f.step} inputMode={f.type === 'tel' ? 'tel' : f.type === 'number' ? 'decimal' : undefined} placeholder={f.placeholder} disabled={f.disabled} value={v[f.name] ?? ''} aria-invalid={!!errors[f.name]} onChange={(e) => set(f.name, e.target.value)} />
                 )}

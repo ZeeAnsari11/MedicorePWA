@@ -9,6 +9,7 @@ import { BadgeSelect } from '@/components/ui/BadgeSelect'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
+import { CustomerPicker } from './CustomerPicker'
 import { useOnline } from '@/hooks/useOnline'
 import { formatRs, moneyAmount, priceAmount, wholeAmount } from '@/lib/money'
 import { invalidateApi } from '@/offline/invalidate'
@@ -31,6 +32,7 @@ import {
   allocateAcrossBatches, belowFloor, eligibleBatches, EMPTY_DRAFT, lineTotal, mergeIdenticalSaleLines, saleCost, saleRate, splitPaidAndBonus, usedByBatch, validateEntry, withRemainingStock,
   type Batch, type EntryDraft, type SaleLine, type SaleRateMode,
 } from './lines'
+import { Select } from '@/components/ui/Select'
 
 let seq = 0
 /** An OPEN delivery challan of the customer: goods already handed over; the sale bills them. */
@@ -114,13 +116,14 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
 
   const customerOptions = useMemo(
     () => [
-      ...(customers.data ?? []).map((c) => ({ value: c.id, label: c.name, hint: c.phone })),
+      ...(customers.data ?? []).map((c) => ({ value: c.id, label: c.name, hint: c.phone, place: c.territory || c.city })),
       ...pendingCustomers.map((o) => ({ value: o.clientId, label: String(bodyOf(o).name ?? ''), hint: 'pending · not on server yet' })),
     ],
     [customers.data, pendingCustomers],
   )
   const pendingCustomerOp = pendingCustomers.find((o) => o.clientId === customerId)
   const [addingCustomer, setAddingCustomer] = useState(false)
+  const pickerOptions = useMemo(() => [{ value: '', label: 'Walk-in Customer' }, ...customerOptions], [customerOptions])
 
   // The invoice total is a whole amount (1,012.2 becomes 1,012); the lines keep their decimals.
   const grandTotal = Math.round(lines.reduce((s, l) => s + lineTotal(l), 0))
@@ -330,9 +333,9 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
       {!isAdmin(record) ? (
         // Everyone but an admin has a fixed branch and is their own Order Booker, and pays by the default method: only the customer is theirs to pick.
         <section className={sectionCls} aria-label="Customer">
-          <label className="block text-sm">Customer
-            <SearchSelect label="Customer" value={customerId} options={customerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
-          </label>
+          <div className="block text-sm"><span className="mb-1 block">Customer</span>
+            <CustomerPicker value={customerId} options={pickerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
+          </div>
           {/* A customer not in the list yet is added here; offline it is saved on this device and the order waits for it. */}
           {!isEdit && branchId && can(record, 'customers:create') && (
             <button type="button" className={`${btn} mt-2`} onClick={() => setAddingCustomer(true)}>+ New customer</button>
@@ -346,26 +349,26 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
           <span aria-hidden className="text-neutral-500">{detailsCollapsed ? '⌄' : '⌃'}</span>
         </button>
       <div id="sale-details" hidden={detailsCollapsed} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="block text-sm">Customer
-          <SearchSelect label="Customer" value={customerId} options={customerOptions} onChange={(id) => { setCustomerId(id); if (id) setDetailsCollapsed(true) }} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
+        <div className="block text-sm"><span className="mb-1 block">Customer</span>
+          <CustomerPicker value={customerId} options={pickerOptions} onChange={(id) => { setCustomerId(id); if (id) setDetailsCollapsed(true) }} emptyLabel="Walk-in (no customer)" disabled={!branchId} onCreate={!isEdit && branchId && can(record, 'customers:create') ? () => setAddingCustomer(true) : undefined} />
           {customerId && <span className="mt-1 block text-xs text-neutral-500">Previous balance {wholeAmount((customers.data ?? []).find((c) => c.id === customerId)?.outstandingBalance ?? 0)} · Advance {wholeAmount(advBalance)}</span>}
-        </label>
+        </div>
         <label className="block text-sm">Branch *
           {bc.lockedBranchId || isEdit ? (
             <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} />
           ) : (
-            <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => changeBranch(e.target.value)}>
+            <Select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => changeBranch(e.target.value)}>
               <option value="">Select branch</option>
               {bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}
-            </select>
+            </Select>
           )}
         </label>
         <label className="block text-sm">Order Booker
           {canPickBooker && !isEdit ? (
-            <select className={inputCls} aria-label="Order Booker" value={bookerId} onChange={(e) => setPickedBooker(e.target.value)}>
+            <Select className={inputCls} aria-label="Order Booker" value={bookerId} onChange={(e) => setPickedBooker(e.target.value)}>
               {(bookers.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
               {!(bookers.data ?? []).some((o) => o.id === bookerId) && <option value={bookerId}>{bookerName}</option>}
-            </select>
+            </Select>
           ) : (
             <input className={inputCls} readOnly disabled value={bookerName} />
           )}
@@ -452,14 +455,14 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
           {isEdit && isAdmin(record) && <p className="col-span-2 text-sm text-neutral-500">{isPendingOrder ? 'Payment is recorded once the order is processed.' : 'Unpaid invoice: payment is recorded separately after saving.'}</p>}
           {isAdmin(record) && !isEdit && <>
           <label className="block text-sm">Payment method
-            <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+            <Select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
               {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm">Payment status
-            <select className={inputCls} value={status} disabled={walkIn} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
+            <Select className={inputCls} value={status} disabled={walkIn} onChange={(e) => setStatus(e.target.value as PaymentStatus)}>
               <option value="UNPAID">Unpaid</option><option value="PARTIAL">Partial</option><option value="PAID">Paid</option>
-            </select>
+            </Select>
           </label>
           <label className="block text-sm">Amount paid
             <input className={inputCls} type="number" step="1" min={0} value={amountPaid} readOnly={status !== 'PARTIAL'} onChange={(e) => setPartialAmount(e.target.value)} />

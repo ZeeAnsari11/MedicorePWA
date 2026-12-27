@@ -12,6 +12,7 @@ import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import type { SaleItem } from '../sales/api'
+import { Select } from '@/components/ui/Select'
 
 type Status = 'OPEN' | 'INVOICED' | 'CANCELLED'
 type Challan = {
@@ -55,9 +56,9 @@ export default function DeliveryChallansPage() {
       </div>
       <input className={inputCls} type="search" aria-label="Search challans" placeholder="Search challan number..." value={search} onChange={(e) => setSearch(e.target.value)} />
       <FilterPanel activeCount={status ? 1 : 0}>
-        <select className={inputCls} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as Status | 'ALL')}>
+        <Select className={inputCls} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as Status | 'ALL')}>
           <option value="OPEN">Open</option><option value="INVOICED">Invoiced</option><option value="CANCELLED">Cancelled</option><option value="ALL">All</option>
-        </select>
+        </Select>
       </FilterPanel>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
       {q.error && !q.data ? <ErrorState title="Could not load delivery challans" detail={q.error.message} onRetry={() => void q.refresh()} />

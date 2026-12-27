@@ -12,6 +12,7 @@ import { useBranchScope } from '../shared/branch'
 import { useProductBatches } from '../sales/data'
 import { AdjustStockDialog } from './AdjustStockDialog'
 import { expiryState, matchesStockFilter, stockFilters, type BranchConfig, type InventoryRollup, type ProductVendorSummary, type StockFilter } from './api'
+import { Select } from '@/components/ui/Select'
 
 const TONE = {
   expired: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
@@ -131,9 +132,9 @@ export default function InventoryPage() {
       <FilterPanel activeCount={(active !== 'all' ? 1 : 0) + (dated ? 1 : 0) + (search ? 1 : 0)}>
       <input className={inputCls} type="search" aria-label="Search inventory" placeholder="Search inventory..." value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="grid grid-cols-1 gap-2">
-        <select className={inputCls} aria-label="Stock status" value={active} onChange={(e) => setStockFilter(e.target.value as StockFilter)}>
+        <Select className={inputCls} aria-label="Stock status" value={active} onChange={(e) => setStockFilter(e.target.value as StockFilter)}>
           {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-        </select>
+        </Select>
         <div className="flex gap-2 sm:col-span-2">
           <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
           <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />

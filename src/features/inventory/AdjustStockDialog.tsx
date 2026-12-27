@@ -9,6 +9,7 @@ import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import type { ProductRow } from '../products/api'
 import { useBranchChoice } from '../shared/branch'
+import { Select } from '@/components/ui/Select'
 
 type Form = { productId: string; batchNumber: string; expiryDate: string; operation: 'add' | 'subtract' | 'set'; quantity: string; purchasePrice: string; sellingPrice: string; reason: string }
 const EMPTY: Form = { productId: '', batchNumber: '', expiryDate: '', operation: 'add', quantity: '0', purchasePrice: '', sellingPrice: '', reason: '' }
@@ -67,10 +68,10 @@ export function AdjustStockDialog({ defaultBranchId, onClose }: { defaultBranchI
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <label className="block text-sm">Branch *
         {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : (
-          <select className={inputCls} aria-label="Branch" value={branchId} onChange={(ev) => { setPicked(ev.target.value); set({ productId: '' }) }}>
+          <Select className={inputCls} aria-label="Branch" value={branchId} onChange={(ev) => { setPicked(ev.target.value); set({ productId: '' }) }}>
             <option value="">Select branch</option>
             {bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}
-          </select>
+          </Select>
         )}
         {e('branch') && <span className="text-xs text-red-600">{errors.branch}</span>}
       </label>
@@ -88,9 +89,9 @@ export function AdjustStockDialog({ defaultBranchId, onClose }: { defaultBranchI
           {e('expiryDate') && <span className="text-xs text-red-600">{errors.expiryDate}</span>}
         </label>
         <label className="block text-sm">Operation
-          <select className={inputCls} value={f.operation} onChange={(ev) => set({ operation: ev.target.value as Form['operation'] })}>
+          <Select className={inputCls} value={f.operation} onChange={(ev) => set({ operation: ev.target.value as Form['operation'] })}>
             <option value="add">Add</option><option value="subtract">Subtract</option><option value="set">Set to</option>
-          </select>
+          </Select>
         </label>
         <label className="block text-sm">Quantity
           <input className={inputCls} type="number" inputMode="numeric" min={1} value={f.quantity} onChange={(ev) => set({ quantity: ev.target.value })} aria-invalid={!!e('quantity')} />

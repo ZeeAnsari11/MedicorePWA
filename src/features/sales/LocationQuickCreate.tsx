@@ -3,6 +3,7 @@ import { ApiError } from '@/api/client'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import { invalidateApi } from '@/offline/invalidate'
 import { performWrite } from '@/offline/write'
+import { Select } from '@/components/ui/Select'
 
 type CityChoice = { id: string; name: string; branchId?: string }
 
@@ -46,10 +47,10 @@ export function LocationQuickCreate({ kind, branchId, cityChoices, defaultCityId
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {kind === 'territory' && (
         <label className="block text-sm">City *
-          <select className={inputCls} aria-label="City" value={cityId} onChange={(e) => setCityId(e.target.value)}>
+          <Select className={inputCls} aria-label="City" value={cityId} onChange={(e) => setCityId(e.target.value)}>
             <option value="">Select city</option>
             {(cityChoices ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          </Select>
           {attempted && !city && <span className="text-xs text-red-600">City is required</span>}
         </label>
       )}

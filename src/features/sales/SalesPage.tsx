@@ -19,6 +19,7 @@ import { lineTotal } from './lines'
 import { openPdf } from './openPdf'
 import { SaleDetailDialog } from './SaleDetailDialog'
 import { SupplyReportsDialog } from './SupplyReportsDialog'
+import { Select } from '@/components/ui/Select'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
 const EMPTY_FILTERS = { customerId: '', orderBookerId: '', paymentStatus: '', returnStatus: '', hasRemarks: '', hasAdvance: '', hasChallan: '', startDate: '', endDate: '', search: '' }
@@ -102,17 +103,17 @@ export default function SalesPage() {
         {/* Fixed to the signed-in user when they cannot see everyone's sales: the server only returns their own anyway. */}
         {!canView && <input className={inputCls} value={record?.fullName ?? record?.username ?? ''} disabled readOnly aria-label="Order Booker" />}
         {canView && (
-          <select className={inputCls} aria-label="Order Booker" value={f.orderBookerId} onChange={(e) => set({ orderBookerId: e.target.value })}>
+          <Select className={inputCls} aria-label="Order Booker" value={f.orderBookerId} onChange={(e) => set({ orderBookerId: e.target.value })}>
             <option value="">All Order Bookers</option>
             {(bookers.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          </Select>
         )}
-        <select className={inputCls} aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
+        <Select className={inputCls} aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
           <option value="">All payments</option><option value="PAID">PAID</option><option value="PARTIAL">PARTIAL</option><option value="UNPAID">UNPAID</option>
-        </select>
-        <select className={inputCls} aria-label="Return status" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
+        </Select>
+        <Select className={inputCls} aria-label="Return status" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
           <option value="">All returns</option><option value="ANY">Any return (partial or full)</option><option value="PARTIAL">Partially returned</option><option value="FULL">Fully returned</option>
-        </select>
+        </Select>
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-neutral-300 px-3 text-sm dark:border-neutral-700"><input type="checkbox" aria-label="Have Remarks" checked={f.hasRemarks !== ''} onChange={(e) => set({ hasRemarks: e.target.checked ? 'true' : '' })} /> Have Remarks</label>
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-neutral-300 px-3 text-sm dark:border-neutral-700"><input type="checkbox" aria-label="Advance" checked={f.hasAdvance !== ''} onChange={(e) => set({ hasAdvance: e.target.checked ? 'true' : '' })} /> Advance</label>
         <label className="flex min-h-11 items-center gap-2 rounded-lg border border-neutral-300 px-3 text-sm dark:border-neutral-700"><input type="checkbox" aria-label="DC" checked={f.hasChallan !== ''} onChange={(e) => set({ hasChallan: e.target.checked ? 'true' : '' })} /> DC</label>
@@ -124,7 +125,7 @@ export default function SalesPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button className={btn} disabled={!filtered} onClick={() => { setF(EMPTY_FILTERS); setPage(1) }}>Clear filters</button>
         <label className="flex items-center gap-2 text-sm text-neutral-500">Rows per page
-          <select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+          <Select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</Select>
         </label>
       </div>
       </FilterPanel>

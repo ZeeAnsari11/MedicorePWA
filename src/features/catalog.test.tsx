@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authStore } from '@/auth/auth-store'
 import { resetDatabases, resetDevice } from '@/test/db'
 import { BRANCHES, openApp, setOnline } from '@/test/open-app'
+import { choose } from '../test-select'
 
 beforeEach(async () => {
   await resetDevice()
@@ -18,7 +19,7 @@ afterEach(async () => {
 const type = async (label: string, value: string) => {
   const dlg = screen.queryAllByRole('dialog').at(-1) // the open dialog, so page filters with similar labels do not clash
   const el = dlg ? within(dlg).getByLabelText(label) : screen.getByLabelText(label)
-  if (el.tagName === 'SELECT') return userEvent.selectOptions(el, value)
+  if (el.tagName === 'SELECT' || el.getAttribute('role') === 'combobox' && el.tagName === 'BUTTON') return choose(el, value)
   await userEvent.clear(el)
   await userEvent.type(el, value)
 }
@@ -221,24 +222,25 @@ describe('Products', () => {
     expect(await screen.findByText('Name is required')).toBeInTheDocument()
     expect(screen.getByText('Manufacturer is required')).toBeInTheDocument()
     expect(screen.getByText('Vendor is required')).toBeInTheDocument()
-    expect(screen.getAllByText('Required').length).toBe(2) // CP and TP
-    expect(within(screen.getByRole('dialog')).queryByRole('option', { name: 'Other branch mfr' })).not.toBeInTheDocument() // other branch's manufacturer not offered
+    // a new product has no CP / TP / RP fields (prices come from purchases and the edit screen)
+    expect(screen.queryByLabelText('CP')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('TP')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('RP')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('combobox', { name: 'Manufacturer' }))
+    expect(screen.queryByRole('option', { name: 'Other branch mfr' })).not.toBeInTheDocument() // other branch's manufacturer not offered
+    expect(screen.getByRole('button', { name: /Create new manufacturer/ })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
 
     await type('Name', 'Brufen')
     await type('Generic name', 'Ibuprofen')
-    await type('Manufacturer', 'm1')
-    await type('Vendor', 'v1')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Manufacturer' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'GSK' }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Vendor' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Alpha' }))
     await type('Unit', 'Box')
-    await type('CP', '10')
-    await type('TP', '9')
-    expect(await screen.findByText('Must be ≥ CP (10)')).toBeInTheDocument()
-    await type('TP', '12')
-    await type('RP', '11')
-    expect(await screen.findByText('Must be ≥ TP (12)')).toBeInTheDocument()
-    await type('RP', '15')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(calls).toHaveLength(2))
-    expect(calls[0]).toMatchObject({ path: '/products', body: { name: 'Brufen', genericName: 'Ibuprofen', manufacturerId: 'm1', unit: 'Box', cp: 10, tp: 12, rp: 15, branchId: 'b1' } })
+    expect(calls[0]).toMatchObject({ path: '/products', body: { name: 'Brufen', genericName: 'Ibuprofen', manufacturerId: 'm1', unit: 'Box', cp: 0, tp: 0, branchId: 'b1' } })
     expect(calls[1]).toMatchObject({ path: '/vendor-products', body: { vendorId: 'v1', productId: 'p2', purchasePrice: 10 } })
   })
 
@@ -287,7 +289,7 @@ describe('Products', () => {
     await userEvent.click(within(screen.getByRole('region', { name: 'Vendor pricing' })).getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Enter a valid price')).toBeInTheDocument()
     expect(calls).toHaveLength(0)
-    await userEvent.selectOptions(screen.getByLabelText('Vendor to add'), 'v2')
+    await choose(screen.getByLabelText('Vendor to add'), 'v2')
     await userEvent.type(screen.getByLabelText('New vendor price'), '8.5')
     await userEvent.click(screen.getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(calls).toHaveLength(1))
@@ -317,7 +319,7 @@ describe('Menu and branch picker', () => {
       'GET /manufacturers': ((req: { headers: Headers }) => (seen.push(req.headers.get('X-Branch-Id')), { body: [] })) as never,
     }, { admin: true, heading: 'Manufacturers' })
     const picker = await screen.findByLabelText('Viewing branch')
-    await userEvent.selectOptions(picker, 'b2')
+    await choose(picker, 'b2')
     await waitFor(() => expect(seen).toContain('b2'))
     expect(authStore.get().record!.selectedBranch).toBe('b2')
   })

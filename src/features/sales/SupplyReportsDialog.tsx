@@ -11,6 +11,7 @@ import { LocationQuickCreate } from './LocationQuickCreate'
 import type { OrderBooker } from './api'
 import { openPdf } from './openPdf'
 import { NO_CITY_FILTER, NO_TERRITORY_FILTER, presetRange, supplyLedgerPath, supplyProblem, supplySummaryPath, territoriesOfCities, type Preset, type SupplyFilters, type SupplyQuery } from './supply'
+import { Select } from '@/components/ui/Select'
 
 const PRESETS: [Preset, string][] = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['custom', 'Custom']]
 const merged = (used: string[], listed: string[]) => [...new Set([...used, ...listed])].sort((a, b) => a.localeCompare(b))
@@ -90,10 +91,10 @@ export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: {
       {!online && <p role="status" className="text-xs text-neutral-500">The sheets are made by the server, so they need a connection.</p>}
       {bc.canChoose && (
         <label className="block text-sm">Branch
-          <select className={inputCls} aria-label="Branch" value={branchId ?? ''} onChange={(e) => chooseBranch(e.target.value)}>
+          <Select className={inputCls} aria-label="Branch" value={branchId ?? ''} onChange={(e) => chooseBranch(e.target.value)}>
             <option value="">Select branch</option>
             {bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       <div className="space-y-2 text-sm">

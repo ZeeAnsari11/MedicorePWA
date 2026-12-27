@@ -6,6 +6,7 @@ import { routes } from '@/app/routes'
 import { authStore } from '@/auth/auth-store'
 import { resetDatabases, resetDevice } from '@/test/db'
 import { openApp, setOnline } from '@/test/open-app'
+import { choose } from '../../test-select'
 
 const day = 86_400_000
 const iso = (d: number) => new Date(Date.now() + d * day).toISOString()
@@ -158,7 +159,7 @@ describe('New sale: the web rules', () => {
       ...base, 'GET /sales/order-bookers': { body: [{ id: 'u1', name: 'Cash Ier' }, { id: 'u2', name: 'Other Booker' }] }, 'POST /sales': () => posted(),
     }, { heading: 'New Sale', admin: true })
     await addLine('1')
-    await userEvent.selectOptions(await screen.findByLabelText('Order Booker'), 'u2')
+    await choose(await screen.findByLabelText('Order Booker'), 'u2')
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0].body.orderBookerId).toBe('u2')
@@ -301,11 +302,11 @@ describe('New sale: offline', () => {
     setOnline(false)
     await userEvent.click(screen.getByRole('button', { name: '+ New customer' }))
     for (const [label, value] of Object.entries({ Name: 'Bilal Store', Address: 'Mall Road' })) await userEvent.type(screen.getByLabelText(label), value)
-    await userEvent.selectOptions(screen.getByLabelText('City'), 'Kasur')
-    await userEvent.selectOptions(screen.getByLabelText('Territory'), 'North')
+    await choose(screen.getByLabelText('City'), 'Kasur')
+    await choose(screen.getByLabelText('Territory'), 'North')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     // picked on the sale straight away, as a customer not on the server yet
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Customer' })).toHaveValue('Bilal Store'))
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Customer' })).toHaveTextContent('Bilal Store'))
     await addLine('1')
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     await screen.findByText(/Saved on this device/)
@@ -331,16 +332,18 @@ describe('New sale: offline', () => {
     setOnline(false)
     await userEvent.click(screen.getByRole('button', { name: '+ New customer' }))
     for (const [label, value] of Object.entries({ Name: 'Pattoki Medicos', Address: 'Main Road' })) await userEvent.type(screen.getByLabelText(label), value)
-    await userEvent.click(screen.getByRole('button', { name: '+ New city' }))
+    await userEvent.click(screen.getByLabelText('City'))
+    await userEvent.click(await screen.findByRole('button', { name: /Create new city/ }))
     await userEvent.type(screen.getByLabelText('New city name'), 'Pattoki')
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
-    await userEvent.click(screen.getByRole('button', { name: '+ New territory' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await userEvent.click(screen.getByLabelText('Territory'))
+    await userEvent.click(await screen.findByRole('button', { name: /Create new territory/ }))
     await userEvent.type(screen.getByLabelText('New territory name'), 'Main Bazar')
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
-    expect(screen.getByLabelText('City')).toHaveValue('Pattoki')
-    expect(screen.getByLabelText('Territory')).toHaveValue('Main Bazar')
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+    expect(screen.getByLabelText('City')).toHaveTextContent('Pattoki')
+    expect(screen.getByLabelText('Territory')).toHaveTextContent('Main Bazar')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Customer' })).toHaveValue('Pattoki Medicos'))
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Customer' })).toHaveTextContent('Pattoki Medicos'))
     await addLine('1')
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     await screen.findByText(/Saved on this device/)
@@ -407,7 +410,7 @@ describe('Sales list and detail', () => {
     await openApp('/sales', [...SELL, 'sales:view_all'], { ...base, 'GET /sales': (req: Req) => (seen.push(req.query), list([sale], { summary: { orders: 1, gross: 120, returned: 20, net: 100, paid: 50, remaining: 50 } })) }, { heading: 'Sales' })
     await screen.findByTestId('sale-s1')
     await userEvent.click(screen.getByRole('button', { name: /^Filters/ })) // the filters are folded away until opened
-    await userEvent.selectOptions(screen.getByLabelText('Payment status'), 'PARTIAL')
+    await choose(screen.getByLabelText('Payment status'), 'PARTIAL')
     await userEvent.click(screen.getByRole('combobox', { name: 'Customer filter' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Walk-in customers' }))
     // (the background download also calls GET /sales, so look at the request that carries the filters)
@@ -479,7 +482,7 @@ describe('Sales list and detail', () => {
     await userEvent.click(within(dlg).getByRole('button', { name: 'Return items' }))
     await userEvent.click(within(dlg).getByRole('checkbox', { name: 'Return Panadol' }))
     expect(within(dlg).getByLabelText('Return qty')).toHaveValue(8) // 10 sold − 2 already back
-    await userEvent.selectOptions(within(dlg).getByLabelText('Reason *'), 'DAMAGED')
+    await choose(within(dlg).getByLabelText('Reason *'), 'DAMAGED')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Confirm return' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]).toMatchObject({ path: '/sales/s1/returns', body: { reasonCode: 'DAMAGED', reason: 'Damaged', settlement: { mode: 'ADJUST' }, items: [{ productId: 'p1', batchAllocations: [{ batchId: 'bA', quantity: 8, condition: 'RESTOCK' }] }] } })
@@ -511,8 +514,7 @@ describe('Sales list and detail', () => {
     }, { admin: true, heading: 'Sales' })
     const dlg = await screen.findByRole('dialog', { name: '0007' })
     await userEvent.click(await within(dlg).findByRole('button', { name: 'Reassign' }))
-    await within(dlg).findByRole('option', { name: 'Other Booker' })
-    await userEvent.selectOptions(within(dlg).getByLabelText('New Order Booker'), 'u2')
+    await choose(within(dlg).getByLabelText('New Order Booker'), 'u2')
     await userEvent.type(within(dlg).getByLabelText('Reason (optional)'), 'covering')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Reassign' }))
     await waitFor(() => expect(calls).toHaveLength(1))

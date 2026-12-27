@@ -15,6 +15,7 @@ import { moneyAmount, priceAmount, wholeAmount } from '@/lib/money'
 import { FullReturnConfirm, ReturnRowsPanel, ReturnsSection, ReturnSummaryPanel, type ReturnListItem } from '../returns/ReturnParts'
 import { useReturnMode } from '../returns/return-mode'
 import { outstandingOf, paymentProblem, type Purchase, type PurchasePayment } from './api'
+import { Select } from '@/components/ui/Select'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const METHODS: { value: PaymentMethod; label: string }[] = [{ value: 'CASH', label: 'Cash' }, { value: 'CARD', label: 'Card' }, { value: 'BANK_TRANSFER', label: 'Bank transfer' }]
@@ -220,9 +221,9 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
                   {amount > outstanding + 0.5 && <p role="alert" className="text-xs text-red-600 dark:text-red-400">Amount cannot exceed the outstanding {wholeAmount(outstanding)}.</p>}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <label className="block text-xs">Payment method *
-                      <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+                      <Select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
                         {METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-                      </select>
+                      </Select>
                     </label>
                     <label className="block text-xs">Date<input className={inputCls} type="date" max={today()} value={day} onChange={(e) => setDay(e.target.value)} /></label>
                     <label className="block text-xs">Reference # (optional)<input className={inputCls} value={reference} onChange={(e) => setReference(e.target.value)} /></label>

@@ -22,6 +22,7 @@ import { PAYMENT_METHODS, type PaymentMethod, type Sale } from '../sales/api'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
 import type { Vendor } from '../vendors/VendorsPage'
 import { advanceLabel, descriptionOf, inDateRange, paymentAccountId, totalsOf, type Account, type OpenInvoice, type PartyType, type Payment } from './payments-api'
+import { Select } from '@/components/ui/Select'
 
 const money = wholeAmount
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -256,15 +257,15 @@ function RecordPayment({ partyType, defaultBranchId, onClose }: { partyType: Par
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Branch
           {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : (
-            <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => { setPicked(e.target.value); setPartyId(''); setSel({}) }}>
+            <Select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => { setPicked(e.target.value); setPartyId(''); setSel({}) }}>
               {bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}
-            </select>
+            </Select>
           )}
         </label>
         <div className="text-sm">{isReceipt ? 'Customer' : 'Vendor'}<SearchSelect label={isReceipt ? 'Customer' : 'Vendor'} value={partyId} options={partyOptions} onChange={(v) => { setPartyId(v); setSel({}) }} placeholder={branchId ? `Select a ${isReceipt ? 'customer' : 'vendor'}` : 'Select a branch first'} disabled={!branchId} /></div>
         <label className="block text-sm">Amount<input className={inputCls} type="number" inputMode="decimal" min="0" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="block text-sm">Method
-          <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>{PAYMENT_METHODS.filter((m) => m.value !== 'CREDIT').map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</select>
+          <Select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>{PAYMENT_METHODS.filter((m) => m.value !== 'CREDIT').map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}</Select>
         </label>
         <label className="block text-sm">Date<input className={inputCls} type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} /></label>
         <label className="block text-sm">Description / notes<input className={inputCls} placeholder={isAdvance ? adv : 'Optional'} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>

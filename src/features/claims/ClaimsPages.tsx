@@ -17,6 +17,7 @@ import { performWrite } from '@/offline/write'
 import { openPdf } from '../sales/openPdf'
 import { useBranchScope } from '../shared/branch'
 import { CLAIM_TEXT, claimCellLabel, claimsBase, claimToast, isPickable, PRESETS, reportQuery, selectedRows, type ClaimCreated, type ClaimDetail, type ClaimFilters, type ClaimKind, type ClaimReport, type ClaimStatus, type ClaimSummary } from './claims-api'
+import { Select } from '@/components/ui/Select'
 
 const ALL = '__all__'
 const money = (n?: number) => (n === undefined ? '—' : moneyAmount(n))
@@ -118,8 +119,8 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
       <div className="grid grid-cols-2 gap-2">
         <input className={inputCls} type="date" aria-label="From date" value={from} max={to} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value) }} />
         <input className={inputCls} type="date" aria-label="To date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
-        <select className={inputCls} aria-label="Manufacturer" value={manufacturerId || ALL} onChange={(e) => { setManufacturerId(e.target.value === ALL ? '' : e.target.value); setProductId('') }}><option value={ALL}>All manufacturers</option>{(filters.data?.manufacturers ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
-        <select className={inputCls} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as ClaimStatus)}><option value="unclaimed">Unclaimed</option><option value="claimed">Claimed</option><option value="all">All</option></select>
+        <Select className={inputCls} aria-label="Manufacturer" value={manufacturerId || ALL} onChange={(e) => { setManufacturerId(e.target.value === ALL ? '' : e.target.value); setProductId('') }}><option value={ALL}>All manufacturers</option>{(filters.data?.manufacturers ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select>
+        <Select className={inputCls} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as ClaimStatus)}><option value="unclaimed">Unclaimed</option><option value="claimed">Claimed</option><option value="all">All</option></Select>
         <div className="col-span-2"><SearchSelect label="Product" value={productId || ALL} options={[{ value: ALL, label: 'All products' }, ...products.map((p) => ({ value: p.id, label: p.packing ? `${p.name} · ${p.packing}` : p.name }))]} onChange={(v) => setProductId(v === ALL ? '' : v)} placeholder="All products" /></div>
         <button className={`${btn} col-span-2`} disabled={!filtered} onClick={() => { setFrom(def.from); setTo(def.to); setManufacturerId(''); setProductId(''); setStatus('unclaimed') }}>Clear filters</button>
       </div>

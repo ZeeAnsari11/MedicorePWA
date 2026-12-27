@@ -8,6 +8,7 @@ import { formatBytes, useStorageInfo } from '@/db/storage'
 import { useTheme, type ThemePref } from '@/hooks/useTheme'
 import { useSyncStatus } from '@/stores/sync-status'
 import { checkApiHealth, type ApiHealth } from '@/lib/api-health'
+import { Select } from '@/components/ui/Select'
 
 const themes: ThemePref[] = ['system', 'light', 'dark']
 const card = 'rounded-lg border border-neutral-300 p-3 text-sm dark:border-neutral-700'
@@ -48,7 +49,7 @@ export default function MorePage() {
           {admin && activeBranches.length > 1 && (
             <label className="mt-3 block text-sm">
               Branch
-              <select
+              <Select
                 className="mt-1 min-h-11 w-full rounded-lg border border-neutral-300 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-950"
                 value={record.selectedBranch ?? 'all'}
                 onChange={(e) => authStore.setBranch(e.target.value)}
@@ -59,7 +60,7 @@ export default function MorePage() {
                     {b.name} ({b.code})
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           <div className="mt-3 flex gap-2">

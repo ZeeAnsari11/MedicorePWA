@@ -10,12 +10,14 @@ import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import { uuidv7 } from '@/sync/ids'
 import { useBranchChoice } from '../shared/branch'
+import { CustomerPicker } from '../sales/CustomerPicker'
 import { FormDialog } from '../shared/FormDialog'
 import {
   createProductBody, updateProductBody, validateProduct,
   type CategoryRow, type ManufacturerRow, type ProductRow, type ProductValues,
 } from './api'
 import { VendorPricing } from './VendorPricing'
+import { Select } from '@/components/ui/Select'
 
 type Vendor = { id: string; company: string; branchId?: string; isActive?: boolean }
 type Quick = 'manufacturer' | 'vendor' | 'category' | null
@@ -50,7 +52,7 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
   const setPrice = (k: 'cp' | 'tp' | 'rp', val: string) => {
     const next = { ...v, [k]: val }
     setV(next)
-    const e = validateProduct(next, { creating, needVendor: showVendor, priceLocked })
+    const e = validateProduct(next, { creating, needVendor: showVendor, priceLocked: priceLocked || creating })
     setErrors((old) => {
       const out = { ...old }
       for (const f of ['cp', 'tp', 'rp'] as const) {
@@ -66,7 +68,7 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
   const vend = useMemo(() => (v.branchId ? (vendors.data ?? []).filter((x) => x.isActive !== false && x.branchId === v.branchId) : []), [vendors.data, v.branchId])
 
   const save = async () => {
-    const errs = validateProduct(v, { creating, needVendor: showVendor, priceLocked })
+    const errs = validateProduct(v, { creating, needVendor: showVendor, priceLocked: priceLocked || creating })
     setErrors(errs)
     if (Object.keys(errs).length) return
     setBusy(true)
@@ -112,55 +114,47 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
         {draft.resumed && <DraftNotice what="product" onDiscard={() => { draft.clear(); setV(blank); setErrors({}) }} />}
         {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
         <label className="block text-sm">Branch
-          <select className={inputCls} value={v.branchId} disabled={!creating || !bc.canChoose} onChange={(e) => setV((p) => ({ ...p, branchId: e.target.value, manufacturerId: '', vendorId: '' }))}>
+          <Select className={inputCls} value={v.branchId} disabled={!creating || !bc.canChoose} onChange={(e) => setV((p) => ({ ...p, branchId: e.target.value, manufacturerId: '', vendorId: '' }))}>
             <option value="">Select branch</option>
             {(creating ? bc.active : (record?.branches ?? [])).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
+          </Select>
         </label>
         {err('branchId')}
         {text('name', 'Name', { placeholder: 'e.g., Panadol 500mg' })}
         {text('genericName', 'Generic name', { placeholder: 'e.g., Paracetamol' })}
-        <label className="block text-sm">Manufacturer
-          <select className={inputCls} value={v.manufacturerId} onChange={(e) => set('manufacturerId', e.target.value)}>
-            <option value="">{v.branchId ? 'Select manufacturer' : 'Select a branch first'}</option>
-            {mfrs.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            {v.manufacturerId && !mfrs.some((m) => m.id === v.manufacturerId) && <option value={v.manufacturerId}>{product?.manufacturer?.name ?? v.manufacturerId}</option>}
-          </select>
-        </label>
+        <div className="block text-sm"><span className="mb-1 block">Manufacturer{' '}<span className="text-red-600">*</span></span>
+          <CustomerPicker label="Manufacturer" value={v.manufacturerId} emptyLabel={v.branchId ? 'Select manufacturer' : 'Select a branch first'} disabled={!v.branchId}
+            options={[...mfrs.map((m) => ({ value: m.id, label: m.name })), ...(v.manufacturerId && !mfrs.some((m) => m.id === v.manufacturerId) ? [{ value: v.manufacturerId, label: product?.manufacturer?.name ?? v.manufacturerId }] : [])]}
+            onChange={(id) => set('manufacturerId', id)} createLabel="Create new manufacturer" onCreate={can(record, 'manufacturers:create') && v.branchId ? () => setQuick('manufacturer') : undefined} />
+        </div>
         {err('manufacturerId')}
-        {can(record, 'manufacturers:create') && v.branchId && <button className={btn} onClick={() => setQuick('manufacturer')}>+ New manufacturer</button>}
         {showVendor && (
           <>
-            <label className="block text-sm">Vendor
-              <select className={inputCls} value={v.vendorId} onChange={(e) => set('vendorId', e.target.value)}>
-                <option value="">{v.branchId ? 'Select vendor' : 'Select a branch first'}</option>
-                {vend.map((x) => <option key={x.id} value={x.id}>{x.company}</option>)}
-              </select>
-            </label>
+            <div className="block text-sm"><span className="mb-1 block">Vendor</span>
+              <CustomerPicker label="Vendor" value={v.vendorId} emptyLabel={v.branchId ? 'Select vendor' : 'Select a branch first'} disabled={!v.branchId}
+                options={vend.map((x) => ({ value: x.id, label: x.company }))} onChange={(id) => set('vendorId', id)} createLabel="Create new vendor" onCreate={v.branchId ? () => setQuick('vendor') : undefined} />
+            </div>
             <span className="block text-xs text-neutral-500">Needed to purchase this product from the vendor.</span>
             {err('vendorId')}
-            {v.branchId && <button className={btn} onClick={() => setQuick('vendor')}>+ New vendor</button>}
           </>
         )}
-        <label className="block text-sm">Category
-          <select className={inputCls} value={v.categoryId} onChange={(e) => set('categoryId', e.target.value)}>
-            <option value="">None</option>
-            {(categories.data ?? []).filter((c) => c.isActive !== false).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </label>
-        {can(record, 'products:create') && <button className={btn} onClick={() => setQuick('category')}>+ New category</button>}
+        <div className="block text-sm"><span className="mb-1 block">Category</span>
+          <CustomerPicker label="Category" value={v.categoryId} emptyLabel="None"
+            options={[{ value: '', label: 'None' }, ...(categories.data ?? []).filter((c) => c.isActive !== false).map((c) => ({ value: c.id, label: c.name }))]}
+            onChange={(id) => set('categoryId', id)} createLabel="Create new category" onCreate={can(record, 'products:create') ? () => setQuick('category') : undefined} />
+        </div>
         {text('barcode', 'Barcode', { placeholder: 'Optional' })}
         {text('unit', 'Unit', { placeholder: 'e.g., tablet' })}
         {text('packing', 'Packing', { placeholder: "12's" })}
         <label className="block text-sm">Description (optional)
           <input className={inputCls} maxLength={500} placeholder="Shown on sale invoices" value={v.description} onChange={(e) => set('description', e.target.value)} />
         </label>
-        {priceLocked && <p className="text-xs text-neutral-500">Prices are fixed; changing them needs the "edit prices" permission.</p>}
-        <div className="grid grid-cols-3 gap-2">
+        {!creating && priceLocked && <p className="text-xs text-neutral-500">Prices are fixed; changing them needs the "edit prices" permission.</p>}
+        {!creating && <div className="grid grid-cols-3 gap-2">
           {text('cp', 'CP', { type: 'number', step: '0.01', disabled: priceLocked, placeholder: '0.00' })}
           {text('tp', 'TP', { type: 'number', step: '0.01', disabled: priceLocked, placeholder: '0.00' })}
           {text('rp', 'RP', { type: 'number', step: '0.01', disabled: priceLocked, placeholder: 'Optional' })}
-        </div>
+        </div>}
         {text('minStockLevel', 'Min stock level', { type: 'number', placeholder: 'Optional' })}
         {failure && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{failure}</p>}
         {product && <VendorPricing productId={product.id} />}
@@ -169,16 +163,30 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
       {quick && (
         <FormDialog
           title={quick === 'manufacturer' ? 'Create Manufacturer' : quick === 'vendor' ? 'Create Vendor' : 'Create Category'}
-          fields={[{ name: 'name', label: quick === 'vendor' ? 'Company' : 'Name', required: 'Name is required', validate: (x) => (quick !== 'category' && x.trim().length < 2 ? 'Too short' : undefined) }]}
-          initial={{ name: '' }}
+          fields={quick === 'manufacturer' ? [
+            { name: 'name', label: 'Name', placeholder: 'e.g., GSK', required: 'Name is required', validate: (x) => (x.trim().length < 2 ? 'Too short' : undefined) },
+            { name: 'branchId', label: 'Branch', type: 'select', required: 'Branch is required', disabled: !bc.canChoose, options: bc.active.map((b) => ({ value: b.id, label: b.isMain ? `${b.name} (Main)` : b.name })) },
+            { name: 'country', label: 'Country', placeholder: 'Optional' },
+            { name: 'contactPhone', label: 'Contact phone', type: 'tel', placeholder: 'Optional' },
+            { name: 'website', label: 'Website', placeholder: 'Optional' },
+          ] : quick === 'vendor' ? [
+            { name: 'company', label: 'Company', placeholder: 'e.g., City Pharma Distributors', required: 'Company is required', validate: (x) => (x.trim().length < 2 ? 'Too short' : undefined) },
+            { name: 'branchId', label: 'Branch', type: 'select', required: 'Branch is required', disabled: !bc.canChoose, options: bc.active.map((b) => ({ value: b.id, label: b.isMain ? `${b.name} (Main)` : b.name })) },
+            { name: 'distributorType', label: 'Type', placeholder: 'e.g., Distributor, Wholesaler' },
+            { name: 'contactName', label: 'Contact name', placeholder: 'Optional' },
+            { name: 'contactPhone', label: 'Contact phone', type: 'tel', placeholder: 'Optional' },
+            { name: 'address', label: 'Address', placeholder: 'Optional' },
+          ] : [{ name: 'name', label: 'Name', required: 'Name is required' }]}
+          initial={{ name: '', company: '', branchId: v.branchId, country: '', contactPhone: '', website: '', distributorType: '', contactName: '', address: '' }}
+          altSubmit={quick === 'manufacturer' && can(record, 'vendors:create') ? { label: 'Save as Manufacturer + Vendor', values: { alsoCreateVendor: 'true' } } : undefined}
           onClose={() => setQuick(null)}
           onSubmit={async (f) => {
-            const name = f.name.trim()
+            const opt = (x?: string) => (x?.trim() ? x.trim() : undefined)
             const r = quick === 'manufacturer'
-              ? await performWrite<{ id: string }>({ label: 'Add manufacturer', type: 'manufacturers.post', entity: 'manufacturers', clientId: uuidv7(), request: { method: 'POST', path: '/manufacturers', body: { name, branchId: v.branchId }, idFrom: 'id' } })
+              ? await performWrite<{ id: string }>({ label: 'Add manufacturer', type: 'manufacturers.post', entity: 'manufacturers', clientId: uuidv7(), request: { method: 'POST', path: '/manufacturers', body: { name: f.name.trim(), branchId: f.branchId, country: opt(f.country), contactPhone: opt(f.contactPhone), website: opt(f.website), ...(f.alsoCreateVendor === 'true' ? { alsoCreateVendor: true } : {}) }, idFrom: 'id' } })
               : quick === 'vendor'
-                ? await performWrite<{ id: string }>({ label: 'Add vendor', type: 'vendors.post', entity: 'vendors', clientId: uuidv7(), request: { method: 'POST', path: '/vendors', body: { company: name, branchId: v.branchId }, idFrom: 'id' } })
-                : await performWrite<{ id: string }>({ label: 'Add category', type: 'categories.post', entity: 'categories', clientId: uuidv7(), request: { method: 'POST', path: '/categories', body: { name }, idFrom: 'id' } })
+                ? await performWrite<{ id: string }>({ label: 'Add vendor', type: 'vendors.post', entity: 'vendors', clientId: uuidv7(), request: { method: 'POST', path: '/vendors', body: { company: f.company.trim(), branchId: f.branchId, distributorType: opt(f.distributorType), contactName: opt(f.contactName), contactPhone: opt(f.contactPhone), address: opt(f.address) }, idFrom: 'id' } })
+                : await performWrite<{ id: string }>({ label: 'Add category', type: 'categories.post', entity: 'categories', clientId: uuidv7(), request: { method: 'POST', path: '/categories', body: { name: f.name.trim() }, idFrom: 'id' } })
             invalidateApi()
             // Offline it is picked by its local id; sync swaps in the server id once it is created.
             set(quick === 'manufacturer' ? 'manufacturerId' : quick === 'vendor' ? 'vendorId' : 'categoryId', r.status === 'done' ? r.data.id : r.clientId)

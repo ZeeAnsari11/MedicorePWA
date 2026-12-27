@@ -17,6 +17,7 @@ import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
 import { dateWiseRows, statementReport, FUNDS_LABEL, loanTotals, paymentProblem, type FundsAccount, type Lender } from './loans-api'
+import { Select } from '@/components/ui/Select'
 
 const money = moneyAmount
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -24,7 +25,7 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString()
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error).message)
 
 function Funds({ label, value, onChange }: { label: string; value: FundsAccount; onChange: (v: FundsAccount) => void }) {
-  return <label className="block text-sm">{label}<select className={inputCls} value={value} onChange={(e) => onChange(e.target.value as FundsAccount)}><option value="CASH">Cash</option><option value="BANK">Bank</option></select></label>
+  return <label className="block text-sm">{label}<Select className={inputCls} value={value} onChange={(e) => onChange(e.target.value as FundsAccount)}><option value="CASH">Cash</option><option value="BANK">Bank</option></Select></label>
 }
 
 export function LoansPage() {
@@ -130,7 +131,7 @@ function NewLoan({ defaultBranchId, onClose }: { defaultBranchId: string | null;
       {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Branch
-          {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => { setPicked(e.target.value); setLender('') }}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</select>}
+          {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : <Select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => { setPicked(e.target.value); setLender('') }}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</Select>}
         </label>
         <div className="text-sm">Lender
           <SearchSelect label="Lender" value={lender} options={branchLenders.map((l) => ({ value: l.name, label: l.name }))} onChange={setLender} disabled={!branchId} placeholder={branchLenders.length ? 'Select lender' : 'Add one with "New lender"'} />

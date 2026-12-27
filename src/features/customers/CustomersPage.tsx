@@ -26,6 +26,7 @@ import {
   changedFields, validateCustomer,
   type BranchRow, type CityRow, type CustomerCreateBody, type CustomerForm, type CustomerRow, type TerritoryRow,
 } from './api'
+import { Select } from '@/components/ui/Select'
 
 type Pending = { kind: 'create' | 'update' | 'delete'; opId: string; status: OutboxOp['status']; error?: string }
 type Item = { row: CustomerRow; pending?: Pending }
@@ -346,67 +347,62 @@ export function CustomerFormDialog({ editing, onClose, onSaved, branchId }: { ed
 
   const err = (k: string) => errors[k] && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{errors[k]}</span>
   return (
-    <Modal
-      title={creating ? 'Add customer' : 'Edit customer'}
-      onClose={onClose}
-      footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void save()}>Save</button></>}
-    >
-      {draft.resumed && <DraftNotice what="customer" onDiscard={() => { draft.clear(); setV(blank()) }} />}
-      {creating && (
-        <label className="block text-sm">Branch
-          <select className={inputCls} value={v.branchId} disabled={!admin} onChange={(e) => setV((p) => ({ ...p, branchId: e.target.value, city: '', territory: '' }))}>
-            <option value="">Select branch</option>
-            {(admin ? activeBranches : activeBranches.filter((b) => b.id === record?.branchId)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-          {err('branchId')}
+    <>
+      <Modal
+        title={creating ? 'Add customer' : 'Edit customer'}
+        onClose={onClose}
+        footer={<><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={() => void save()}>Save</button></>}
+      >
+        {draft.resumed && <DraftNotice what="customer" onDiscard={() => { draft.clear(); setV(blank()) }} />}
+        {creating && (
+          <label className="block text-sm">Branch
+            <Select className={inputCls} value={v.branchId} disabled={!admin} onChange={(e) => setV((p) => ({ ...p, branchId: e.target.value, city: '', territory: '' }))}>
+              <option value="">Select branch</option>
+              {(admin ? activeBranches : activeBranches.filter((b) => b.id === record?.branchId)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </Select>
+            {err('branchId')}
+          </label>
+        )}
+        <div><label className="block text-sm">Name<input className={inputCls} value={v.name} onChange={(e) => set('name', e.target.value)} /></label>{err('name')}</div>
+        <label className="block text-sm">Phone<input className={inputCls} inputMode="tel" value={v.phone ?? ''} onChange={(e) => set('phone', e.target.value)} /></label>
+        <div><label className="block text-sm">Address<input className={inputCls} value={v.address} onChange={(e) => set('address', e.target.value)} /></label>{err('address')}</div>
+        <label className="block text-sm">Code<input className={inputCls} placeholder="Optional" value={v.code ?? ''} onChange={(e) => set('code', e.target.value)} /></label>
+        <label className="block text-sm">NTN<input className={inputCls} placeholder="Optional" value={v.ntn ?? ''} onChange={(e) => set('ntn', e.target.value)} /></label>
+        <label className="block text-sm">License #<input className={inputCls} placeholder="Optional" maxLength={60} value={v.licenseNumber ?? ''} onChange={(e) => set('licenseNumber', e.target.value)} /></label>
+        <label className="block text-sm">License Exp<input className={inputCls} type="date" value={v.licenseExpiry ?? ''} onChange={(e) => set('licenseExpiry', e.target.value)} /></label>
+        <label className="block text-sm">City
+          <Select className={inputCls} value={v.city} searchLabel="Search cities..." footer={canAddPlace && v.branchId ? { label: 'Create new city', onClick: () => { setNewName(''); setNewPlace('city') } } : undefined} onChange={(e) => setV((p) => ({ ...p, city: e.target.value, territory: '' }))}>
+            <option value="">Select city</option>
+            {v.city && !cityRow && !pendingPlaces.cities.includes(v.city) && <option value={v.city}>{v.city}</option>}
+            {branchCities.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
+            {pendingPlaces.cities.map((c) => <option key={`p-${c}`} value={c}>{c} (not synced yet)</option>)}
+          </Select>
+          {err('city')}
         </label>
+        <label className="block text-sm">Territory
+          <Select className={inputCls} value={v.territory} disabled={!v.city} searchLabel="Search territories..." footer={canAddPlace && v.branchId && v.city ? { label: 'Create new territory', onClick: () => { setNewName(''); setNewPlace('territory') } } : undefined} onChange={(e) => set('territory', e.target.value)}>
+            <option value="">{v.city ? 'Select territory' : 'Select a city first'}</option>
+            {v.territory && !cityTerritories.some((t) => t.name === v.territory) && !pendingPlaces.territories.includes(v.territory) && <option value={v.territory}>{v.territory}</option>}
+            {cityTerritories.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
+            {pendingPlaces.territories.map((t) => <option key={`p-${t}`} value={t}>{t} (not synced yet)</option>)}
+          </Select>
+          {err('territory')}
+        </label>
+        {!online && canAddPlace && <p className="text-xs text-neutral-500">Offline: a new city or territory is saved with the customer and added to the lists when it syncs</p>}
+        {/* Not asked for when a customer is created (a new customer is retail); an existing customer can still be marked a dealer. */}
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showOnInvoice} onChange={(e) => set('showOutstandingOnInvoice', e.target.checked)} /> Show outstanding balance on invoice</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showRemarks} onChange={(e) => set('showRemarksOnInvoice', e.target.checked)} /> Show remarks, notes and stamp on invoice</label>
+        {failure && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{failure}</p>}
+      </Modal>
+      {newPlace && (
+        <Modal title={newPlace === 'city' ? 'Create City' : 'Create Territory'} onClose={() => setNewPlace(null)}
+          footer={<><button className={btn} onClick={() => setNewPlace(null)}>Cancel</button><button className={btnPrimary} disabled={!newName.trim()} onClick={() => void addPlace()}>Create</button></>}>
+          <label className="block text-sm">{newPlace === 'city' ? 'City' : 'Territory'}
+            <input autoFocus className={inputCls} aria-label={`New ${newPlace} name`} placeholder={newPlace === 'city' ? 'e.g., Kasur' : 'e.g., Main Bazar'} value={newName} onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && newName.trim()) void addPlace() }} />
+          </label>
+        </Modal>
       )}
-      <div><label className="block text-sm">Name<input className={inputCls} value={v.name} onChange={(e) => set('name', e.target.value)} /></label>{err('name')}</div>
-      <label className="block text-sm">Phone<input className={inputCls} inputMode="tel" value={v.phone ?? ''} onChange={(e) => set('phone', e.target.value)} /></label>
-      <div><label className="block text-sm">Address<input className={inputCls} value={v.address} onChange={(e) => set('address', e.target.value)} /></label>{err('address')}</div>
-      <label className="block text-sm">Code<input className={inputCls} placeholder="Optional" value={v.code ?? ''} onChange={(e) => set('code', e.target.value)} /></label>
-      <label className="block text-sm">NTN<input className={inputCls} placeholder="Optional" value={v.ntn ?? ''} onChange={(e) => set('ntn', e.target.value)} /></label>
-      <label className="block text-sm">License #<input className={inputCls} placeholder="Optional" maxLength={60} value={v.licenseNumber ?? ''} onChange={(e) => set('licenseNumber', e.target.value)} /></label>
-      <label className="block text-sm">License Exp<input className={inputCls} type="date" value={v.licenseExpiry ?? ''} onChange={(e) => set('licenseExpiry', e.target.value)} /></label>
-      <label className="block text-sm">City
-        <select className={inputCls} value={v.city} onChange={(e) => setV((p) => ({ ...p, city: e.target.value, territory: '' }))}>
-          <option value="">Select city</option>
-          {v.city && !cityRow && !pendingPlaces.cities.includes(v.city) && <option value={v.city}>{v.city}</option>}
-          {branchCities.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-          {pendingPlaces.cities.map((c) => <option key={`p-${c}`} value={c}>{c} (not synced yet)</option>)}
-        </select>
-        {err('city')}
-      </label>
-      <label className="block text-sm">Territory
-        <select className={inputCls} value={v.territory} disabled={!v.city} onChange={(e) => set('territory', e.target.value)}>
-          <option value="">{v.city ? 'Select territory' : 'Select a city first'}</option>
-          {v.territory && !cityTerritories.some((t) => t.name === v.territory) && !pendingPlaces.territories.includes(v.territory) && <option value={v.territory}>{v.territory}</option>}
-          {cityTerritories.map((t) => <option key={t.id} value={t.name}>{t.name}</option>)}
-          {pendingPlaces.territories.map((t) => <option key={`p-${t}`} value={t}>{t} (not synced yet)</option>)}
-        </select>
-        {err('territory')}
-      </label>
-      {canAddPlace && v.branchId && (
-        <div className="space-y-2">
-          {newPlace ? (
-            <div className="flex gap-2">
-              <input className={inputCls} aria-label={`New ${newPlace} name`} value={newName} onChange={(e) => setNewName(e.target.value)} />
-              <button className={btnPrimary} disabled={!newName.trim()} onClick={() => void addPlace()}>Add</button>
-              <button className={btn} onClick={() => setNewPlace(null)}>Cancel</button>
-            </div>
-          ) : (
-            <div className="flex gap-2">
-              <button className={btn} onClick={() => setNewPlace('city')}>+ New city</button>
-              {v.city && <button className={btn} onClick={() => setNewPlace('territory')}>+ New territory</button>}
-              {!online && <span className="self-center text-xs text-neutral-500">Offline: a new city or territory is saved with the customer and added to the lists when it syncs</span>}
-            </div>
-          )}
-        </div>
-      )}
-      {/* Not asked for when a customer is created (a new customer is retail); an existing customer can still be marked a dealer. */}
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showOnInvoice} onChange={(e) => set('showOutstandingOnInvoice', e.target.checked)} /> Show outstanding balance on invoice</label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showRemarks} onChange={(e) => set('showRemarksOnInvoice', e.target.checked)} /> Show remarks, notes and stamp on invoice</label>
-      {failure && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{failure}</p>}
-    </Modal>
+    </>
   )
 }

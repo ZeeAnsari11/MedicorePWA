@@ -19,6 +19,7 @@ import { performWrite } from '@/offline/write'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
 import { receiptBody, visibleReceipts, type JournalEntry, type ReceiptKind } from './journal-api'
 import type { Account } from './payments-api'
+import { Select } from '@/components/ui/Select'
 
 const money = moneyAmount
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -63,7 +64,7 @@ export function GeneralReceiptsPage() {
         <input className={`${inputCls} col-span-2`} type="search" aria-label="Search entries" placeholder="Search entries..." value={search} onChange={(e) => setSearch(e.target.value)} />
         <input className={inputCls} type="date" aria-label="From date" value={range.from} max={range.to || undefined} onChange={(e) => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? e.target.value : range.to })} />
         <input className={inputCls} type="date" aria-label="To date" value={range.to} min={range.from || undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />
-        <select className={`${inputCls} col-span-2`} aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value as ReceiptKind)}><option value="ALL">All types</option><option value="CREDIT">Credit (Cash In)</option><option value="DEBIT">Debit (Cash Out)</option></select>
+        <Select className={`${inputCls} col-span-2`} aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value as ReceiptKind)}><option value="ALL">All types</option><option value="CREDIT">Credit (Cash In)</option><option value="DEBIT">Debit (Cash Out)</option></Select>
       </div>
       </FilterPanel>
       <DataNotice fromCache={q.fromCache} cachedAt={q.cachedAt} />
@@ -151,10 +152,10 @@ function NewReceipt({ cashId, accounts, defaultBranchId, onClose }: { cashId: st
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <label className="block text-sm">Branch
-        {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => setPicked(e.target.value)}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</select>}
+        {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : <Select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => setPicked(e.target.value)}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</Select>}
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="block text-sm">Type<select className={inputCls} value={direction} onChange={(e) => setDirection(e.target.value as 'CREDIT' | 'DEBIT')}><option value="CREDIT">Credit (Cash In)</option><option value="DEBIT">Debit (Cash Out)</option></select></label>
+        <label className="block text-sm">Type<Select className={inputCls} value={direction} onChange={(e) => setDirection(e.target.value as 'CREDIT' | 'DEBIT')}><option value="CREDIT">Credit (Cash In)</option><option value="DEBIT">Debit (Cash Out)</option></Select></label>
         <label className="block text-sm">Date<input className={inputCls} type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} /></label>
         <label className="block text-sm">Amount<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       </div>

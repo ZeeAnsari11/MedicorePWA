@@ -11,6 +11,7 @@ import { performWrite } from '@/offline/write'
 import { CompanyLogoCard } from './CompanyLogoCard'
 import { InvoiceRemarksCard } from './InvoiceRemarksCard'
 import { configBranchId, cpSettings, daysValid, expirySettings, percentValid, type ConfigBranch, type InvoiceBalanceConfig } from './config-api'
+import { Select } from '@/components/ui/Select'
 
 function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return <input type="checkbox" role="switch" className="mt-1 size-6 shrink-0" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
@@ -50,7 +51,7 @@ export function ConfigurationsPage() {
     <section className="space-y-4 lg:max-w-2xl">
       <div><h1 className="text-xl font-semibold">Configurations</h1><p className="text-sm text-neutral-500">Business-wide settings.</p></div>
       {admin && list.length > 1 && (
-        <select className={`${inputCls} max-w-xs`} aria-label="Branch" value={branchId ?? ''} onChange={(e) => setPicked(e.target.value)}>{list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        <Select className={`${inputCls} max-w-xs`} aria-label="Branch" value={branchId ?? ''} onChange={(e) => setPicked(e.target.value)}>{list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
       )}
       <DataNotice fromCache={balance.fromCache || branches.fromCache} cachedAt={balance.cachedAt ?? branches.cachedAt} />
       {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
@@ -73,11 +74,11 @@ export function ConfigurationsPage() {
           <p className="text-[15px] font-semibold">Sale rate</p>
           <p className="text-neutral-500">Highest TP Sale: every unit of a product sells at the highest TP among its batches still in stock. Batch Wise TP Sale: each batch sells at its own TP, with its own CP and DP, one sale line per batch. Applies to the selected branch.</p>
         </div>
-        <select className={`${inputCls} max-w-xs`} aria-label="Sale rate" value={branch?.saleRateMode ?? 'HIGHEST_TP'} disabled={off}
+        <Select className={`${inputCls} max-w-xs`} aria-label="Sale rate" value={branch?.saleRateMode ?? 'HIGHEST_TP'} disabled={off}
           onChange={(e) => void save('sale-rate', 'Sale rate', `/branches/${branchId}/sale-rate`, { mode: e.target.value }, 'Saved')}>
           <option value="HIGHEST_TP">Highest TP Sale</option>
           <option value="BATCH_WISE">Batch Wise TP Sale</option>
-        </select>
+        </Select>
       </div>
 
       <div className={`${cardCls} space-y-3`}>
@@ -85,11 +86,11 @@ export function ConfigurationsPage() {
           <p className="text-[15px] font-semibold">Vendor payment mode</p>
           <p className="text-neutral-500">Invoice-wise: a vendor payment is applied only to the bills you choose. Lump sum: a payment with no bills chosen is applied to the vendor's open bills, oldest first (e.g. 3,000 settles bills of 500, 1,000 and 1,500); anything over stays as an advance. The vendor ledger shows it as one payment naming each bill it settled. You can switch at any time; payments already made are not changed.</p>
         </div>
-        <select className={`${inputCls} max-w-xs`} aria-label="Vendor payment mode" value={branch?.vendorPaymentMode ?? 'INVOICE_WISE'} disabled={off}
+        <Select className={`${inputCls} max-w-xs`} aria-label="Vendor payment mode" value={branch?.vendorPaymentMode ?? 'INVOICE_WISE'} disabled={off}
           onChange={(e) => void save('payment-mode', 'Vendor payment mode', `/branches/${branchId}/payment-mode`, { mode: e.target.value }, 'Saved')}>
           <option value="INVOICE_WISE">Invoice-wise</option>
           <option value="LUMP_SUM">Lump sum</option>
-        </select>
+        </Select>
       </div>
 
       <div className={`${cardCls} space-y-3`}>

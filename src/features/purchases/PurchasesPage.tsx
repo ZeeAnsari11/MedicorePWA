@@ -15,6 +15,7 @@ import { useApiQuery, usePrefetchNextPage } from '@/offline/query'
 import type { Vendor } from '../vendors/VendorsPage'
 import { balanceOf, type PaginatedPurchases, type Purchase } from './api'
 import { PurchaseDetailDialog } from './PurchaseDetailDialog'
+import { Select } from '@/components/ui/Select'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
 const NO_FILTERS = { vendorId: '', paymentStatus: '', returnStatus: '', status: '', dateFrom: '', dateTo: '', search: '' }
@@ -77,15 +78,15 @@ export default function PurchasesPage() {
       <input className={inputCls} type="search" aria-label="Search purchases" placeholder="Search PO or vendor invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <SearchSelect label="Vendor filter" value={f.vendorId} options={vendorOptions} onChange={(v) => set({ vendorId: v })} emptyLabel="All vendors" />
-        <select className={inputCls} aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
+        <Select className={inputCls} aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
           <option value="">All payments</option><option value="PAID">PAID</option><option value="PARTIAL">PARTIAL</option><option value="UNPAID">UNPAID</option>
-        </select>
-        <select className={inputCls} aria-label="Return status" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
+        </Select>
+        <Select className={inputCls} aria-label="Return status" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
           <option value="">All returns</option><option value="ANY">Any return (partial or full)</option><option value="PARTIAL">Partially returned</option><option value="FULL">Fully returned</option>
-        </select>
-        <select className={inputCls} aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+        </Select>
+        <Select className={inputCls} aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
           <option value="">All statuses</option><option value="DRAFT">DRAFT</option><option value="RECEIVED">RECEIVED</option><option value="CANCELLED">CANCELLED</option>
-        </select>
+        </Select>
         <div className="flex gap-2">
           <input className={inputCls} type="date" aria-label="From date" value={f.dateFrom} max={f.dateTo || undefined} onChange={(e) => set({ dateFrom: e.target.value, dateTo: f.dateTo && e.target.value > f.dateTo ? e.target.value : f.dateTo })} />
           <input className={inputCls} type="date" aria-label="To date" value={f.dateTo} min={f.dateFrom || undefined} onChange={(e) => set({ dateTo: e.target.value })} />
@@ -94,7 +95,7 @@ export default function PurchasesPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button className={btn} disabled={!filtered} onClick={() => { setF(NO_FILTERS); setPage(1) }}>Clear filters</button>
         <label className="flex items-center gap-2 text-sm text-neutral-500">Rows per page
-          <select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+          <Select className={`${inputCls} w-20`} aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1) }}>{PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}</Select>
         </label>
       </div>
       </FilterPanel>

@@ -9,6 +9,7 @@ import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
 import { useOnline } from '@/hooks/useOnline'
 import { openPdf } from '../sales/openPdf'
 import { defaultRange, descriptionParts, documentHref, invoiceHref, PRESETS, type LedgerPage, type LedgerRow, type PartyKind } from './ledger-api'
+import { Select } from '@/components/ui/Select'
 
 export const money = wholeAmount
 
@@ -112,7 +113,7 @@ export function LedgerTable({ variant, partyKind, ledger, closingLabel, sortDir,
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-500">
         <label className="flex items-center gap-2">Rows per page
-          <select className={`${inputCls} w-auto`} aria-label="Rows per page" value={ledger.limit} onChange={(e) => onLimitChange(Number(e.target.value))}>{[25, 50, 100, 200].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+          <Select className={`${inputCls} w-auto`} aria-label="Rows per page" value={ledger.limit} onChange={(e) => onLimitChange(Number(e.target.value))}>{[25, 50, 100, 200].map((n) => <option key={n} value={n}>{n}</option>)}</Select>
         </label>
         <div className="flex items-center gap-2">
           <button className={btn} disabled={ledger.page <= 1} onClick={() => onPageChange(ledger.page - 1)}>Previous</button>

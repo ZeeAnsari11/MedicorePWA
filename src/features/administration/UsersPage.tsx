@@ -13,6 +13,7 @@ import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import { useBranchChoice } from '../shared/branch'
 import { matches, TENANT_ROLE_LABEL, userCreateBody, userProblems, userUpdateBody, type AdminUser, type Role, type TenantRole, type UserValues } from './admin-api'
+import { Select } from '@/components/ui/Select'
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : (e as Error).message)
 
@@ -114,9 +115,9 @@ function UserDialog({ user, onClose, onCreated }: { user?: AdminUser; onClose: (
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!online && <p className="text-xs text-neutral-500">You are offline. This is saved on this device and sent when you are back online.</p>}
       <label className="block text-sm">Branch *
-        <select className={inputCls} aria-label="Branch" value={v.branchId} disabled={mode === 'create' && !!bc.lockedBranchId} onChange={(e) => set('branchId', e.target.value)}>
+        <Select className={inputCls} aria-label="Branch" value={v.branchId} disabled={mode === 'create' && !!bc.lockedBranchId} onChange={(e) => set('branchId', e.target.value)}>
           <option value="">{bc.active.length ? 'Select a branch...' : 'No branches yet: create one first'}</option>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>{err('branchId')}
+        </Select>{err('branchId')}
       </label>
       <label className="block text-sm">Username *<input className={inputCls} autoComplete="off" placeholder="e.g. ali.hamza" disabled={mode === 'edit'} value={v.username} onChange={(e) => set('username', e.target.value)} />{err('username')}</label>
       {mode === 'create' && <label className="block text-sm">Password<input className={inputCls} autoComplete="off" placeholder="Leave blank to generate one" value={v.password} onChange={(e) => set('password', e.target.value)} />{err('password')}<span className="text-xs text-neutral-500">Shown once after saving, to pass on to the user.</span></label>}
@@ -124,11 +125,11 @@ function UserDialog({ user, onClose, onCreated }: { user?: AdminUser; onClose: (
       <label className="block text-sm">Phone<input className={inputCls} placeholder="Optional" inputMode="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} /></label>
       <label className="block text-sm">City *<input className={inputCls} placeholder="City" value={v.city} onChange={(e) => set('city', e.target.value)} />{err('city')}</label>
       <label className="block text-sm">Address *<input className={inputCls} placeholder="Street, area" value={v.address} onChange={(e) => set('address', e.target.value)} />{err('address')}</label>
-      <label className="block text-sm">Tenant Role *<select className={inputCls} value={v.tenantRole} onChange={(e) => { const t = e.target.value as TenantRole; setV((p) => ({ ...p, tenantRole: t, roleId: t === 'TENANT_SUPER_ADMIN' ? null : p.roleId })) }}><option value="TENANT_SUPER_ADMIN">Admin</option><option value="TENANT_USER">User</option></select></label>
+      <label className="block text-sm">Tenant Role *<Select className={inputCls} value={v.tenantRole} onChange={(e) => { const t = e.target.value as TenantRole; setV((p) => ({ ...p, tenantRole: t, roleId: t === 'TENANT_SUPER_ADMIN' ? null : p.roleId })) }}><option value="TENANT_SUPER_ADMIN">Admin</option><option value="TENANT_USER">User</option></Select></label>
       <label className={`block text-sm ${isAdminRole ? 'opacity-50' : ''}`}>User Role {isAdminRole ? '(Not applicable for Admin)' : '(controls which menus this user can see)'}
-        <select className={inputCls} disabled={isAdminRole} value={v.roleId ?? ''} onChange={(e) => set('roleId', e.target.value || null)}>
+        <Select className={inputCls} disabled={isAdminRole} value={v.roleId ?? ''} onChange={(e) => set('roleId', e.target.value || null)}>
           <option value="">{isAdminRole ? 'Admin has access to all menus' : 'None'}</option>{(roles.data ?? []).filter((r) => r.isActive).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-        </select>
+        </Select>
       </label>
       {user && isAdmin(record) && <ResetPassword userId={user.id} username={user.username} online={online} />}
     </Modal>

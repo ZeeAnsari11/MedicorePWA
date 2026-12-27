@@ -14,6 +14,7 @@ import { FullReturnConfirm, ReturnRowsPanel, ReturnsSection, ReturnSummaryPanel,
 import { useReturnMode } from '../returns/return-mode'
 import { netOf, paymentProblem, remainingOf, type OrderBooker, type PaymentMethod, type Sale, type SaleItem, type SalePayment } from './api'
 import { openPdf } from './openPdf'
+import { Select } from '@/components/ui/Select'
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 const today = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}` }
@@ -174,10 +175,10 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
           {admin && reassign && (
             <div className="space-y-2 rounded-lg border border-neutral-300 p-3 dark:border-neutral-700">
               <label className="block text-xs text-neutral-500">New Order Booker
-                <select className={inputCls} aria-label="New Order Booker" value={reassign.bookerId} onChange={(e) => setReassign({ ...reassign, bookerId: e.target.value })}>
+                <Select className={inputCls} aria-label="New Order Booker" value={reassign.bookerId} onChange={(e) => setReassign({ ...reassign, bookerId: e.target.value })}>
                   <option value="">Select Order Booker</option>
                   {(bookers.data ?? []).filter((o) => o.id !== s.orderBookerId).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                </select>
+                </Select>
               </label>
               <label className="block text-xs text-neutral-500">Reason (optional)
                 <input className={inputCls} maxLength={300} value={reassign.reason} onChange={(e) => setReassign({ ...reassign, reason: e.target.value })} />
@@ -290,9 +291,9 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
                   {amount > outstanding + 0.5 && <p role="alert" className="text-xs text-red-600 dark:text-red-400">Amount cannot exceed the outstanding {wholeAmount(outstanding)}.</p>}
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <label className="block text-xs">Payment method *
-                      <select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+                      <Select className={inputCls} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
                         <option value="CASH">Cash</option><option value="CARD">Card</option><option value="BANK_TRANSFER">Bank transfer</option>
-                      </select>
+                      </Select>
                     </label>
                     <label className="block text-xs">Date<input className={inputCls} type="date" max={today()} value={day} onChange={(e) => setDay(e.target.value)} /></label>
                     <label className="block text-xs">Reference # (optional)<input className={inputCls} value={reference} onChange={(e) => setReference(e.target.value)} /></label>

@@ -7,6 +7,7 @@ import { authStore } from '@/auth/auth-store'
 import type { QueuedPayload } from '@/offline/replay-transport'
 import { resetDatabases, resetDevice } from '@/test/db'
 import { signInAs } from '@/test/sign-in'
+import { choose } from '../../test-select'
 
 type Cust = { id: string; name: string; phone?: string; address: string; city: string; territory: string; code?: string; isDealer: boolean; branchId: string; outstandingBalance: number; clientOpId?: string; updatedAt?: string }
 
@@ -53,7 +54,7 @@ async function open(permissions = ALL, srv = fakeServer([ali])) {
 const fill = async (v: Record<string, string>) => {
   for (const [label, value] of Object.entries(v)) {
     const el = screen.getByLabelText(label)
-    if (el.tagName === 'SELECT') await userEvent.selectOptions(el, value)
+    if (el.tagName === 'SELECT' || (el.getAttribute('role') === 'combobox' && el.tagName === 'BUTTON')) await choose(el, value)
     else {
       await userEvent.clear(el)
       await userEvent.type(el, value)
@@ -147,7 +148,6 @@ describe('Customers: same data and rules as the web app', () => {
     }
     await open(ALL, srv)
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    await screen.findByRole('option', { name: 'South' }) // the places load after the dialog opens
     await fill({ Territory: 'South' })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(patches).toHaveLength(1))
@@ -293,12 +293,14 @@ describe('Customers: offline', () => {
     setOnline(false)
     await userEvent.click(screen.getByRole('button', { name: 'New Customer' }))
     await fill({ Name: 'Bilal Store', Address: 'Mall Road' })
-    await userEvent.click(screen.getByRole('button', { name: '+ New city' }))
+    await userEvent.click(screen.getByLabelText('City'))
+    await userEvent.click(await screen.findByRole('button', { name: /Create new city/ }))
     await userEvent.type(screen.getByLabelText('New city name'), 'Pattoki')
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
-    await userEvent.click(screen.getByRole('button', { name: '+ New territory' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await userEvent.click(screen.getByLabelText('Territory'))
+    await userEvent.click(await screen.findByRole('button', { name: /Create new territory/ }))
     await userEvent.type(screen.getByLabelText('New territory name'), 'Main Bazar')
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByText('Bilal Store')
     expect(srv.log).toHaveLength(0)

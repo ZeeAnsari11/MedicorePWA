@@ -19,6 +19,7 @@ import {
   type CashReceiptResult, type CashTransaction, type CashTransactionSummary, type Editing, type LookupInvoice, type LookupPurchase, type OutstandingParty, type PaginatedTransactions, type PaymentResult, type PaymentSummary, type PaymentTransaction,
   type ReceiptKind, type SheetRow,
 } from './api'
+import { Select } from '@/components/ui/Select'
 
 const money = wholeAmount
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB')
@@ -278,10 +279,10 @@ export default function CashReceiptPage() {
         </div>
         {!bc.canChoose && <input className={`${inputCls} w-auto`} aria-label="Branch" readOnly disabled value={bc.active.find((b) => b.id === branchId)?.name ?? (record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} />}
         {bc.canChoose && (
-          <select className={`${inputCls} w-auto`} aria-label="Branch" value={branchId ?? ''} disabled={rows.length > 0} onChange={(e) => { setPicked(e.target.value); resetForm(); setPartyId('') }}>
+          <Select className={`${inputCls} w-auto`} aria-label="Branch" value={branchId ?? ''} disabled={rows.length > 0} onChange={(e) => { setPicked(e.target.value); resetForm(); setPartyId('') }}>
             <option value="">Select branch</option>
             {bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}
-          </select>
+          </Select>
         )}
       </div>
       {needBranch && <p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{text.branchHint}</p>}

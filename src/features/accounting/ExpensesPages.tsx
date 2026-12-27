@@ -21,6 +21,7 @@ import { openPdf } from '../sales/openPdf'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
 import { ALL, expenseLedgerQuery, filterExpenses, PAYMENT_METHOD_LABEL, periods, summarize, type Expense, type ExpenseCategory } from './expenses-api'
 import { paymentAccountId, paymentAccounts, type Account } from './payments-api'
+import { Select } from '@/components/ui/Select'
 
 const money = moneyAmount
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -110,15 +111,15 @@ export function ExpensesPage() {
               <input className={`${inputCls} col-span-2`} type="search" aria-label="Search expenses" placeholder="Search expenses..." value={search} onChange={(e) => setSearch(e.target.value)} />
               <input className={inputCls} type="date" aria-label="From date" value={f.from} max={f.to || undefined} onChange={(e) => setF({ ...f, from: e.target.value, to: f.to && e.target.value > f.to ? e.target.value : f.to })} />
               <input className={inputCls} type="date" aria-label="To date" value={f.to} min={f.from || undefined} onChange={(e) => setF({ ...f, to: e.target.value })} />
-              <select className={inputCls} aria-label="Filter by Exp category" value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value, subCategoryId: ALL })}>
+              <Select className={inputCls} aria-label="Filter by Exp category" value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value, subCategoryId: ALL })}>
                 <option value={ALL}>All Exp categories</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}{severalBranches && c.branchName ? ` · ${c.branchName}` : ''}</option>)}
-              </select>
-              <select className={inputCls} aria-label="Filter by Exp sub category" disabled={subOptions.length === 0} value={f.subCategoryId} onChange={(e) => setF({ ...f, subCategoryId: e.target.value })}>
+              </Select>
+              <Select className={inputCls} aria-label="Filter by Exp sub category" disabled={subOptions.length === 0} value={f.subCategoryId} onChange={(e) => setF({ ...f, subCategoryId: e.target.value })}>
                 <option value={ALL}>All Exp sub categories</option>{subOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-              <select className={inputCls} aria-label="Filter by payment method" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>
+              </Select>
+              <Select className={inputCls} aria-label="Filter by payment method" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}>
                 <option value={ALL}>All methods</option>{Object.entries(PAYMENT_METHOD_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
+              </Select>
               <button className={btn} disabled={!filtersActive} onClick={() => setF({ from: '', to: '', categoryId: ALL, subCategoryId: ALL, method: ALL })}>Clear filters</button>
               <button className={`${btn} col-span-2`} disabled={!online || filtered.length === 0} onClick={() => void sheet()}>Expense Sheet</button>
             </div>
@@ -232,7 +233,7 @@ function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">Branch
           {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : (
-            <select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => { setPicked(e.target.value); setCategoryId(''); setSubCategoryId('') }}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</select>
+            <Select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => { setPicked(e.target.value); setCategoryId(''); setSubCategoryId('') }}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</Select>
           )}
         </label>
         <label className="block text-sm">Date<input className={inputCls} type="date" value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} /></label>
@@ -256,7 +257,7 @@ function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">Paid from *
-          <select className={inputCls} aria-label="Paid from" value={paidFrom} onChange={(e) => setPaidFromPicked(e.target.value)}><option value="">Select account</option>{accts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <Select className={inputCls} aria-label="Paid from" value={paidFrom} onChange={(e) => setPaidFromPicked(e.target.value)}><option value="">Select account</option>{accts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</Select>
         </label>
         <label className="block text-sm">Reference<input className={inputCls} placeholder="Optional (bill or receipt number)" value={reference} onChange={(e) => setReference(e.target.value)} /></label>
       </div>
@@ -393,7 +394,7 @@ export function ExpenseCategoriesPage() {
         )}
 
       {dialog?.type === 'new-main' && (
-        <NameDialog title="New category" label="Category name" submitLabel="Create" description="For example Utility Bills or Salary. It belongs to one branch, and its sub-categories belong to the same branch. Its expenses show as a line on the Profit & Loss." extra={bc.canChoose && <label className="block text-sm">Branch <select className={inputCls} aria-label="Category branch" value={newBranchId} onChange={(e) => setNewBranch(e.target.value)}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</select></label>} onClose={() => setDialog(null)}
+        <NameDialog title="New category" label="Category name" submitLabel="Create" description="For example Utility Bills or Salary. It belongs to one branch, and its sub-categories belong to the same branch. Its expenses show as a line on the Profit & Loss." extra={bc.canChoose && <label className="block text-sm">Branch <Select className={inputCls} aria-label="Category branch" value={newBranchId} onChange={(e) => setNewBranch(e.target.value)}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</Select></label>} onClose={() => setDialog(null)}
           onSubmit={async (name) => { const r = await write(`Add category ${name}`, 'expense-categories.create', { method: 'POST', path: '/accounting/expense-categories', body: { name, branchId: newBranchId } }); if (r.status === 'done') setSelectedId(r.data.id) }} />
       )}
       {dialog?.type === 'rename' && (

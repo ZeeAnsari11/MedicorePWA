@@ -3,6 +3,7 @@ import { btn, btnDanger, inputCls, Modal } from '@/components/ui/Modal'
 import { moneyAmount } from '@/lib/money'
 import { openPdf } from '../sales/openPdf'
 import { CONDITION_LABELS, REASON_LABELS, type Condition, type ReasonCode, type ReturnDocKind, type ReturnMode } from './return-mode'
+import { Select } from '@/components/ui/Select'
 
 /** The line items in return mode: tick lines, edit the return qty, see each line's return amount. */
 export function ReturnRowsPanel({ ret }: { ret: ReturnMode }) {
@@ -34,9 +35,9 @@ export function ReturnRowsPanel({ ret }: { ret: ReturnMode }) {
                   )}
                   {ret.kind === 'sale' && (
                     <label className="block text-xs text-neutral-500">Condition
-                      <select className={inputCls} disabled={!ret.ticked(r)} value={ret.condition[r.key] ?? 'RESTOCK'} onChange={(e) => ret.setCondition(r, e.target.value as Condition)}>
+                      <Select className={inputCls} disabled={!ret.ticked(r)} value={ret.condition[r.key] ?? 'RESTOCK'} onChange={(e) => ret.setCondition(r, e.target.value as Condition)}>
                         {(Object.keys(CONDITION_LABELS) as Condition[]).map((c) => <option key={c} value={c}>{CONDITION_LABELS[c]}</option>)}
-                      </select>
+                      </Select>
                     </label>
                   )}
                   <p className="self-end text-xs text-neutral-500">Return amount <b className="tabular-nums text-neutral-900 dark:text-neutral-100">{ret.ticked(r) ? moneyAmount(ret.amountOf(r)) : '—'}</b></p>
@@ -59,9 +60,9 @@ export function ReturnSummaryPanel({ ret }: { ret: ReturnMode }) {
       {ret.invalid && <p role="alert" className="text-xs text-red-600 dark:text-red-400">Return quantities must be between 1 and what can still be returned.</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block text-sm">Reason *
-          <select className={inputCls} value={ret.reasonCode} onChange={(e) => ret.setReasonCode(e.target.value as ReasonCode)}>
+          <Select className={inputCls} value={ret.reasonCode} onChange={(e) => ret.setReasonCode(e.target.value as ReasonCode)}>
             {(Object.keys(REASON_LABELS) as ReasonCode[]).map((c) => <option key={c} value={c}>{REASON_LABELS[c]}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm">Notes (optional)
           <textarea className={inputCls} rows={1} value={ret.notes} onChange={(e) => ret.setNotes(e.target.value)} />
@@ -71,13 +72,13 @@ export function ReturnSummaryPanel({ ret }: { ret: ReturnMode }) {
         <div className="space-y-1">
           <p className="text-sm">Excess {moneyAmount(s.excess)} over the outstanding balance</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <select className={inputCls} aria-label="Excess settlement" value={ret.mode} onChange={(e) => ret.setMode(e.target.value as 'ADJUST' | 'REFUND')}>
+            <Select className={inputCls} aria-label="Excess settlement" value={ret.mode} onChange={(e) => ret.setMode(e.target.value as 'ADJUST' | 'REFUND')}>
               <option value="ADJUST">Keep as {party} credit</option><option value="REFUND">Refund now</option>
-            </select>
+            </Select>
             {ret.mode === 'REFUND' && (
-              <select className={inputCls} aria-label="Refund method" value={ret.method} onChange={(e) => ret.setMethod(e.target.value as typeof ret.method)}>
+              <Select className={inputCls} aria-label="Refund method" value={ret.method} onChange={(e) => ret.setMethod(e.target.value as typeof ret.method)}>
                 <option value="CASH">Cash</option><option value="CARD">Card</option><option value="BANK_TRANSFER">Bank transfer</option>
-              </select>
+              </Select>
             )}
           </div>
         </div>

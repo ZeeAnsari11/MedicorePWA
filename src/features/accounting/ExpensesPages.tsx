@@ -46,6 +46,7 @@ export function ExpensesPage() {
   const online = useOnline()
   const [params, setParams] = useSearchParams()
   const [recording, setRecording] = useState(false)
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [queuedNote, setQueuedNote] = useState(false)
   const [detail, setDetail] = useState<Expense | null>(null)
   const [f, setF] = useState({ from: '', to: '', categoryId: ALL, subCategoryId: ALL, method: ALL })
@@ -146,13 +147,14 @@ export function ExpensesPage() {
             </ul>
           </>
         )}
-      {detail && <ExpenseDetail expense={detail} onClose={() => setDetail(null)} />}
+      {detail && <ExpenseDetail expense={detail} onClose={() => setDetail(null)} onEdit={can(record, 'acc_expenses:update') && detail.source !== 'CASH_RECEIPT' ? () => { setEditingExpense(detail); setDetail(null) } : undefined} />}
+      {editingExpense && <ExpenseDialog defaultBranchId={scope} editing={editingExpense} onClose={() => setEditingExpense(null)} onQueued={() => setQueuedNote(true)} />}
       {recording && <ExpenseDialog defaultBranchId={scope} onClose={() => setRecording(false)} onQueued={() => setQueuedNote(true)} />}
     </section>
   )
 }
 
-function ExpenseDetail({ expense, onClose }: { expense: Expense; onClose: () => void }) {
+function ExpenseDetail({ expense, onClose, onEdit }: { expense: Expense; onClose: () => void; onEdit?: () => void }) {
   const { record } = useAuth()
   const fields: [string, React.ReactNode][] = [
     ['Expense ID', expense.expenseNumber ?? '—'], ['Date', new Date(expense.expenseDate).toLocaleDateString()], ['Branch', (record?.branches ?? []).find((b) => b.id === expense.branchId)?.name ?? '—'],
@@ -163,7 +165,7 @@ function ExpenseDetail({ expense, onClose }: { expense: Expense; onClose: () => 
     ['Paid from', expense.paymentAccountName ?? '—'], ['Vendor', expense.vendorName ?? '—'], ['Reference', expense.reference || '—'],
   ]
   return (
-    <Modal title={`Expense ${expense.expenseNumber ?? ''}`} onClose={onClose} footer={<button className={btn} onClick={onClose}>Close</button>}>
+    <Modal title={`Expense ${expense.expenseNumber ?? ''}`} onClose={onClose} footer={<>{onEdit && <button className={btnPrimary} onClick={onEdit}>Edit</button>}<button className={btn} onClick={onClose}>Close</button></>}>
       <p className="text-sm text-neutral-500">{expense.description}</p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">{fields.map(([k, v]) => <div key={k}><dt className="text-neutral-500">{k}</dt><dd>{v}</dd></div>)}</dl>
     </Modal>
@@ -171,30 +173,30 @@ function ExpenseDetail({ expense, onClose }: { expense: Expense; onClose: () => 
 }
 
 /** Records one expense: where and when, what it was for (category, then optional sub-category), and how it was paid. */
-function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId: string | null; onClose: () => void; onQueued: () => void }) {
+function ExpenseDialog({ defaultBranchId, editing, onClose, onQueued }: { defaultBranchId: string | null; editing?: Expense; onClose: () => void; onQueued: () => void }) {
   const { record } = useAuth()
   const online = useOnline()
   const bc = useBranchChoice()
   const main = (record?.branches ?? []).find((b) => b.isMain && b.isActive) ?? bc.active[0]
-  const [picked, setPicked] = useState(defaultBranchId ?? '')
-  const branchId = bc.lockedBranchId ?? (picked || main?.id || '')
+  const [picked, setPicked] = useState(editing?.branchId ?? defaultBranchId ?? '')
+  const branchId = editing?.branchId ?? bc.lockedBranchId ?? (picked || main?.id || '')
   const accounts = useApiQuery<Account[]>('/accounting/accounts')
   const cats = useApiQuery<ExpenseCategory[]>('/accounting/expense-categories')
-  const [categoryId, setCategoryId] = useState('')
-  const [subCategoryId, setSubCategoryId] = useState('')
-  const [amount, setAmount] = useState('')
-  const [expenseDate, setExpenseDate] = useState(todayIso())
-  const [method, setMethod] = useState<PaymentMethod>('CASH')
-  const [paidFromPicked, setPaidFromPicked] = useState<string | null>(null)
-  const [description, setDescription] = useState('')
-  const [reference, setReference] = useState('')
+  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? '')
+  const [subCategoryId, setSubCategoryId] = useState(editing?.subCategoryId ?? '')
+  const [amount, setAmount] = useState(editing ? String(editing.amount) : '')
+  const [expenseDate, setExpenseDate] = useState(editing ? editing.expenseDate.slice(0, 10) : todayIso())
+  const [method, setMethod] = useState<PaymentMethod>(editing?.paymentMethod ?? 'CASH')
+  const [paidFromPicked, setPaidFromPicked] = useState<string | null>(editing?.paymentAccountId ?? null)
+  const [description, setDescription] = useState(editing?.description ?? '')
+  const [reference, setReference] = useState(editing?.reference ?? '')
   const [quick, setQuick] = useState<{ kind: 'main' | 'sub' } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // One id per dialog: a retry or replay of this save can never record the expense twice.
   const [clientOpId] = useState(() => uuidv7())
   const canCreateCategory = can(record, 'acc_expense_categories:create')
-  const draft = useDialogDraft('expense', true, { picked, categoryId, subCategoryId, amount, expenseDate, method, paidFromPicked, description, reference },
+  const draft = useDialogDraft('expense', !editing, { picked, categoryId, subCategoryId, amount, expenseDate, method, paidFromPicked, description, reference },
     (d) => { setPicked(d.picked); setCategoryId(d.categoryId); setSubCategoryId(d.subCategoryId); setAmount(d.amount); setExpenseDate(d.expenseDate); setMethod(d.method); setPaidFromPicked(d.paidFromPicked); setDescription(d.description); setReference(d.reference) },
     (d) => !d.categoryId && !d.amount && !d.description.trim() && !d.reference.trim())
   const discard = () => { draft.clear(); setPicked(defaultBranchId ?? ''); setCategoryId(''); setSubCategoryId(''); setAmount(''); setExpenseDate(todayIso()); setMethod('CASH'); setPaidFromPicked(null); setDescription(''); setReference('') }
@@ -207,11 +209,25 @@ function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId
   // Cash pays from the Cash account, Card / Bank transfer from the Bank account, until the user picks another.
   const paidFrom = paidFromPicked ?? paymentAccountId(accounts.data ?? [], method)
   const amountNum = Number(amount) || 0
-  const canSubmit = !!categoryId && !!subCategoryId && amountNum > 0 && !!paidFrom && !!description.trim()
+  // A legacy expense with no sub-category can be edited without picking one while its category is unchanged.
+  const keepsLegacyCategory = !!editing && !editing.subCategoryId && categoryId === editing.categoryId
+  const canSubmit = !!categoryId && (!!subCategoryId || keepsLegacyCategory) && amountNum > 0 && !!paidFrom && !!description.trim()
 
   const submit = async () => {
     setBusy(true); setError(null)
     try {
+      if (editing) {
+        // Edited in place on the server: the expense and its ledger entry take the new figures.
+        const categoryChanged = categoryId !== (editing.categoryId ?? '') || subCategoryId !== (editing.subCategoryId ?? '')
+        const r = await performWrite({
+          label: `Edit expense ${editing.expenseNumber ?? ''} · ${money(amountNum)}`, type: 'expenses.update', entity: 'expenses', clientId: editing.id, replaySafe: true,
+          request: { method: 'PATCH', path: `/accounting/expenses/${editing.id}`, body: { ...(categoryChanged && subCategoryId ? { categoryId, subCategoryId } : {}), amount: amountNum, expenseDate, paymentMethod: method, paymentAccountId: paidFrom, description: description.trim(), reference: reference.trim() } },
+        })
+        invalidateApi()
+        if (r.status === 'queued') onQueued()
+        onClose()
+        return
+      }
       const r = await performWrite({
         label: `Expense ${money(amountNum)} · ${description.trim()}`, type: 'expenses.create', entity: 'expenses', clientId: clientOpId, replaySafe: true,
         request: { method: 'POST', path: '/accounting/expenses', body: { clientOpId, branchId, categoryId, subCategoryId: subCategoryId || undefined, amount: amountNum, expenseDate, paymentMethod: method, paymentAccountId: paidFrom, description: description.trim(), reference: reference || undefined } },
@@ -224,15 +240,16 @@ function ExpenseDialog({ defaultBranchId, onClose, onQueued }: { defaultBranchId
   }
 
   return (
-    <Modal title="Record an Expense" onClose={() => !busy && onClose()} wide footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy} onClick={() => void submit()}>{busy ? 'Saving...' : 'Record Expense'}</button></>}>
-      {draft.resumed && <DraftNotice what="expense" onDiscard={discard} />}
+    <Modal title={editing ? `Edit Expense ${editing.expenseNumber ?? ''}` : 'Record an Expense'} onClose={() => !busy && onClose()} wide footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSubmit || busy} onClick={() => void submit()}>{busy ? 'Saving...' : editing ? 'Save changes' : 'Record Expense'}</button></>}>
+      {draft.resumed && !editing && <DraftNotice what="expense" onDiscard={discard} />}
       <p className="text-sm text-neutral-500">What was it for, how much, and where the money came from.</p>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!online && <p className="text-xs text-neutral-500">You are offline. The expense is saved on this device and sent when you are back online.</p>}
+      {editing && <p className="text-xs text-neutral-500">The expense and its ledger entry are updated in place; no reversal entry is created.</p>}
       <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Where &amp; when</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">Branch
-          {bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : (
+          {editing || bc.lockedBranchId ? <input className={inputCls} readOnly disabled value={(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} /> : (
             <Select className={inputCls} aria-label="Branch" value={branchId} onChange={(e) => { setPicked(e.target.value); setCategoryId(''); setSubCategoryId('') }}>{bc.active.map((b) => <option key={b.id} value={b.id}>{b.isMain ? `${b.name} (Main)` : b.name}</option>)}</Select>
           )}
         </label>

@@ -1,6 +1,6 @@
 import { moneyAmount } from '@/lib/money'
 export type FundsAccount = 'CASH' | 'BANK'
-export type LoanEntry = { id: string; loanDate: string; principal: number; method: FundsAccount; notes?: string }
+export type LoanEntry = { id: string; loanNumber?: number; lender?: string; loanDate: string; principal: number; method: FundsAccount; notes?: string; principalRepaid?: number; repayments?: unknown[] }
 export type LenderPayment = { id: string; date: string; principal: number; interest: number; method: FundsAccount; notes?: string }
 export type Lender = {
   key: string; branchId: string; name: string; loanCount: number; totalBorrowed: number; principalRepaid: number; interestPaid: number; outstanding: number
@@ -12,6 +12,10 @@ export function loanTotals(list: Lender[]) {
   const sum = (pick: (l: Lender) => number) => list.reduce((n, l) => n + pick(l), 0)
   return { lenders: list.length, borrowed: sum((l) => l.totalBorrowed), paid: sum((l) => l.principalRepaid), remaining: sum((l) => l.outstanding), interest: sum((l) => l.interestPaid) }
 }
+
+/** A loan's amount cannot go below what was already repaid; its lender cannot change once a repayment exists. */
+export const loanEditProblem = (principal: number, repaid: number): 'too-low' | 'empty' | null =>
+  !(principal > 0) ? 'empty' : principal < repaid - 0.005 ? 'too-low' : null
 
 /** More than is remaining cannot be paid back; some principal or interest must be paid. */
 export const paymentProblem = (outstanding: number, principal: number, interest: number): 'too-much' | 'empty' | null =>

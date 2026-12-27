@@ -16,7 +16,7 @@ import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
-import { dateWiseRows, statementReport, FUNDS_LABEL, loanTotals, paymentProblem, type FundsAccount, type Lender } from './loans-api'
+import { dateWiseRows, statementReport, FUNDS_LABEL, loanEditProblem, loanTotals, paymentProblem, type FundsAccount, type Lender, type LenderPayment, type LoanEntry } from './loans-api'
 import { Select } from '@/components/ui/Select'
 
 const money = moneyAmount
@@ -32,6 +32,9 @@ export function LoansPage() {
   const { record } = useAuth()
   const scope = useBranchScope()
   const canCreate = can(record, 'acc_loans:create')
+  const canEditLoan = can(record, 'acc_loans:update')
+  const [editing, setEditing] = useState<{ loan: LoanEntry; lenderKey: string } | null>(null)
+  const [editingPayment, setEditingPayment] = useState<{ payment: LenderPayment; lenderKey: string } | null>(null)
   const q = useApiQuery<Lender[]>('/accounting/lenders', scope ? { branchId: scope } : undefined)
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
@@ -86,7 +89,9 @@ export function LoansPage() {
           </>
         )}
       {adding && <NewLoan defaultBranchId={scope} onClose={() => setAdding(false)} />}
-      {viewing && <LenderDetail lender={viewing} branchName={branchName} canPay={canCreate} onClose={() => setViewingKey(null)} onPay={(l) => { setViewingKey(null); setPaying(l) }} />}
+      {viewing && <LenderDetail lender={viewing} branchName={branchName} canPay={canCreate} onEditPayment={canEditLoan ? (payment) => { setEditingPayment({ payment, lenderKey: viewing.key }); setViewingKey(null) } : undefined} onEditLoan={canEditLoan ? (loan) => { setEditing({ loan, lenderKey: viewing.key }); setViewingKey(null) } : undefined} onClose={() => setViewingKey(null)} onPay={(l) => { setViewingKey(null); setPaying(l) }} />}
+      {editingPayment && <EditPayment payment={editingPayment.payment} onClose={() => { setViewingKey(editingPayment.lenderKey); setEditingPayment(null) }} />}
+      {editing && <EditLoan loan={editing.loan} onClose={() => { setViewingKey(editing.lenderKey); setEditing(null) }} />}
       {paying && <Pay lender={paying} onClose={() => setPaying(null)} />}
     </section>
   )
@@ -168,7 +173,7 @@ function NewLender({ branchId, initialName, onClose, onCreated }: { branchId: st
 }
 
 /** One lender: every loan taken, every payment made, what is left, and a statement for any dates. */
-function LenderDetail({ lender, branchName, canPay, onClose, onPay }: { lender: Lender; branchName: (id: string) => string; canPay: boolean; onClose: () => void; onPay: (l: Lender) => void }) {
+function LenderDetail({ lender, branchName, canPay, onClose, onPay, onEditLoan, onEditPayment }: { lender: Lender; branchName: (id: string) => string; canPay: boolean; onClose: () => void; onPay: (l: Lender) => void; onEditLoan?: (loan: LoanEntry) => void; onEditPayment?: (payment: LenderPayment) => void }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [statement, setStatement] = useState(false)
@@ -181,12 +186,12 @@ function LenderDetail({ lender, branchName, canPay, onClose, onPay }: { lender: 
       <h3 className="text-sm font-semibold">Loans taken</h3>
       <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-300 text-sm dark:divide-neutral-800 dark:border-neutral-700">
         {lender.loans.length === 0 && <li className="px-3 py-2 text-neutral-500">No loans yet.</li>}
-        {lender.loans.map((l) => <li key={l.id} className="flex justify-between gap-2 px-3 py-2"><span>{fmtDate(l.loanDate)} · {FUNDS_LABEL[l.method]}{l.notes ? ` · ${l.notes}` : ''}</span><b className="tabular-nums">{money(l.principal)}</b></li>)}
+        {lender.loans.map((l) => <li key={l.id} className="flex items-center justify-between gap-2 px-3 py-2"><span className="min-w-0">{fmtDate(l.loanDate)} · {FUNDS_LABEL[l.method]}{l.notes ? ` · ${l.notes}` : ''}</span><span className="flex shrink-0 items-center gap-2"><b className="tabular-nums">{money(l.principal)}</b>{onEditLoan && <button className={btn} onClick={() => onEditLoan(l)}>Edit</button>}</span></li>)}
       </ul>
       <h3 className="text-sm font-semibold">Payments made</h3>
       <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-300 text-sm dark:divide-neutral-800 dark:border-neutral-700">
         {lender.payments.length === 0 && <li className="px-3 py-2 text-neutral-500">No payments yet.</li>}
-        {lender.payments.map((p) => <li key={p.id} className="flex justify-between gap-2 px-3 py-2"><span>{fmtDate(p.date)} · {FUNDS_LABEL[p.method]}{p.interest > 0 ? ` · interest ${money(p.interest)}` : ''}{p.notes ? ` · ${p.notes}` : ''}</span><b className="tabular-nums">{money(p.principal)}</b></li>)}
+        {lender.payments.map((p) => <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2"><span className="min-w-0">{fmtDate(p.date)} · {FUNDS_LABEL[p.method]}{p.interest > 0 ? ` · interest ${money(p.interest)}` : ''}{p.notes ? ` · ${p.notes}` : ''}</span><span className="flex shrink-0 items-center gap-2"><b className="tabular-nums">{money(p.principal)}</b>{onEditPayment && <button className={btn} onClick={() => onEditPayment(p)}>Edit</button>}</span></li>)}
       </ul>
       <div className="flex gap-2">
         <button className={btn} onClick={() => setStatement((s) => !s)}>{statement ? 'Hide statement' : 'Statement by date'}</button>
@@ -205,6 +210,81 @@ function LenderDetail({ lender, branchName, canPay, onClose, onPay }: { lender: 
           </ul>
         </div>
       )}
+    </Modal>
+  )
+}
+
+/** Edits a payment to a lender in place: its repayments and their ledger entries take the new figures. */
+function EditPayment({ payment, onClose }: { payment: LenderPayment; onClose: () => void }) {
+  const online = useOnline()
+  const [principal, setPrincipal] = useState(String(payment.principal))
+  const [interest, setInterest] = useState(String(payment.interest))
+  const [date, setDate] = useState(payment.date.slice(0, 10))
+  const [method, setMethod] = useState<FundsAccount>(payment.method)
+  const [notes, setNotes] = useState(payment.notes ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const canSave = (Number(principal) || 0) + (Number(interest) || 0) > 0 && date !== ''
+  const save = async () => {
+    setBusy(true); setError(null)
+    try {
+      await performWrite({
+        label: `Edit payment ${money(Number(principal) || 0)}`, type: 'lender-payments.update', entity: 'loans', clientId: payment.id, replaySafe: true,
+        request: { method: 'PATCH', path: `/accounting/lenders/payments/${encodeURIComponent(payment.id)}`, body: { date, principal: Number(principal) || 0, interest: Number(interest) || 0, method, notes: notes.trim() } },
+      })
+      invalidateApi(); onClose()
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+  return (
+    <Modal title="Edit Payment" onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSave || busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Save changes'}</button></>}>
+      <p className="text-sm text-neutral-500">The payment and its ledger entries are updated in place; no reversal entry is created. A changed amount is spread over the loans it already covered.</p>
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. The change is saved on this device and sent when you are back online.</p>}
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-sm">Amount paid<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} /></label>
+        <label className="block text-sm">Interest paid<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={interest} onChange={(e) => setInterest(e.target.value)} /></label>
+      </div>
+      <Funds label="Paid from" value={method} onChange={setMethod} />
+      <label className="block text-sm">Date<input className={inputCls} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <label className="block text-sm">Notes<input className={inputCls} placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+    </Modal>
+  )
+}
+
+/** Edits a loan in place: the loan and its ledger entry take the new figures. */
+function EditLoan({ loan, onClose }: { loan: LoanEntry; onClose: () => void }) {
+  const online = useOnline()
+  const [lender, setLender] = useState(loan.lender ?? '')
+  const [principal, setPrincipal] = useState(String(loan.principal))
+  const [loanDate, setLoanDate] = useState(loan.loanDate.slice(0, 10))
+  const [method, setMethod] = useState<FundsAccount>(loan.method)
+  const [notes, setNotes] = useState(loan.notes ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const repaid = loan.principalRepaid ?? 0
+  const lenderLocked = (loan.repayments?.length ?? 0) > 0
+  const problem = loanEditProblem(Number(principal), repaid)
+  const canSave = problem === null && lender.trim() !== '' && loanDate !== ''
+  const save = async () => {
+    setBusy(true); setError(null)
+    try {
+      await performWrite({
+        label: `Edit loan ${loan.loanNumber ?? ''} · ${money(Number(principal))}`, type: 'loans.update', entity: 'loans', clientId: loan.id, replaySafe: true,
+        request: { method: 'PATCH', path: `/accounting/loans/${loan.id}`, body: { lender: lender.trim(), principal: Number(principal), loanDate, method, notes: notes.trim() } },
+      })
+      invalidateApi(); onClose()
+    } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+  return (
+    <Modal title={`Edit Loan${loan.loanNumber ? ` #${loan.loanNumber}` : ''}`} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={!canSave || busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Save changes'}</button></>}>
+      <p className="text-sm text-neutral-500">The loan and its ledger entry are updated in place; no reversal entry is created.</p>
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {!online && <p className="text-xs text-neutral-500">You are offline. The change is saved on this device and sent when you are back online.</p>}
+      <label className="block text-sm">Lender<input className={inputCls} value={lender} disabled={lenderLocked} onChange={(e) => setLender(e.target.value)} />{lenderLocked && <span className="text-xs text-neutral-500">Fixed: this loan already has repayments.</span>}</label>
+      <label className="block text-sm">Amount borrowed<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" value={principal} onChange={(e) => setPrincipal(e.target.value)} />{problem === 'too-low' && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{money(repaid)} was already repaid, so the amount cannot be lower.</span>}</label>
+      <Funds label="Received in" value={method} onChange={setMethod} />
+      <label className="block text-sm">Date<input className={inputCls} type="date" value={loanDate} onChange={(e) => setLoanDate(e.target.value)} /></label>
+      <label className="block text-sm">Notes<input className={inputCls} placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
     </Modal>
   )
 }

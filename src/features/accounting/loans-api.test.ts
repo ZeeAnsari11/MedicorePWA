@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { statementReport, dateWiseRows, loanTotals, paymentProblem, type Lender } from './loans-api'
+import { statementReport, dateWiseRows, loanEditProblem, loanTotals, paymentProblem, type Lender } from './loans-api'
 
 const lender: Lender = {
   key: 'b1:ali', branchId: 'b1', name: 'Ali', loanCount: 2, totalBorrowed: 1500, principalRepaid: 400, interestPaid: 20, outstanding: 1100, status: 'ACTIVE',
@@ -16,6 +16,12 @@ describe('loans (same rules as the web app)', () => {
     expect(paymentProblem(1100, 0, 0)).toBe('empty')
     expect(paymentProblem(1100, 0, 5)).toBeNull()
     expect(paymentProblem(1100, 1100, 0)).toBeNull()
+  })
+  it('an edited loan cannot go below what was already repaid, or to nothing', () => {
+    expect(loanEditProblem(300, 400)).toBe('too-low')
+    expect(loanEditProblem(400, 400)).toBeNull()
+    expect(loanEditProblem(1200, 400)).toBeNull()
+    expect(loanEditProblem(0, 0)).toBe('empty')
   })
   it('lists events in date order with a running balance', () => {
     expect(dateWiseRows([lender]).map((r) => [r.type, r.balance])).toEqual([['Loan', 1000], ['Payment', 600], ['Loan', 1100]])

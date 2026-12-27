@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
-import { can } from '@/auth/permissions'
+import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
@@ -44,7 +44,8 @@ export default function SalesPage() {
   const [open, setOpen] = useState<string | null>(params.get('open'))
   const [supplyOpen, setSupplyOpen] = useState(false)
   const scope = useBranchScope()
-  const canView = can(record, 'sales:view_all')
+  // Only admins see every sale and can filter by order booker; everyone else sees their own (as on the web).
+  const canView = isAdmin(record)
   const customers = useApiQuery<CustomerRow[]>('/customers')
   const bookers = useApiQuery<OrderBooker[]>(canView ? '/sales/order-bookers' : null)
   const pendingSales = usePendingOps('sales', 'sales.create')

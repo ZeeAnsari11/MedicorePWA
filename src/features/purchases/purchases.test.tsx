@@ -23,7 +23,7 @@ describe('Purchase detail: the web layout and rules', () => {
   afterEach(() => { localStorage.clear() })
 
   it('shows the payment table, Outstanding and a payment form that starts at 0 and cannot exceed what is owed', async () => {
-    const { calls } = await openApp('/purchases?open=pu1', PERMS, handlers({ 'PATCH /purchases/pu1/payment': { body: {} } }), { heading: 'Purchases' })
+    const { calls } = await openApp('/purchases?open=pu1', PERMS, handlers({ 'PATCH /purchases/pu1/payment': { body: {} } }), { heading: 'Purchases', admin: true })
     const dlg = await screen.findByRole('dialog', { name: 'PU-0001' })
     expect(await within(dlg).findByText('Recorded by')).toBeInTheDocument()
     expect(within(dlg).getByText('Paid at purchase')).toBeInTheDocument()

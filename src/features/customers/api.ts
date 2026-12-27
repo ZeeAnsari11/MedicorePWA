@@ -2,6 +2,8 @@
 export type CustomerRow = {
   /** The branch's walk-in customer: always pays in full. */
   isWalkIn?: boolean
+  /** Inactive customers are kept but marked as such (the web's Activate / Deactivate). */
+  isActive?: boolean
   id: string
   tenantId?: string
   branchId?: string

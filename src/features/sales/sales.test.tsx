@@ -447,12 +447,23 @@ describe('Sales list and detail', () => {
     expect(pending).toHaveTextContent('estimate 24')
   })
 
+  it('detail: a non-admin never sees the record payment controls, even with the permission', async () => {
+    await openApp('/sales?open=s1', [...SELL, 'sales:record_payment', 'sales:edit_return'], {
+      ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale },
+      'GET /sales/s1/payments': { body: [] },
+    }, { heading: 'Sales' })
+    const dlg = await screen.findByRole('dialog', { name: '0007' })
+    expect(await within(dlg).findByTestId('outstanding')).toBeInTheDocument()
+    expect(within(dlg).queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument()
+    expect(within(dlg).queryByLabelText('Record a payment')).not.toBeInTheDocument()
+  })
+
   it('detail: lines, payments and outstanding; records a payment as the cumulative total', async () => {
     const { calls } = await openApp('/sales?open=s1', [...SELL, 'sales:record_payment', 'sales:edit_return'], {
       ...base, 'GET /sales': list(), 'GET /sales/s1': { body: sale },
       'GET /sales/s1/payments': { body: [{ id: 'pm1', paymentDate: iso(-1), amount: 50, method: 'CASH', isInitial: true }] },
       'PATCH /sales/s1/payment': { body: {} },
-    }, { heading: 'Sales' })
+    }, { heading: 'Sales', admin: true })
     const dlg = await screen.findByRole('dialog', { name: '0007' })
     expect(await within(dlg).findByTestId('outstanding')).toHaveTextContent('50') // 120 − 20 returned − 50 paid
     expect(within(dlg).getByText('Payments', { exact: false })).toBeInTheDocument()

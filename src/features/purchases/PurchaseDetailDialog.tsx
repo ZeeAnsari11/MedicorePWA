@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '@/auth/auth-store'
-import { can } from '@/auth/permissions'
+import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, inputCls, Modal } from '@/components/ui/Modal'
 import { LoadingState } from '@/components/ui/States'
@@ -55,7 +55,7 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
   // Editable only while no payment or return exists; the server decides and says why when it is not.
   const canEdit = p?.isEditable === true && can(record, 'purchases:update')
   const canReturn = !!p && p.status !== 'CANCELLED' && p.returnStatus !== 'FULL' && can(record, 'purchases:return')
-  const canPay = !!p && p.status !== 'CANCELLED' && can(record, 'purchases:record_payment') && outstanding > 0.01
+  const canPay = !!p && p.status !== 'CANCELLED' && isAdmin(record) && can(record, 'purchases:record_payment') && outstanding > 0.01
 
   // What the user typed, tied to the balance it was typed against: once a payment or return changes the outstanding,
   // the box starts again instead of keeping a stale amount.

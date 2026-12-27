@@ -247,11 +247,11 @@ describe('Customers: offline', () => {
     expect(srv.log[0].body.name).toBe('Bilal & Sons')
   })
 
-  it('offline edit and delete of a server customer are queued and shown as pending', async () => {
+  it('offline edit and deactivate of a server customer are queued and shown as pending', async () => {
     const srv = fakeServer([ali, { ...ali, id: 'c2', name: 'Zed Store' }])
     const calls: string[] = []
     srv.routes['PATCH /customers/c1'] = (req: { body: unknown }) => (calls.push(`PATCH ${JSON.stringify(req.body)}`), { body: {} })
-    srv.routes['DELETE /customers/c2'] = () => (calls.push('DELETE'), { status: 404, body: { message: 'Customer not found' } })
+    srv.routes['PATCH /customers/c2/status'] = (req: { body: unknown }) => (calls.push(`STATUS ${JSON.stringify(req.body)}`), { body: {} })
     await open(ALL, srv)
     await screen.findByText('Zed Store')
     setOnline(false)
@@ -261,30 +261,14 @@ describe('Customers: offline', () => {
     await waitFor(() => expect(within(screen.getByTestId('customer-c1')).getByText('Changes pending')).toBeInTheDocument())
     expect(within(screen.getByTestId('customer-c1')).getByText('0333-7')).toBeInTheDocument() // shown, but marked pending
 
-    await userEvent.click(within(screen.getByTestId('customer-c2')).getByRole('button', { name: 'Delete' }))
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(within(screen.getByTestId('customer-c2')).getByText('Deletion pending')).toBeInTheDocument())
+    expect(within(screen.getByTestId('customer-c2')).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument() // as on the web: deactivate, never delete
+    await userEvent.click(within(screen.getByTestId('customer-c2')).getByRole('button', { name: 'Deactivate' }))
+    await waitFor(async () => expect((await authStore.db()!.outbox.counts()).pending).toBe(2))
     expect(calls).toEqual([])
 
     setOnline(true)
     await waitFor(async () => expect((await authStore.db()!.outbox.counts()).applied).toBe(2))
-    expect(calls).toEqual(['PATCH {"phone":"0333-7"}', 'DELETE']) // in order; a delete that finds nothing counts as done
-  })
-
-  it('deleting a never-sent customer discards it after confirmation', async () => {
-    const { srv } = await open()
-    await screen.findByText('Ali Traders')
-    setOnline(false)
-    await userEvent.click(screen.getByRole('button', { name: 'New Customer' }))
-    await fill(goodForm)
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    const row = (await screen.findByText('Bilal Store')).closest('li')!
-    await userEvent.click(within(row).getByRole('button', { name: 'Delete' }))
-    expect(screen.getByRole('dialog')).toHaveTextContent(/discards it permanently/)
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(screen.queryByText('Bilal Store')).not.toBeInTheDocument())
-    expect(await authStore.db()!.outbox.list()).toHaveLength(0)
-    expect(srv.log).toHaveLength(0)
+    expect(calls).toEqual(['PATCH {"phone":"0333-7"}', 'STATUS {"isActive":false}']) // in order
   })
 
   it('offline, a new city and territory go out with the customer (the server adds them to its lists)', async () => {

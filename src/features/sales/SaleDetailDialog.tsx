@@ -61,7 +61,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
   // Editable only while no payment or return exists; the server decides and says why when it is not.
   const canEdit = !!s && !readOnly && !pending && s.isEditable === true && can(record, 'sales:edit_return') && (admin || s.orderBookerId === record?.userId)
   const canReturn = !!s && !readOnly && !pending && s.returnStatus !== 'FULL' && can(record, 'sales:edit_return')
-  const canRecord = !!s && !readOnly && !pending && can(record, 'sales:record_payment') && outstanding > 0.01
+  const canRecord = !!s && admin && !readOnly && !pending && can(record, 'sales:record_payment') && outstanding > 0.01
 
   // What the user typed, tied to the balance it was typed against: once a payment or return changes the outstanding,
   // the box follows the new balance again instead of keeping a stale amount.

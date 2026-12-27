@@ -8,7 +8,7 @@ import { ApiError } from '@/api/client'
 import { authStore, useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
-import { btn, btnDanger, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
+import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { MultiSelect } from '@/components/ui/MultiSelect'
 import { ReportButton } from '@/components/ui/ReportButton'
@@ -52,7 +52,6 @@ export default function CustomersPage() {
   const locCities = useApiQuery<CityRow[]>('/locations/cities')
   const locTerritories = useApiQuery<TerritoryRow[]>('/locations/territories')
   const [form, setForm] = useState<{ editing: Item | null } | null>(null)
-  const [deleting, setDeleting] = useState<Item | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
   // Everything the user did that the server has not confirmed yet.
@@ -102,29 +101,24 @@ export default function CustomersPage() {
   if (!db || !record) return <ErrorState title="No account is open" />
   const canCreate = can(record, 'customers:create')
   const canUpdate = can(record, 'customers:update')
-  const canDelete = can(record, 'customers:delete')
 
   const afterWrite = () => {
     invalidateApi()
     void engine?.syncNow()
   }
 
-  const remove = async (it: Item) => {
+  // As on the web: a customer is made inactive (and active again), never deleted. The walk-in customer cannot be changed.
+  const setStatus = async (it: Item) => {
     setMessage(null)
     try {
-      if (it.pending?.kind === 'create') {
-        await engine!.discardOp(it.pending.opId, { confirmed: true }) // never sent: nothing to delete on the server
-      } else {
-        await performWrite({
-          label: `Delete customer ${it.row.name}`, type: 'customers.delete', entity: 'customers', clientId: it.row.id, replaySafe: true,
-          request: { method: 'DELETE', path: `/customers/${it.row.id}`, branch: branchHeader(), missingIsDone: true },
-        })
-      }
+      await performWrite({
+        label: `${it.row.isActive === false ? 'Activate' : 'Deactivate'} customer ${it.row.name}`, type: 'customers.status', entity: 'customers', clientId: it.row.id, replaySafe: true,
+        request: { method: 'PATCH', path: `/customers/${it.row.id}/status`, body: { isActive: it.row.isActive === false }, branch: branchHeader() },
+      })
       afterWrite()
     } catch (e) {
       setMessage(e instanceof ApiError || e instanceof OfflineWriteError ? e.message : (e as Error).message)
     }
-    setDeleting(null)
   }
 
   return (
@@ -175,10 +169,10 @@ export default function CustomersPage() {
                 {it.pending && <PendingBadge p={it.pending} />}
               </div>
               {it.pending?.error && <p className="mt-1 text-red-600 dark:text-red-400">{it.pending.error} <Link className="underline" to="/more/sync">Sync center</Link></p>}
-              {it.pending?.kind !== 'delete' && (canUpdate || canDelete) && (
+              {canUpdate && (
                 <div className="mt-2 flex gap-2">
-                  {canUpdate && <button className={btn} onClick={() => setForm({ editing: it })}>Edit</button>}
-                  {canDelete && <button className={`${btn} text-red-700 dark:text-red-400`} onClick={() => setDeleting(it)}>Delete</button>}
+                  <button className={btn} disabled={it.row.isWalkIn} onClick={() => setForm({ editing: it })}>Edit</button>
+                  {!it.pending && <button className={`${btn} ${it.row.isActive === false ? '' : 'text-red-700 dark:text-red-400'}`} disabled={it.row.isWalkIn} onClick={() => void setStatus(it)}>{it.row.isActive === false ? 'Activate' : 'Deactivate'}</button>}
                 </div>
               )}
             </li>
@@ -195,20 +189,6 @@ export default function CustomersPage() {
             afterWrite()
           }}
         />
-      )}
-
-      {deleting && (
-        <Modal
-          title={`Delete ${deleting.row.name}?`}
-          onClose={() => setDeleting(null)}
-          footer={<><button className={btn} onClick={() => setDeleting(null)}>Cancel</button><button className={btnDanger} onClick={() => void remove(deleting)}>Delete</button></>}
-        >
-          <p className="text-sm">
-            {deleting.pending?.kind === 'create'
-              ? 'This customer has not been sent to the server yet. Deleting it discards it permanently.'
-              : 'The customer is removed on the server (it refuses if a balance is outstanding). Offline, the deletion is sent when you are back online.'}
-          </p>
-        </Modal>
       )}
     </section>
   )

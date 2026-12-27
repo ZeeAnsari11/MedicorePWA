@@ -487,13 +487,6 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
         <button className={btnPrimary} disabled={saving || !branchId || !customerId || lines.length === 0} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Selling…') : isEdit ? 'Save Changes' : 'Complete Sale'}</button>
       </div>
 
-      {lines.length > 0 && (
-        <div role="status" aria-label="Order summary" className="sticky z-10 -mx-4 flex items-center justify-between gap-3 border-t border-neutral-200 bg-white/95 px-4 py-2 text-sm shadow-[0_-2px_8px_rgba(0,0,0,0.06)] backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/95" style={{ bottom: 'calc(4.75rem + var(--safe-bottom))' }}>
-          <span><b className="tabular-nums">{lines.length}</b> {lines.length === 1 ? 'item' : 'items'} · <b className="tabular-nums">{wholeAmount(grandTotal)}</b></span>
-          <button type="button" className={btn} onClick={() => document.getElementById('sale-actions')?.scrollIntoView({ behavior: 'smooth', block: 'end' })}>Finish ↓</button>
-        </div>
-      )}
-
       {challanPrompt && (
         <Modal title="Create delivery challan?" onClose={() => !saving && setChallanPrompt(false)} footer={<>
           <button className={btn} disabled={saving} onClick={() => setChallanPrompt(false)}>No</button>

@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'prompt',
-        includeAssets: ['icon.svg'],
+        includeAssets: ['favicon.ico', 'icon.svg'],
         manifest: {
           name: 'Medicore',
           short_name: 'Medicore',

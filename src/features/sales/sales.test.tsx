@@ -115,10 +115,9 @@ describe('New sale: the web rules', () => {
 
   it('keeps a running item count and total in view, and returns the cursor to product search after each line', async () => {
     await openApp('/sales/new', SELL, base, { heading: 'New Sale' })
-    expect(screen.queryByRole('status', { name: 'Order summary' })).not.toBeInTheDocument()
     await addLine('2')
-    const summary = await screen.findByRole('status', { name: 'Order summary' })
-    expect(summary).toHaveTextContent('1 item')
+    expect(await screen.findByRole('status', { name: 'Item count' })).toHaveTextContent('1 item')
+    expect(screen.queryByRole('status', { name: 'Order summary' })).not.toBeInTheDocument() // the sticky "Finish" banner is gone
     expect(screen.getByRole('status', { name: 'Item count' })).toHaveTextContent('1 item')
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Product' })).toHaveFocus())
   })

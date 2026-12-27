@@ -337,7 +337,7 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
             <CustomerPicker value={customerId} options={pickerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} />
           </div>
           {/* A customer not in the list yet is added here; offline it is saved on this device and the order waits for it. */}
-          {!isEdit && branchId && can(record, 'customers:create') && (
+          {!isEdit && branchId && (
             <button type="button" className={`${btn} mt-2`} onClick={() => setAddingCustomer(true)}>+ New customer</button>
           )}
         </section>
@@ -350,7 +350,7 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
         </button>
       <div id="sale-details" hidden={detailsCollapsed} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="block text-sm"><span className="mb-1 block">Customer</span>
-          <CustomerPicker value={customerId} options={pickerOptions} onChange={(id) => { setCustomerId(id); if (id) setDetailsCollapsed(true) }} emptyLabel="Walk-in (no customer)" disabled={!branchId} onCreate={!isEdit && branchId && can(record, 'customers:create') ? () => setAddingCustomer(true) : undefined} />
+          <CustomerPicker value={customerId} options={pickerOptions} onChange={(id) => { setCustomerId(id); if (id) setDetailsCollapsed(true) }} emptyLabel="Walk-in (no customer)" disabled={!branchId} onCreate={!isEdit && branchId ? () => setAddingCustomer(true) : undefined} />
           {customerId && <span className="mt-1 block text-xs text-neutral-500">Previous balance {wholeAmount((customers.data ?? []).find((c) => c.id === customerId)?.outstandingBalance ?? 0)} · Advance {wholeAmount(advBalance)}</span>}
         </div>
         <label className="block text-sm">Branch *

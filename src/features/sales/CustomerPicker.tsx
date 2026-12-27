@@ -25,6 +25,8 @@ export function CustomerPicker({ label = 'Customer', value, options, onChange, e
 
   useEffect(() => {
     if (!open) return
+    // Bring the whole panel into view so its list is not cut off by the page edge, which made it unscrollable.
+    root.current?.scrollIntoView?.({ block: 'nearest' })
     const away = (e: Event) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
     document.addEventListener('mousedown', away)
     document.addEventListener('touchstart', away)
@@ -49,7 +51,7 @@ export function CustomerPicker({ label = 'Customer', value, options, onChange, e
             <input autoFocus type="search" aria-label={`Search ${label.toLowerCase()}`} placeholder="Search..." className={`${inputCls} w-full`} value={text} onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }} />
           </div>
-          <ul id={`${id}-list`} role="listbox" aria-label={`${label} options`} className="max-h-64 overflow-y-auto overscroll-contain">
+          <ul id={`${id}-list`} role="listbox" aria-label={`${label} options`} className="max-h-[min(16rem,40vh)] touch-pan-y overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
             {matches.map((o) => {
               const on = o.value === value
               return (

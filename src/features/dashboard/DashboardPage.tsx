@@ -88,7 +88,7 @@ export function DashboardPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button className={btn} onClick={() => window.print()}>Print</button>
-          {online && <LiveIndicator connected={connected} lastEventAt={lastEventAt} />}
+          <LiveIndicator online={online} lastEventAt={connected ? lastEventAt : null} />
           <span className="flex-1" />
           {showFilters && <FilterToggle />}
         </div>
@@ -339,13 +339,13 @@ function NeedsAttention({ items }: { items: InventoryReport['items'] }) {
   )
 }
 
-function LiveIndicator({ connected, lastEventAt }: { connected: boolean; lastEventAt: Date | null }) {
+function LiveIndicator({ online, lastEventAt }: { online: boolean; lastEventAt: Date | null }) {
   return (
     <span role="status" title={lastEventAt ? `Last change received ${lastEventAt.toLocaleTimeString()}` : undefined}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${connected ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300' : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'}`}>
-      <span className={`size-1.5 rounded-full ${connected ? 'animate-pulse bg-green-600' : 'bg-neutral-500'}`} />
-      {connected ? 'Live' : 'Reconnecting…'}
-      {connected && lastEventAt && <span className="font-normal opacity-80">· updated {lastEventAt.toLocaleTimeString()}</span>}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${online ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300' : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'}`}>
+      <span className={`size-1.5 rounded-full ${online ? 'animate-pulse bg-green-600' : 'bg-neutral-500'}`} />
+      {online ? 'Online' : 'Offline'}
+      {online && lastEventAt && <span className="font-normal opacity-80">· updated {lastEventAt.toLocaleTimeString()}</span>}
     </span>
   )
 }

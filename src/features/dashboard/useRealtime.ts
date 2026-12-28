@@ -4,7 +4,8 @@ import { useOnline } from '@/hooks/useOnline'
 import { parseSseBlock, splitSse } from '@/lib/sse'
 import { invalidateApi } from '@/offline/invalidate'
 
-const POLL_WHILE_DISCONNECTED_MS = 15_000
+// With no live stream every open screen (and the menu badges) is re-read on this timer, so keep it slow: 15 s was ~40 requests a minute per user.
+const POLL_WHILE_DISCONNECTED_MS = 120_000
 const MAX_BACKOFF_MS = 15_000
 
 /**
@@ -68,7 +69,7 @@ export function useRealtime(branchId: string | null) {
 
   useEffect(() => {
     if (connected || !online) return
-    const id = setInterval(invalidateApi, POLL_WHILE_DISCONNECTED_MS)
+    const id = setInterval(() => { if (document.visibilityState === 'visible') invalidateApi() }, POLL_WHILE_DISCONNECTED_MS)
     return () => clearInterval(id)
   }, [connected, online])
 

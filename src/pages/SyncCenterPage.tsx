@@ -14,6 +14,9 @@ const card = 'rounded-lg border border-neutral-300 p-3 text-sm dark:border-neutr
 const btn = 'rounded-lg border border-neutral-300 px-3 py-1.5 text-sm dark:border-neutral-600'
 const primary = 'rounded-lg bg-teal-700 px-3 py-1.5 text-sm text-white disabled:opacity-50'
 
+/** The per-change "Waiting to send" list is kept but not shown: users only see the status card. Set true to show it again. */
+const SHOW_WAITING_LIST = false
+
 const LABEL: Record<OpMeta['status'], string> = {
   pending: 'Waiting to send',
   inflight: 'Sending…',
@@ -147,7 +150,7 @@ export default function SyncCenterPage() {
         </section>
       )}
       {section('Needs attention', groups.attention, 'attention')}
-      {section('Waiting to send', groups.waiting, 'waiting')}
+      {SHOW_WAITING_LIST && section('Waiting to send', groups.waiting, 'waiting')}
 
       {resolving && engine && <ConflictDialog row={resolving} engine={engine} onClose={() => setResolving(null)} />}
 

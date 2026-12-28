@@ -85,8 +85,8 @@ export default function SalesPage() {
       </div>
       <div className="flex gap-2">
         <div className="relative flex flex-1 gap-2">
-          <button className={`${btn} flex-1`} aria-expanded={reportMenu} onClick={() => setReportMenu((o) => !o)}>Download Report</button>
-          {reportMenu && (
+          {canView && <button className={`${btn} flex-1`} aria-expanded={reportMenu} onClick={() => setReportMenu((o) => !o)}>Download Report</button>}
+          {canView && reportMenu && (
             <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-48 rounded-lg border border-neutral-300 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
               <button role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800" disabled={!online || (paged?.total ?? 0) === 0}
                 onClick={() => { setReportMenu(false); setReportError(null); void openPdf(`/sales/report/pdf?${reportQuery(f, scope)}`).catch((e) => setReportError((e as Error).message)) }}>Sales report (PDF)</button>
@@ -100,7 +100,7 @@ export default function SalesPage() {
       <FilterPanel activeCount={Object.values(f).filter(Boolean).length}>
       <input className={inputCls} type="search" aria-label="Search invoices" placeholder="Search invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <SearchSelect label="Customer filter" value={f.customerId} options={customerOptions} onChange={(v) => set({ customerId: v })} emptyLabel="All customers" />
+        {canView && <SearchSelect label="Customer filter" value={f.customerId} options={customerOptions} onChange={(v) => set({ customerId: v })} emptyLabel="All customers" />}
         {/* Fixed to the signed-in user when they cannot see everyone's sales: the server only returns their own anyway. */}
         {!canView && <input className={inputCls} value={record?.fullName ?? record?.username ?? ''} disabled readOnly aria-label="Order Booker" />}
         {canView && (

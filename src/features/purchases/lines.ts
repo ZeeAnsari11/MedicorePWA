@@ -89,7 +89,7 @@ export function validateEntry(draft: EntryDraft, today = todayIso()): EntryError
   if (!draft.expiryDate) e.expiryDate = 'Expiry is required'
   else if (draft.expiryDate < today) e.expiryDate = 'Expiry cannot be in the past'
   if (!(Number(draft.quantity) > 0)) e.quantity = 'Qty must be greater than 0'
-  if (draft.purchasePrice === '' || !(Number(draft.purchasePrice) >= 0)) e.purchasePrice = 'Rate must be 0 or more'
+  if (!(Number(draft.purchasePrice) > 0)) e.purchasePrice = 'Rate must be greater than 0'
   for (const field of ['discountPercent', 'taxPercent'] as const) {
     const n = Number(draft[field])
     if (draft[field] !== '' && !(n >= 0 && n <= 100)) e[field] = `${field === 'discountPercent' ? 'Disc' : 'Tax'} % must be 0-100`

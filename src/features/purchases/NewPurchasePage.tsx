@@ -183,8 +183,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
       savedDraft.clear()
       opId.current = uuidv7() // the next purchase is a new request
       const created = r.status === 'done' ? r.data : undefined
-      const changes = created?.priceChanges ?? []
-      setNotice(r.status === 'queued' ? 'Purchase saved on this device. It is received when you are back online.' : `Purchase ${created?.purchaseNumber ?? ''} received.${changes.map((c) => ` ${c.productName}: vendor price ${c.oldPurchasePrice} → ${c.newPurchasePrice}`).join('')}`.trim())
+      setNotice(r.status === 'queued' ? 'Purchase saved on this device. It is received when you are back online.' : `Purchase ${created?.purchaseNumber ?? ''} received.`)
       // Stay on the page for the next purchase, at the same branch.
       setLines([]); setVendorId(''); setInvoiceNo(''); setDate(todayIso()); setStatus('UNPAID'); setPartialAmount(''); clearEntry()
       setChoice({ vendor: '', apply: false, declined: false })

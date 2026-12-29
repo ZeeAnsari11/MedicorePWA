@@ -18,7 +18,9 @@ describe('purchase lines (same rules as the web app)', () => {
   })
 
   it('validates the entry row with the web messages', () => {
-    expect(validateEntry(EMPTY_DRAFT, '2026-12-09')).toMatchObject({ productId: 'Select a product', batchNumber: 'Batch # is required', expiryDate: 'Expiry is required', quantity: 'Qty must be greater than 0', purchasePrice: 'Rate must be 0 or more' })
+    expect(validateEntry(EMPTY_DRAFT, '2026-12-09')).toMatchObject({ productId: 'Select a product', batchNumber: 'Batch # is required', expiryDate: 'Expiry is required', quantity: 'Qty must be greater than 0', purchasePrice: 'Rate must be greater than 0' })
+    expect(validateEntry({ ...EMPTY_DRAFT, purchasePrice: '0' }, '2026-12-09').purchasePrice).toBe('Rate must be greater than 0')
+    expect(validateEntry({ ...EMPTY_DRAFT, purchasePrice: '12.5' }, '2026-12-09').purchasePrice).toBeUndefined()
     const ok = { ...EMPTY_DRAFT, productId: 'p', batchNumber: 'x', expiryDate: '2026-12-08', quantity: '1', purchasePrice: '5' }
     expect(validateEntry(ok, '2026-12-09').expiryDate).toBe('Expiry cannot be in the past')
     expect(validateEntry({ ...ok, expiryDate: '2026-12-09', discountPercent: '101' }, '2026-12-09').discountPercent).toBe('Disc % must be 0-100')

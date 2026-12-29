@@ -107,7 +107,7 @@ describe('permission-driven navigation', () => {
     expect(within(nav).getByRole('link', { name: 'Sales' })).toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: 'Stock' })).not.toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: 'Customers' })).not.toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: 'More' })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Pending' })).not.toBeInTheDocument()
   })
 
   it('blocks a direct visit to a screen without permission', async () => {

@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { Icon } from '@/components/ui/Icon'
 import { authStore, useAuth } from '@/auth/auth-store'
 import { can } from '@/auth/permissions'
-import { primaryNav } from './nav-config'
+import { primaryNav, type NavItem } from './nav-config'
 import { BranchPicker } from './BranchPicker'
 import { NavDrawer } from './NavDrawer'
 import { Toaster } from '@/components/ui/Toaster'
@@ -31,6 +31,9 @@ function SessionBanner() {
   )
 }
 
+/** A round bite out of the top-centre of the bar, where the New sale button sits. */
+const NOTCH = 'radial-gradient(circle 2.9rem at 50% 0, transparent 2.85rem, #000 calc(2.85rem + 0.5px))'
+
 export default function Shell() {
   const { record } = useAuth()
   useSyncRuntime()
@@ -38,7 +41,26 @@ export default function Shell() {
   const [menuOpen, setMenuOpen] = useState(false)
   // Orders still waiting to be processed, on any day: the Process Orders badge (as on the web sidebar).
   const pendingOrders = useApiQuery<{ count: number }>(can(record, 'process_orders:read') ? '/sales/orders/count' : null).data?.count ?? 0
+  const { pathname } = useLocation()
   const items = primaryNav.filter((i) => !i.requires || can(record, i.requires))
+
+  const fabAt = items.findIndex((i) => i.fab)
+  const tab = (item: NavItem) => (
+    <NavLink
+      key={item.to}
+      to={item.to}
+      end={item.to === '/' || item.to === '/more'}
+      className={({ isActive }) =>
+        `flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+          // Pending Orders has its own tab under /sales: Sales is not lit while it is open.
+          isActive && !(item.to === '/sales' && pathname.startsWith('/sales/pending-orders')) ? 'text-teal-700 dark:text-teal-400' : 'text-neutral-500'
+        }`
+      }
+    >
+      <Icon name={item.icon} />
+      {item.label}
+    </NavLink>
+  )
 
   return (
     <div className="flex min-h-dvh w-full min-w-0 flex-col overflow-x-clip bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
@@ -75,35 +97,27 @@ export default function Shell() {
       <PwaPrompts />
       <Toaster />
 
+      {/* A floating card with a round notch under the raised "New sale" button; the card is masked, so the shadow sits on the wrapper. */}
       <nav
         aria-label="Primary"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
-        style={{ paddingBottom: 'var(--safe-bottom)' }}
+        className="fixed inset-x-3 bottom-0 z-20 mx-auto max-w-3xl"
+        style={{ marginBottom: 'calc(0.5rem + var(--safe-bottom))', filter: 'drop-shadow(0 4px 14px rgba(79, 70, 229, 0.18)) drop-shadow(0 0 0.5px rgba(79, 70, 229, 0.5))' }}
       >
-        <ul className="mx-auto flex max-w-3xl">
-          {items.map((item) => (
-            <li key={item.to} className="flex-1">
-              {item.fab ? (
-                <NavLink to={item.to} end aria-label={item.label} className="flex min-h-14 flex-col items-center justify-center">
-                  <span className="-mt-5 flex size-12 items-center justify-center rounded-full bg-teal-700 text-white shadow-lg shadow-indigo-600/40"><Icon name={item.icon} className="h-6 w-6" /></span>
-                </NavLink>
-              ) : (
-                <NavLink
-                  to={item.to}
-                  end={item.to === '/' || item.to === '/more'}
-                  className={({ isActive }) =>
-                    `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-                      isActive ? 'text-teal-700 dark:text-teal-400' : 'text-neutral-500'
-                    }`
-                  }
-                >
-                  <Icon name={item.icon} />
-                  {item.label}
-                </NavLink>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div
+          className="rounded-3xl bg-white dark:bg-neutral-900"
+          style={{ WebkitMaskImage: NOTCH, maskImage: NOTCH }}
+        >
+          <ul className="grid grid-cols-[1fr_6rem_1fr]">
+            <li className="flex">{items.slice(0, Math.max(fabAt, 0)).map(tab)}</li>
+            <li aria-hidden />
+            <li className="flex">{items.slice(fabAt + 1).map(tab)}</li>
+          </ul>
+        </div>
+        {fabAt >= 0 && (
+          <NavLink to={items[fabAt].to} end aria-label={items[fabAt].label} className="absolute left-1/2 top-0 flex size-[3.25rem] -translate-x-1/2 translate-y-0.5 items-center justify-center rounded-full bg-teal-700 text-white shadow-lg shadow-indigo-600/40">
+            <Icon name={items[fabAt].icon} className="h-6 w-6" />
+          </NavLink>
+        )}
       </nav>
     </div>
   )

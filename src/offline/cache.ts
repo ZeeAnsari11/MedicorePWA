@@ -35,3 +35,20 @@ export async function writeCache(db: UserDb, key: string, body: unknown, now = D
     /* quota or closed database: the screen keeps working from memory */
   }
 }
+
+/**
+ * Takes the row with `id` out of every saved copy of the list at `path` (all branch scopes and filters), so a screen that
+ * reads it from the device no longer shows a record the server has since confirmed or removed. Never throws.
+ */
+export async function removeFromCachedLists(db: UserDb, path: string, id: string): Promise<void> {
+  try {
+    const t = table(db)
+    const rows = await t.toCollection().filter((r) => r.key.split('|')[2]?.split('?')[0] === path && Array.isArray(r.body)).toArray()
+    for (const r of rows) {
+      const left = (r.body as { id?: string }[]).filter((x) => x.id !== id)
+      if (left.length !== (r.body as unknown[]).length) await t.put({ ...r, body: left })
+    }
+  } catch {
+    /* the list refreshes from the server when it is next online */
+  }
+}

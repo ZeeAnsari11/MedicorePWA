@@ -176,6 +176,24 @@ describe('New sale: the web rules', () => {
     expect(calls[0].body.orderBookerId).toBeUndefined()
   })
 
+  it('the Walk-in Customer is offered to an admin only, and a walk-in left in a draft is cleared for anyone else', async () => {
+    const walkIn = { id: 'w1', name: 'Walk-in Customer', branchId: 'b1', isWalkIn: true, outstandingBalance: 0 }
+    const handlers = { ...base, 'GET /customers': { body: [walkIn, ali] } }
+    localStorage.setItem('draft:sale:t1:u1', JSON.stringify({ savedAt: Date.now(), data: { picked: '', pickedBooker: '', customerId: 'w1', method: 'CASH', status: 'UNPAID', partialAmount: '', notes: '', lines: [] } }))
+    await openApp('/sales/new', SELL, handlers, { heading: 'New Sale' })
+    await userEvent.click(screen.getByRole('combobox', { name: 'Customer' }))
+    expect(await screen.findByRole('option', { name: /Ali Traders/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Walk-in/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Customer' })).toHaveTextContent('Select a customer')
+  })
+
+  it('an admin still sees the Walk-in Customer in the customer list', async () => {
+    const walkIn = { id: 'w1', name: 'Walk-in Customer', branchId: 'b1', isWalkIn: true, outstandingBalance: 0 }
+    await openApp('/sales/new', SELL, { ...base, 'GET /customers': { body: [walkIn, ali] } }, { heading: 'New Sale', admin: true })
+    await userEvent.click(screen.getByRole('combobox', { name: 'Customer' }))
+    expect((await screen.findAllByRole('option', { name: /Walk-in/ })).length).toBeGreaterThan(0)
+  })
+
   it('resumes an unfinished sale like the web, and Discard draft throws it away', async () => {
     localStorage.setItem('draft:sale:t1:u1', JSON.stringify({ savedAt: Date.now(), data: { picked: '', pickedBooker: '', customerId: 'c1', method: 'CASH', status: 'UNPAID', partialAmount: '', notes: 'later', lines: [] } }))
     await openApp('/sales/new', SELL, base, { heading: 'New Sale' })

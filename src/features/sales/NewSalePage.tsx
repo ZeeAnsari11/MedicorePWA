@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
-import { useAuth } from '@/auth/auth-store'
+import { authStore, useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
 import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useDialogDraft } from '@/lib/form-draft'
@@ -12,6 +12,7 @@ import { SearchSelect } from '@/components/ui/SearchSelect'
 import { CustomerPicker } from './CustomerPicker'
 import { useOnline } from '@/hooks/useOnline'
 import { formatRs, moneyAmount, priceAmount, wholeAmount } from '@/lib/money'
+import { removeFromCachedLists } from '@/offline/cache'
 import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
@@ -53,6 +54,8 @@ function linesFromItems(items: SaleItem[], prefix: string, challan?: { number: s
     return [...paid, ...bonusOnly]
   })
 }
+/** The branch's walk-in customer: flagged by the API, or (as a fallback) named like it. */
+const isWalkInCustomer = (c: CustomerRow) => !!c.isWalkIn || c.name.trim().toLowerCase() === 'walk-in customer'
 const linesFromChallan = (c: OpenChallan) => linesFromItems(c.items, `dc-${c.id}`, { number: c.challanNumber })
 
 
@@ -87,6 +90,8 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
   const [customerId, setCustomerId] = useState(editSale?.customerId ?? queuedBody?.customerId ?? '') // '' = not chosen yet; an order always names a customer (the Walk-in Customer for a walk-in)
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [detailsCollapsed, setDetailsCollapsed] = useState(false)
+  const [folded, setFolded] = useState({ customer: false, add: false, pay: false })
+  const fold = (k: keyof typeof folded) => setFolded((f) => ({ ...f, [k]: !f[k] }))
   const [showLines, setShowLines] = useState(false)
   const [status, setStatus] = useState<PaymentStatus>('UNPAID')
   const [partialAmount, setPartialAmount] = useState('')
@@ -114,16 +119,21 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
   const bookerId = pickedBooker && (bookers.data ?? []).some((o) => o.id === pickedBooker) ? pickedBooker : ownId
   const bookerName = editSale?.orderBookerName ?? (bookers.data ?? []).find((o) => o.id === bookerId)?.name ?? record?.fullName ?? ''
 
+  // Only an admin can sell to the Walk-in Customer: for anyone else it is not offered on a new sale (an existing sale keeps it).
+  const hideWalkIn = !isAdmin(record) && !isEdit
   const customerOptions = useMemo(
     () => [
-      ...(customers.data ?? []).map((c) => ({ value: c.id, label: c.name, hint: c.phone, place: c.territory || c.city })),
+      ...(customers.data ?? []).filter((c) => !(hideWalkIn && isWalkInCustomer(c))).map((c) => ({ value: c.id, label: c.name, hint: c.phone, place: c.territory || c.city })),
       ...pendingCustomers.map((o) => ({ value: o.clientId, label: String(bodyOf(o).name ?? ''), hint: 'pending · not on server yet' })),
     ],
-    [customers.data, pendingCustomers],
+    [customers.data, pendingCustomers, hideWalkIn],
   )
   const pendingCustomerOp = pendingCustomers.find((o) => o.clientId === customerId)
   const [addingCustomer, setAddingCustomer] = useState(false)
-  const pickerOptions = useMemo(() => [{ value: '', label: 'Walk-in Customer' }, ...customerOptions], [customerOptions])
+  const pickerOptions = useMemo(() => (hideWalkIn ? customerOptions : [{ value: '', label: 'Walk-in Customer' }, ...customerOptions]), [customerOptions, hideWalkIn])
+  // A walk-in chosen earlier (a resumed draft) is cleared for someone who may not sell to it.
+  const chosenWalkIn = hideWalkIn && (customers.data ?? []).some((c) => c.id === customerId && isWalkInCustomer(c))
+  useEffect(() => { if (chosenWalkIn) setCustomerId('') }, [chosenWalkIn])
 
   // The invoice total is a whole amount (1,012.2 becomes 1,012); the lines keep their decimals.
   const grandTotal = Math.round(lines.reduce((s, l) => s + lineTotal(l), 0))
@@ -250,7 +260,12 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
         nav(backTo)
       } catch (e) {
         // A 409 means a payment or return landed meanwhile (or the order was processed): go back to the list where it shows so.
-        if (e instanceof ApiError && e.status === 409) nav(backTo)
+        if (e instanceof ApiError && e.status === 409) {
+          const db = authStore.db()
+          if (isPendingOrder && db) await removeFromCachedLists(db, '/sales/orders/mine', editSale.id)
+          invalidateApi()
+          nav(backTo)
+        }
         else setError(e instanceof ApiError ? e.message : (e as Error).message)
       } finally {
         setSaving(false)
@@ -333,9 +348,11 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
       {!isAdmin(record) ? (
         // Everyone but an admin has a fixed branch and is their own Order Booker, and pays by the default method: only the customer is theirs to pick.
         <section className={sectionCls} aria-label="Customer">
-          <div className="block text-sm"><span className="mb-1 block">Customer</span>
+          <CardTitle icon={<SectionIcon><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></SectionIcon>} title="Customer" open={!folded.customer} onToggle={() => fold('customer')} controls="customer-card"
+            summary={customerOptions.find((c) => c.value === customerId)?.label} />
+          <div id="customer-card" hidden={folded.customer} className="block text-sm"><span className="mb-1 block">Customer</span>
             {/* A customer not in the list yet is added from the picker; offline it is saved on this device and the order waits for it. */}
-            <CustomerPicker value={customerId} options={pickerOptions} onChange={setCustomerId} emptyLabel="Walk-in (no customer)" disabled={!branchId} onCreate={!isEdit && branchId ? () => setAddingCustomer(true) : undefined} />
+            <CustomerPicker value={customerId} options={pickerOptions} onChange={setCustomerId} emptyLabel={hideWalkIn ? 'Select a customer' : 'Walk-in (no customer)'} disabled={!branchId} onCreate={!isEdit && branchId ? () => setAddingCustomer(true) : undefined} />
           </div>
         </section>
       ) : (
@@ -375,15 +392,14 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
       )}
 
       <section className={sectionCls} aria-label="Add products">
-        <h2 className="flex items-center gap-3 text-base font-semibold">
-          <SectionIcon><path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></SectionIcon>
-          Add Products
-        </h2>
+        <CardTitle icon={<SectionIcon><path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></SectionIcon>} title="Add Products" open={!folded.add} onToggle={() => fold('add')} controls="add-products-card" />
+        <div id="add-products-card" hidden={folded.add}>
         <EntryRow
           key={`${editing?.groupId ?? 'new'}-${lines.length === 0 ? 'empty' : 'lines'}-${notice ?? ''}`}
           products={products.data ?? []} productsLoading={products.loading && !products.data} branchId={branchId} customerId={customerId && !pendingCustomerOp ? customerId : ''}
           lines={lines} restore={restoreByBatch} editing={editing} canViewPrices={canViewPrices} admin={isAdmin(record)} onCommit={onCommit} onCancelEdit={() => setEditing(null)}
         />
+        </div>
       </section>
 
       <div className="space-y-2">
@@ -443,10 +459,8 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
       )}
 
       <section className={sectionCls} aria-label="Payment information">
-        <h2 className="flex items-center gap-3 text-base font-semibold">
-          <SectionIcon><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></SectionIcon>
-          Payment Information
-        </h2>
+        <CardTitle icon={<SectionIcon><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></SectionIcon>} title="Payment Information" open={!folded.pay} onToggle={() => fold('pay')} controls="payment-card" />
+        <div id="payment-card" hidden={folded.pay} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           {/* Payment status and Amount paid are for admins; everyone else books the order unpaid (as on the web). */}
           {isEdit && isAdmin(record) && <p className="col-span-2 text-sm text-neutral-500">{isPendingOrder ? 'Payment is recorded once the order is processed.' : 'Unpaid invoice: payment is recorded separately after saving.'}</p>}
@@ -468,6 +482,7 @@ export default function NewSalePage({ editSale, queued }: { editSale?: Sale; que
           <label className="col-span-2 block text-sm">Remarks
             <input className={inputCls} placeholder="Optional" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
+        </div>
         </div>
         <div className="border-t border-neutral-200 pt-3 text-right dark:border-neutral-800">
           <p className="text-xs text-neutral-500">Grand total</p>
@@ -522,6 +537,18 @@ const iconCls = 'size-5'
 /** Round teal badge that leads each section card. */
 function SectionIcon({ children }: { children: React.ReactNode }) {
   return <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-white"><svg viewBox="0 0 24 24" className={iconCls} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg></span>
+}
+/** A card heading that folds the card's body away; `summary` is what the folded card still shows. */
+function CardTitle({ icon, title, open, onToggle, controls, summary }: { icon: React.ReactNode; title: string; open: boolean; onToggle: () => void; controls: string; summary?: string }) {
+  return (
+    <h2 className="text-base font-semibold">
+      <button type="button" className="flex min-h-11 w-full items-center gap-3 text-left" aria-expanded={open} aria-controls={controls} onClick={onToggle}>
+        {icon}
+        <span className="min-w-0 flex-1">{title}{!open && summary && <span className="block truncate text-xs font-normal text-neutral-500">{summary}</span>}</span>
+        <span aria-hidden className="text-neutral-500">{open ? '⌃' : '⌄'}</span>
+      </button>
+    </h2>
+  )
 }
 const sectionCls = 'space-y-3 rounded-2xl border border-neutral-200 bg-white p-3 shadow-sm dark:border-neutral-800 dark:bg-neutral-900'
 

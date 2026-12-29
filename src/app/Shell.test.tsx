@@ -32,7 +32,7 @@ describe('F2 app shell', () => {
   it('navigates between primary tabs', async () => {
     await renderAt('/')
     const nav = screen.getByRole('navigation', { name: 'Primary' })
-    expect(within(nav).getAllByRole('link')).toHaveLength(5)
+    expect(within(nav).getAllByRole('link')).toHaveLength(4)
     await userEvent.click(within(nav).getByRole('link', { name: 'Sales' }))
     expect(screen.getByRole('heading', { name: 'Sales' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Sales' })).toHaveAttribute('aria-current', 'page')

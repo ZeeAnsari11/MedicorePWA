@@ -1,7 +1,11 @@
+import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
+import { authStore } from '@/auth/auth-store'
 import { btn } from '@/components/ui/Modal'
 import { EmptyState, LoadingState } from '@/components/ui/States'
 import { useOnline } from '@/hooks/useOnline'
+import { removeFromCachedLists } from '@/offline/cache'
+import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import type { Sale } from './api'
 import NewSalePage from './NewSalePage'
@@ -13,6 +17,13 @@ export default function EditPendingOrderPage() {
   const { id } = useParams<{ id: string }>()
   const online = useOnline()
   const q = useApiQuery<Sale>(id ? `/sales/${id}` : null)
+  // Confirmed (or removed) meanwhile: it leaves the saved Pending Orders list at once instead of waiting for the next refresh.
+  const gone = !!id && ((!!q.data && q.data.status !== 'PENDING' && !q.fromCache) || (!q.data && !q.loading && online))
+  useEffect(() => {
+    const db = authStore.db()
+    if (!gone || !db || !id) return
+    void removeFromCachedLists(db, '/sales/orders/mine', id).then(invalidateApi)
+  }, [gone, id])
   if (q.data && q.data.status === 'PENDING') {
     return <NewSalePage key={`${q.data.id}-${q.data.items.length}-${q.data.grandTotal}`} editSale={q.data} />
   }

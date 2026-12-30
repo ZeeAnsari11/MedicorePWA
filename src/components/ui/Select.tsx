@@ -49,7 +49,14 @@ export function Select({ value: raw = '', onChange, className = '', disabled, ch
   useEffect(() => {
     if (!open) return
     const away = (e: Event) => { const t = e.target as Node; if (!panel.current?.contains(t) && !trigger.current?.contains(t)) setOpen(false) }
-    const move = (e: Event) => { if (!panel.current?.contains(e.target as Node)) setOpen(false) }
+    // The search box's on-screen keyboard resizes and scrolls the page as the list opens; that must not close it (it flickered shut on phones).
+    const typing = () => !!panel.current?.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement
+    const width = window.innerWidth
+    const move = (e: Event) => {
+      if (panel.current?.contains(e.target as Node)) return
+      if (typing() || (e.type === 'resize' && window.innerWidth === width)) { place(); return }
+      setOpen(false)
+    }
     document.addEventListener('mousedown', away)
     document.addEventListener('touchstart', away)
     window.addEventListener('scroll', move, true)

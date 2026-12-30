@@ -4,7 +4,7 @@ import { useAuth } from '@/auth/auth-store'
 import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
-import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
+import { btn, cardCls, inputCls } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { moneyAmount, wholeAmount } from '@/lib/money'
@@ -83,7 +83,7 @@ export default function SalesPage() {
         <div><h1 className="text-[22px] font-bold tracking-tight">Sales</h1><p className="text-sm text-neutral-500">Invoices sold to customers</p></div>
         <FilterToggle />
       </div>
-      <div className="flex gap-2">
+      {canView && <div className="flex gap-2">
         <div className="relative flex flex-1 gap-2">
           {canView && <button className={`${btn} flex-1`} aria-expanded={reportMenu} onClick={() => setReportMenu((o) => !o)}>Download Report</button>}
           {canView && reportMenu && (
@@ -93,9 +93,8 @@ export default function SalesPage() {
               {can(record, 'sales:read') && <button role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800" onClick={() => { setReportMenu(false); setSupplyOpen(true) }}>Supply reports</button>}
             </div>
           )}
-          {can(record, 'sales:create') && <Link className={`${btnPrimary} flex-1 text-center`} to="/sales/new">+ New Sale</Link>}
         </div>
-      </div>
+      </div>}
 
       <FilterPanel activeCount={Object.values(f).filter(Boolean).length}>
       <input className={inputCls} type="search" aria-label="Search invoices" placeholder="Search invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />

@@ -34,6 +34,7 @@ import {
   type Batch, type EntryDraft, type SaleLine, type SaleRateMode,
 } from './lines'
 import { Select } from '@/components/ui/Select'
+import { formatPacking } from '@/lib/packing'
 
 let seq = 0
 /** An OPEN delivery challan of the customer: goods already handed over; the sale bills them. */
@@ -586,6 +587,11 @@ function EntryRow({
   // The first line remounts this row, so it takes the cursor back when it appears after one has been added.
   useEffect(() => { if (lines.length > 0 && !editing) focusSearch() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const product = products.find((p) => p.id === draft.productId)
+  // In-stock count beside each product in the list (expired batches left out); products with no batches are at 0.
+  // Without stock access (or while loading) the capsule is left off.
+  const rollup = useApiQuery<{ productId: string; quantity: number }[]>('/inventory/stock-counts', { branchId }, { branch: branchId || null })
+  const stockOf = useMemo(() => new Map((rollup.data ?? []).map((r) => [r.productId, r.quantity])), [rollup.data])
+  const stockListed = rollup.data !== undefined
   const batches = useProductBatches(draft.productId || null, branchId || null)
   const available = useMemo(
     () => withRemainingStock(eligibleBatches((batches.data ?? []).map((b) => (restore.has(b.id) ? { ...b, quantity: b.quantity + (restore.get(b.id) ?? 0) } : b))), usedByBatch(lines, editing?.groupId)),
@@ -652,13 +658,13 @@ function EntryRow({
       <div>
         <SearchSelect
           label="Product" value={draft.productId} placeholder={productsLoading ? 'Loading products…' : 'Search product or generic name'} disabled={!branchId}
-          options={products.map((p) => ({ value: p.id, label: p.name, pack: p.packing, hint: p.genericName }))} hintSearchLabel="Search by generic name"
+          options={products.map((p) => ({ value: p.id, label: p.name, pack: formatPacking(p.packing), hint: p.genericName, badge: stockListed ? Math.max(stockOf.get(p.id) ?? 0, 0) : undefined }))} hintSearchLabel="Search by generic name"
           onChange={(id) => { set({ productId: id, batchId: '', unitPrice: '' }); setPriceTouched(false) }}
         />
         {err('product')}
         {product && (
           <div className="mt-2 flex items-start justify-between gap-2 rounded-xl bg-neutral-50 px-3 py-2 dark:bg-neutral-900">
-            <div className="min-w-0"><p className="truncate text-sm font-semibold">{product.name}{product.packing ? <span className="font-normal text-neutral-500"> · {product.packing}</span> : null}</p>{product.genericName && <p className="truncate text-xs text-neutral-500">Generic: {product.genericName}</p>}</div>
+            <div className="min-w-0"><p className="truncate text-sm font-semibold">{product.name}{product.packing ? <span className="font-normal text-neutral-500"> · {formatPacking(product.packing)}</span> : null}</p>{product.genericName && <p className="truncate text-xs text-neutral-500">Generic: {product.genericName}</p>}</div>
             {stockKnown && <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${available.reduce((n, b) => n + b.quantity, 0) > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'}`}>{available.reduce((n, b) => n + b.quantity, 0)} in stock</span>}
           </div>
         )}

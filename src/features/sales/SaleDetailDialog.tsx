@@ -15,6 +15,7 @@ import { useReturnMode } from '../returns/return-mode'
 import { netOf, paymentProblem, remainingOf, type OrderBooker, type PaymentMethod, type Sale, type SaleItem, type SalePayment } from './api'
 import { openPdf } from './openPdf'
 import { Select } from '@/components/ui/Select'
+import { formatPacking } from '@/lib/packing'
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 const today = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}` }
@@ -206,7 +207,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
                     <tr key={i} className={`border-t border-neutral-200 align-top dark:border-neutral-800 [&>td]:px-2 [&>td]:py-1 ${flagged(it) ? 'bg-amber-100/70 dark:bg-amber-900/20' : ''}`}>
                       <td className="text-neutral-500">{i + 1}</td>
                       <td className="font-medium">{it.productName}{it.fromChallan && <span className={`${chip} ml-2`} title="From a delivery challan">DC</span>}</td>
-                      {showDescription && <td className="text-neutral-500">{it.productDescription ?? ''}</td>}{showPacking && <td>{it.packing ?? ''}</td>}
+                      {showDescription && <td className="text-neutral-500">{it.productDescription ?? ''}</td>}{showPacking && <td>{formatPacking(it.packing)}</td>}
                       <td className="text-neutral-500">{it.batchAllocations.map((a) => (it.batchAllocations.length > 1 ? `${a.batchNumber} (${a.quantity})` : a.batchNumber)).join(', ')}</td>
                       <td>{[...new Set(it.batchAllocations.map((a) => new Date(a.expiryDate).toLocaleDateString('en-GB')))].join(', ')}</td>
                       <td className="text-right">{it.quantity}</td>{showBonus && <td className="text-right">{it.bonusQuantity || '—'}</td>}{showReturn && <td className="text-right">{returnedText(it) || '—'}</td>}

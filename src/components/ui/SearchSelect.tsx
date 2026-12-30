@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { inputCls } from './Modal'
 
-export type SearchOption = { value: string; label: string; hint?: string; /** Shown right after the label, e.g. a product's pack size (12's) */ pack?: string }
+export type SearchOption = { value: string; label: string; hint?: string; /** Shown right after the label, e.g. a product's pack size (12's) */ pack?: string; /** A count capsule on the right (e.g. stock): green above 0, red at 0 */ badge?: number }
 
 /**
  * Type-to-find picker for long lists (products, customers). Shows the best matches only, so thousands of rows stay fast
@@ -82,8 +82,12 @@ export function SearchSelect({
             <li role="option" aria-selected={!value} className="cursor-pointer px-3 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800" onMouseDown={(e) => { e.preventDefault(); onChange(''); setOpen(false) }}>{emptyLabel}</li>
           )}
           {matches.map((o) => (
-            <li key={o.value} role="option" aria-selected={o.value === value} className="cursor-pointer px-3 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800" onMouseDown={(e) => { e.preventDefault(); onChange(o.value); setOpen(false) }}>
-              {o.label}{o.pack && <span className="ml-2 text-xs text-neutral-500">{o.pack}</span>}{o.hint && <span className="ml-2 text-xs text-neutral-500">{o.hint}</span>}
+            <li key={o.value} role="option" aria-selected={o.value === value} className={`cursor-pointer px-3 hover:bg-neutral-100 dark:hover:bg-neutral-800 ${o.badge !== undefined ? 'border-b border-neutral-200 py-1 dark:border-neutral-800' : 'py-2'}`} onMouseDown={(e) => { e.preventDefault(); onChange(o.value); setOpen(false) }}>
+              <span className="flex items-center">
+                <span className="min-w-0 flex-1 truncate">{o.label}{o.pack && <span className="ml-2 text-xs font-bold text-neutral-500">{o.pack}</span>}</span>
+                {o.badge !== undefined && <span className={`ml-2 inline-flex min-w-7 shrink-0 items-center justify-center rounded-full px-2.5 text-xs font-semibold leading-5 ${o.badge > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'}`}>{o.badge}</span>}
+                {o.hint && <span className="ml-2 max-w-[45%] shrink-0 truncate text-xs text-neutral-500">{o.hint}</span>}
+              </span>
             </li>
           ))}
           {matches.length === 0 && <li className="px-3 py-2 text-neutral-500">No matches</li>}

@@ -26,6 +26,7 @@ function params(q: SupplyQuery): string {
 }
 export const supplyLedgerPath = (q: SupplyQuery) => `/reports/supply-ledger?${params(q)}`
 export const supplySummaryPath = (q: SupplyQuery) => `/reports/supply-summary?${params(q)}`
+export const supplyProductSummaryPath = (q: SupplyQuery) => `/reports/supply-product-summary?${params(q)}`
 
 /** The territories used with the ticked cities, sorted, with the "no territory" choice last. */
 export function territoriesOfCities(cities: string[], places: { city: string; territory: string }[]): string[] {

@@ -17,6 +17,7 @@ import type { ManufacturerRow, ProductRow, ProductVendorSummary } from './api'
 import { BarcodeDialog } from './BarcodeDialog'
 import { ProductFormDialog } from './ProductFormDialog'
 import { Select } from '@/components/ui/Select'
+import { formatPacking } from '@/lib/packing'
 
 const money = (n?: number) => (typeof n === 'number' ? moneyAmount(n) : '—')
 
@@ -93,7 +94,7 @@ export default function ProductsPage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-[15px] font-semibold">{p.name}</p>
-                  <p className="text-neutral-500">{[p.genericName, p.manufacturer?.name, p.packing].filter(Boolean).join(' · ')}</p>
+                  <p className="text-neutral-500">{[p.genericName, p.manufacturer?.name, formatPacking(p.packing)].filter(Boolean).join(' · ')}</p>
                   <p className="text-neutral-500">Unit {p.unit}{p.barcode ? ` · ${p.barcode}` : ''}</p>
                   <p className="text-neutral-500">TP {priceAmount(p.tp)} · CP {priceAmount(p.cp)} · RP {money(p.rp)}</p>
                   {(vendorsOf.get(p.id) ?? []).length > 0 && <p className="text-neutral-500">Vendors: {vendorsOf.get(p.id)!.map((v) => v.company).join(', ')}</p>}

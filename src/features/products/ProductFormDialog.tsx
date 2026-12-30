@@ -18,6 +18,7 @@ import {
 } from './api'
 import { VendorPricing } from './VendorPricing'
 import { Select } from '@/components/ui/Select'
+import { typedPacking } from '@/lib/packing'
 
 type Vendor = { id: string; company: string; branchId?: string; isActive?: boolean }
 type Quick = 'manufacturer' | 'vendor' | 'category' | null
@@ -35,7 +36,7 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
   const [v, setV] = useState<ProductValues>({
     branchId: product?.branchId ?? bc.defaultBranchId, name: product?.name ?? '', genericName: product?.genericName ?? '',
     manufacturerId: product?.manufacturerId ?? '', vendorId: '', categoryId: product?.categoryId ?? '', barcode: product?.barcode ?? '',
-    unit: product?.unit ?? '', packing: product?.packing ?? '', description: product?.description ?? '', cp: product ? String(product.cp) : '', tp: product ? String(product.tp) : '',
+    unit: product?.unit ?? '1', packing: product?.packing ?? '', description: product?.description ?? '', cp: product ? String(product.cp) : '', tp: product ? String(product.tp) : '',
     rp: product?.rp !== undefined ? String(product.rp) : '', minStockLevel: product?.minStockLevel !== undefined ? String(product.minStockLevel) : '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -44,9 +45,9 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
   // Manufacturer/vendor/category added offline from this form: the product (and its vendor link) wait for them.
   const [quickOps, setQuickOps] = useState<string[]>([])
   const [quick, setQuick] = useState<Quick>(null)
-  const blank: ProductValues = { branchId: bc.defaultBranchId, name: '', genericName: '', manufacturerId: '', vendorId: '', categoryId: '', barcode: '', unit: '', packing: '', description: '', cp: '', tp: '', rp: '', minStockLevel: '' }
+  const blank: ProductValues = { branchId: bc.defaultBranchId, name: '', genericName: '', manufacturerId: '', vendorId: '', categoryId: '', barcode: '', unit: '1', packing: '', description: '', cp: '', tp: '', rp: '', minStockLevel: '' }
   // A new product still equal to its starting values (only the branch preset) is not worth keeping.
-  const draft = useDialogDraft<ProductValues>('product', creating, v, setV, (d) => (Object.keys(blank) as (keyof ProductValues)[]).every((k) => k === 'branchId' || !String(d[k] ?? '').trim()))
+  const draft = useDialogDraft<ProductValues>('product', creating, v, (d) => setV({ ...d, unit: d.unit || '1' }), (d) => (Object.keys(blank) as (keyof ProductValues)[]).every((k) => k === 'branchId' || k === 'unit' || !String(d[k] ?? '').trim()))
   const set = (k: keyof ProductValues, val: string) => setV((p) => ({ ...p, [k]: val }))
   // TP depends on CP and RP on TP, so changing a price re-checks its neighbours immediately (as the web form does).
   const setPrice = (k: 'cp' | 'tp' | 'rp', val: string) => {
@@ -102,7 +103,16 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
   const text = (k: keyof ProductValues, label: string, extra: { type?: string; step?: string; disabled?: boolean; placeholder?: string } = {}) => (
     <div>
       <label className="block text-sm">{label}
-        <input className={inputCls} type={extra.type ?? 'text'} step={extra.step} inputMode={extra.type === 'number' ? 'decimal' : undefined} disabled={extra.disabled} placeholder={extra.placeholder} value={v[k]} aria-invalid={!!errors[k]} onChange={(e) => (k === 'cp' || k === 'tp' || k === 'rp' ? setPrice(k, e.target.value) : set(k, e.target.value))} />
+        <input className={inputCls} type={extra.type ?? 'text'} step={extra.step} inputMode={extra.type === 'number' ? 'decimal' : undefined} disabled={extra.disabled} placeholder={extra.placeholder} value={v[k]} aria-invalid={!!errors[k]} onChange={(e) => {
+          if (k === 'packing') {
+            // The 's is always there: 12 shows 12's with the caret before the 's.
+            const el = e.target
+            const { text, caret } = typedPacking(el.value)
+            set('packing', text)
+            requestAnimationFrame(() => el.setSelectionRange(caret, caret))
+          } else if (k === 'cp' || k === 'tp' || k === 'rp') setPrice(k, e.target.value)
+          else set(k, e.target.value)
+        }} />
       </label>
       {err(k)}
     </div>

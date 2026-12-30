@@ -16,6 +16,7 @@ import { FullReturnConfirm, ReturnRowsPanel, ReturnsSection, ReturnSummaryPanel,
 import { useReturnMode } from '../returns/return-mode'
 import { outstandingOf, paymentProblem, type Purchase, type PurchasePayment } from './api'
 import { Select } from '@/components/ui/Select'
+import { formatPacking } from '@/lib/packing'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const METHODS: { value: PaymentMethod; label: string }[] = [{ value: 'CASH', label: 'Cash' }, { value: 'CARD', label: 'Card' }, { value: 'BANK_TRANSFER', label: 'Bank transfer' }]
@@ -149,7 +150,7 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
                     // A line with a discount is highlighted.
                     <tr key={i} className={`border-t border-neutral-200 align-top dark:border-neutral-800 [&>td]:px-2 [&>td]:py-1 ${(it.discountPercent ?? 0) > 0 ? 'bg-amber-100/70 dark:bg-amber-400/15' : ''}`}>
                       <td className="text-neutral-500">{i + 1}</td><td className="font-medium">{it.productName ?? it.productId}</td>
-                      {showDescription && <td className="text-neutral-500">{it.productDescription ?? ''}</td>}{showPacking && <td>{it.packing ?? ''}</td>}
+                      {showDescription && <td className="text-neutral-500">{it.productDescription ?? ''}</td>}{showPacking && <td>{formatPacking(it.packing)}</td>}
                       <td className="text-neutral-500">{it.batchNumber}</td><td>{new Date(it.expiryDate).toLocaleDateString('en-GB')}</td>
                       <td className="text-right">{it.quantity}</td>{showBonus && <td className="text-right">{it.bonusQuantity || '—'}</td>}{showReturn && <td className="text-right">{returnedQty(it.batchId) || '—'}</td>}
                       <td className="text-right">{priceAmount(it.purchasePrice)}</td><td className="text-right">{moneyAmount(it.quantity * it.purchasePrice)}</td>

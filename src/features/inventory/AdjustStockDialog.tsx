@@ -10,6 +10,7 @@ import { performWrite } from '@/offline/write'
 import type { ProductRow } from '../products/api'
 import { useBranchChoice } from '../shared/branch'
 import { Select } from '@/components/ui/Select'
+import { formatPacking } from '@/lib/packing'
 
 type Form = { productId: string; batchNumber: string; expiryDate: string; operation: 'add' | 'subtract' | 'set'; quantity: string; purchasePrice: string; sellingPrice: string; reason: string }
 const EMPTY: Form = { productId: '', batchNumber: '', expiryDate: '', operation: 'add', quantity: '0', purchasePrice: '', sellingPrice: '', reason: '' }
@@ -76,7 +77,7 @@ export function AdjustStockDialog({ defaultBranchId, onClose }: { defaultBranchI
         {e('branch') && <span className="text-xs text-red-600">{errors.branch}</span>}
       </label>
       <div className="text-sm">Product
-        <SearchSelect label="Product" value={f.productId} options={(products.data ?? []).map((p) => ({ value: p.id, label: p.name, hint: p.packing }))} onChange={(v) => set({ productId: v })} emptyLabel="Select product" disabled={!branchId} />
+        <SearchSelect label="Product" value={f.productId} options={(products.data ?? []).map((p) => ({ value: p.id, label: p.name, hint: formatPacking(p.packing) }))} onChange={(v) => set({ productId: v })} emptyLabel="Select product" disabled={!branchId} />
         {e('productId') && <p className="text-xs text-red-600">{errors.productId}</p>}
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -19,6 +19,7 @@ type Booker = { orderBookerId: string; orderBookerName: string; count: number }
 type OrderRow = { id: string; orderNumber: string; placedAt: string; customerName?: string; itemCount: number; grandTotal: number; advanceWouldCover?: number; customerAdvance?: number }
 
 import { moneyAmount, priceAmount, roundPrice, wholeAmount } from '@/lib/money'
+import { formatPacking } from '@/lib/packing'
 const money = moneyAmount
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the web. */
 const karachiToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
@@ -183,7 +184,7 @@ function OrderLines({ items, edit }: { items: Sale['items']; edit?: { values: Re
           <li key={`${it.productId}-${i}`} className={`${cardCls} ${highlighted(it) ? 'bg-amber-100/70 font-semibold dark:bg-amber-400/15' : ''}`}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p>{i + 1}. {it.productName}{it.packing ? <span className="font-normal text-neutral-500"> · {it.packing}</span> : null}</p>
+                <p>{i + 1}. {it.productName}{it.packing ? <span className="font-normal text-neutral-500"> · {formatPacking(it.packing)}</span> : null}</p>
                 {it.productDescription && <p className="font-normal text-neutral-500">{it.productDescription}</p>}
                 <p className="font-normal text-neutral-500">Batch {it.batchAllocations.map((a) => a.batchNumber).join(', ')} · Exp {expiry}</p>
                 <p className="font-normal text-neutral-500 tabular-nums">Qty {it.quantity}{it.bonusQuantity ? ` + ${it.bonusQuantity} bonus` : ''}{it.discountPercent ? ` · Disc ${it.discountPercent}%` : ''}{it.taxPercent ? ` · Tax ${it.taxPercent}%` : ''}</p>

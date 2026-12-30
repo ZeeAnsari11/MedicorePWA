@@ -23,6 +23,7 @@ import {
   type EntryDraft, type PriceChangeRow, type PurchaseLine,
 } from './lines'
 import { Select } from '@/components/ui/Select'
+import { formatPacking } from '@/lib/packing'
 
 let seq = 0
 const money = moneyAmount
@@ -77,7 +78,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
   const links = useApiQuery<VendorProductRow[]>(vendorId ? '/vendor-products' : null, { vendorId }, { branch: branchScope })
   const activeLinks = useMemo(() => (links.data ?? []).filter((l) => l.isActive), [links.data])
   const scoped = useMemo(() => { const ids = new Set(activeLinks.map((l) => l.productId)); return (products.data ?? []).filter((p) => ids.has(p.id)) }, [activeLinks, products.data])
-  const productOptions = scoped.map((p) => ({ value: p.id, label: p.name, pack: p.packing, hint: p.genericName }))
+  const productOptions = scoped.map((p) => ({ value: p.id, label: p.name, pack: formatPacking(p.packing), hint: p.genericName }))
   const vendorOptions = (vendors.data ?? []).filter((v) => v.isActive).map((v) => ({ value: v.id, label: v.company, hint: v.contactPhone }))
 
   const branchPct = branchCpPercent((branches.data ?? []).find((b) => b.id === branchId))

@@ -18,6 +18,7 @@ import { openPdf } from '../sales/openPdf'
 import { useBranchScope } from '../shared/branch'
 import { CLAIM_TEXT, claimCellLabel, claimsBase, claimToast, isPickable, PRESETS, reportQuery, selectedRows, type ClaimCreated, type ClaimDetail, type ClaimFilters, type ClaimKind, type ClaimReport, type ClaimStatus, type ClaimSummary } from './claims-api'
 import { Select } from '@/components/ui/Select'
+import { formatPacking } from '@/lib/packing'
 
 const ALL = '__all__'
 const money = (n?: number) => (n === undefined ? '—' : moneyAmount(n))
@@ -121,7 +122,7 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
         <input className={inputCls} type="date" aria-label="To date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
         <Select className={inputCls} aria-label="Manufacturer" value={manufacturerId || ALL} onChange={(e) => { setManufacturerId(e.target.value === ALL ? '' : e.target.value); setProductId('') }}><option value={ALL}>All manufacturers</option>{(filters.data?.manufacturers ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select>
         <Select className={inputCls} aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as ClaimStatus)}><option value="unclaimed">Unclaimed</option><option value="claimed">Claimed</option><option value="all">All</option></Select>
-        <div className="col-span-2"><SearchSelect label="Product" value={productId || ALL} options={[{ value: ALL, label: 'All products' }, ...products.map((p) => ({ value: p.id, label: p.packing ? `${p.name} · ${p.packing}` : p.name }))]} onChange={(v) => setProductId(v === ALL ? '' : v)} placeholder="All products" /></div>
+        <div className="col-span-2"><SearchSelect label="Product" value={productId || ALL} options={[{ value: ALL, label: 'All products' }, ...products.map((p) => ({ value: p.id, label: p.packing ? `${p.name} · ${formatPacking(p.packing)}` : p.name }))]} onChange={(v) => setProductId(v === ALL ? '' : v)} placeholder="All products" /></div>
         <button className={`${btn} col-span-2`} disabled={!filtered} onClick={() => { setFrom(def.from); setTo(def.to); setManufacturerId(''); setProductId(''); setStatus('unclaimed') }}>Clear filters</button>
       </div>
       </FilterPanel>
@@ -155,7 +156,7 @@ export function ClaimReportPage({ kind }: { kind: ClaimKind }) {
                           {canMark && <input type="checkbox" className="mt-1 size-5 shrink-0" disabled={!isPickable(kind, r)} checked={picked.has(r.key)} onChange={() => toggle(r.key)} aria-label={`Select invoice ${r.invoiceNumber}`} />}
                           <div className="min-w-0 flex-1 text-sm">
                             <div className="flex items-start justify-between gap-2">
-                              <p className="text-[15px] font-semibold">{r.productName}{r.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{r.packing}</span>}</p>
+                              <p className="text-[15px] font-semibold">{r.productName}{r.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{formatPacking(r.packing)}</span>}</p>
                               <b className="tabular-nums">{kind === 'bonus' ? <><span className="mr-1 text-xs font-normal text-neutral-500">Claimable qty</span>{r.quantity}</> : money(r.amount)}</b>
                             </div>
                             <p className="text-neutral-500">{r.invoiceNumber} · {fmtDate(r.saleDate)} · {r.customerName ?? 'Walk-in'}</p>
@@ -247,7 +248,7 @@ export function ClaimDetailPage({ kind }: { kind: ClaimKind }) {
             <ul className="space-y-2">
               {claim.items.map((i, k) => (
                 <li key={`${i.invoiceNumber}-${i.batchNumber}-${k}`} className={`${cardCls} text-sm`}>
-                  <div className="flex items-start justify-between gap-2"><p className="text-[15px] font-semibold">{i.productName}{i.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{i.packing}</span>}</p><b className="tabular-nums">{kind === 'bonus' ? <><span className="mr-1 text-xs font-normal text-neutral-500">Bonus qty</span>{i.quantity}</> : money(i.amount)}</b></div>
+                  <div className="flex items-start justify-between gap-2"><p className="text-[15px] font-semibold">{i.productName}{i.packing && <span className="ml-1 text-xs font-normal text-neutral-500">{formatPacking(i.packing)}</span>}</p><b className="tabular-nums">{kind === 'bonus' ? <><span className="mr-1 text-xs font-normal text-neutral-500">Bonus qty</span>{i.quantity}</> : money(i.amount)}</b></div>
                   <p className="text-neutral-500">{i.invoiceNumber}{i.saleDate ? ` · ${fmtDate(i.saleDate)}` : ''} · {i.customerName ?? 'Walk-in'}</p>
                   <p className="text-xs text-neutral-500">Batch {i.batchNumber}{i.expiry ? ` · Exp ${fmtDate(i.expiry)}` : ''}{i.vendors.length ? ` · ${i.vendors.join(', ')}` : ''}</p>
                   <p className="text-xs text-neutral-500">{kind === 'bonus' ? (withValues ? `CP ${money(i.cp)} (${money(i.valueCp)}) · TP ${money(i.tp)} (${money(i.valueTp)})` : '') : `Qty ${i.quantity} · Disc ${i.discountPercent ?? '—'}%`}</p>

@@ -10,13 +10,13 @@ import { useBranchChoice } from '../shared/branch'
 import { LocationQuickCreate } from './LocationQuickCreate'
 import type { OrderBooker } from './api'
 import { openPdf } from './openPdf'
-import { NO_CITY_FILTER, NO_TERRITORY_FILTER, presetRange, supplyLedgerPath, supplyProblem, supplySummaryPath, territoriesOfCities, type Preset, type SupplyFilters, type SupplyQuery } from './supply'
+import { NO_CITY_FILTER, NO_TERRITORY_FILTER, presetRange, supplyLedgerPath, supplyProblem, supplyProductSummaryPath, supplySummaryPath, territoriesOfCities, type Preset, type SupplyFilters, type SupplyQuery } from './supply'
 import { Select } from '@/components/ui/Select'
 
 const PRESETS: [Preset, string][] = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['custom', 'Custom']]
 const merged = (used: string[], listed: string[]) => [...new Set([...used, ...listed])].sort((a, b) => a.localeCompare(b))
 
-/** Filters for the Supply Ledger and Supply Summary PDFs (made by the server, so they need a connection). */
+/** Filters for the Supply Ledger, Supply Summary and Product Summary PDFs (made by the server, so they need a connection). */
 export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: { pageBranchId: string | null; canPickBookers: boolean; onClose: () => void }) {
   const { record } = useAuth()
   const online = useOnline()
@@ -82,11 +82,12 @@ export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: {
   const off = problem !== null || opening || !online
 
   return (
-    <Modal title="Supply reports" onClose={onClose} wide footer={<>
-      <button className={`${btn} mr-auto`} onClick={clear}>Clear filters</button>
-      <button className={btn} disabled={off} onClick={() => void open(supplySummaryPath(query))}>Supply Summary</button>
-      <button className={btnPrimary} disabled={off} onClick={() => void open(supplyLedgerPath(query))}>Supply Ledger</button>
-    </>}>
+    <Modal title="Supply reports" onClose={onClose} wide footer={<div className="flex w-full flex-nowrap items-center gap-1.5">
+      <button className={`${btn} mr-auto px-2! text-xs!`} onClick={clear}>Clear filters</button>
+      <button className={`${btn} px-2! text-xs!`} disabled={off} onClick={() => void open(supplyProductSummaryPath(query))}>Product Summary</button>
+      <button className={`${btn} px-2! text-xs!`} disabled={off} onClick={() => void open(supplySummaryPath(query))}>Supply Summary</button>
+      <button className={`${btnPrimary} px-2! text-xs!`} disabled={off} onClick={() => void open(supplyLedgerPath(query))}>Supply Ledger</button>
+    </div>}>
       <p className="text-sm text-neutral-500">Printable sheets for the supply run: invoices with their lines, and a summary to collect against.</p>
       {!online && <p role="status" className="text-xs text-neutral-500">The sheets are made by the server, so they need a connection.</p>}
       {bc.canChoose && (

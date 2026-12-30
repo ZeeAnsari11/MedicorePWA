@@ -44,7 +44,9 @@ export function SsrPage() {
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   // Ticked top-level rows of the current view: an export carries only these (none ticked: everything), as on the web.
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  useEffect(() => setSelected(new Set()), [view])
+  // Product view only: the PDF is then the Product Summary (invoices per product) of the ticked products, as on the web.
+  const [productSummary, setProductSummary] = useState(false)
+  useEffect(() => { setSelected(new Set()); setProductSummary(false) }, [view])
   const [drill, setDrill] = useState<{ id: string; label: string } | null>(null)
   const [reportMenu, setReportMenu] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -64,7 +66,8 @@ export function SsrPage() {
 
   const reset = () => { setFrom(def.from); setTo(def.to); setSalesmen([]); setSearchInput(''); setSearch(''); setPage(1) }
   const run = (fn: () => Promise<void>) => { setExportError(null); fn().catch((e) => setExportError(errText(e))) }
-  const exp = (format: 'xlsx' | 'csv' | 'pdf') => run(() => format === 'pdf' ? openPdf(`/reports/ssr/export?${ssrQuery({ ...exportParams, format })}`) : downloadFile(`/reports/ssr/export?${ssrQuery({ ...exportParams, format })}`, `ssr-${from}-to-${to}.${format}`))
+  const summaryPdf = view === 'product' && productSummary
+  const exp = (format: 'xlsx' | 'csv' | 'pdf') => run(() => summaryPdf && format === 'pdf' ? openPdf(`/reports/ssr/product-summary?${ssrQuery({ ...filters, rowKeys: exportParams.rowKeys })}`) : format === 'pdf' ? openPdf(`/reports/ssr/export?${ssrQuery({ ...exportParams, format })}`) : downloadFile(`/reports/ssr/export?${ssrQuery({ ...exportParams, format })}`, `ssr-${from}-to-${to}.${format}`))
 
   return (
     <section className="space-y-4">
@@ -80,7 +83,7 @@ export function SsrPage() {
               {reportMenu && (
                 <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-44 rounded-lg border border-neutral-300 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
                   {(['xlsx', 'csv', 'pdf'] as const).map((f) => (
-                    <button key={f} role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800" onClick={() => { setReportMenu(false); exp(f) }}>{f === 'xlsx' ? 'Excel (.xlsx)' : f === 'csv' ? 'CSV' : 'PDF'}</button>
+                    <button key={f} role="menuitem" className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800" onClick={() => { setReportMenu(false); exp(f) }}>{f === 'xlsx' ? 'Excel (.xlsx)' : f === 'csv' ? 'CSV' : summaryPdf ? 'Product Summary (PDF)' : 'PDF'}</button>
                   ))}
                 </div>
               )}
@@ -109,6 +112,11 @@ export function SsrPage() {
         : !report ? <LoadingState />
         : (
           <>
+            {view === 'product' && can(record, 'ssr:export') && (
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4" checked={productSummary} onChange={(e) => setProductSummary(e.target.checked)} />
+                <span>Product Summary<span className="block text-xs text-neutral-500">{productSummary ? (selected.size > 0 ? `PDF gives the invoices of the ${selected.size} ticked product${selected.size === 1 ? '' : 's'}.` : 'Tick products in the list, or download for every product sold.') : 'Tick to get invoices per product instead of the SSR sheet.'}</span></span>
+              </label>
+            )}
             <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="View">
               {VIEWS.map((v) => <button key={v.key} role="tab" aria-selected={view === v.key} className={`shrink-0 rounded-full border px-3 py-1 text-sm ${view === v.key ? 'border-teal-700 bg-teal-700 text-white' : 'border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-400'}`} onClick={() => { setView(v.key); setPage(1) }}>{v.label}</button>)}
             </div>

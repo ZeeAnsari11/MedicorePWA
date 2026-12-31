@@ -17,7 +17,7 @@ import { invalidateApi } from '@/offline/invalidate'
 import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import { useBranchChoice, useBranchScope } from '../shared/branch'
-import { receiptBody, visibleReceipts, type JournalEntry, type ReceiptKind } from './journal-api'
+import { receiptBody, receiptUpdateBody, visibleReceipts, type JournalEntry, type ReceiptKind } from './journal-api'
 import type { Account } from './payments-api'
 import { Select } from '@/components/ui/Select'
 
@@ -89,19 +89,63 @@ export function GeneralReceiptsPage() {
             {visible.length === 0 && <EmptyState title="No entries match" />}
           </ul>
         )}
-      {detail && <ReceiptDetail entry={detail} cashId={cashId} onClose={() => setDetail(null)} />}
+      {detail && <ReceiptDetail entry={entries.find((e) => e.id === detail.id) ?? detail} cashId={cashId} accounts={accounts.data ?? []} onClose={() => setDetail(null)} />}
       {recording && <NewReceipt cashId={cashId ?? ''} accounts={accounts.data ?? []} defaultBranchId={scope} onClose={() => setRecording(false)} />}
     </section>
   )
 }
 
-function ReceiptDetail({ entry, cashId, onClose }: { entry: JournalEntry; cashId?: string; onClose: () => void }) {
+function ReceiptDetail({ entry, cashId, accounts, onClose }: { entry: JournalEntry; cashId?: string; accounts: Account[]; onClose: () => void }) {
   const { record } = useAuth()
+  const [editing, setEditing] = useState(false)
+  const [direction, setDirection] = useState<'CREDIT' | 'DEBIT'>('CREDIT')
+  const [entryDate, setEntryDate] = useState('')
+  const [amountText, setAmountText] = useState('')
+  const [description, setDescription] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const cashLine = entry.lines.find((l) => l.accountId === cashId)
   const type = cashLine ? (cashLine.debit > 0 ? 'Cash In' : 'Cash Out') : '—'
   const amount = cashLine ? Math.max(cashLine.debit, cashLine.credit) : entry.totalDebit
+  // Only a live General Receipt can be edited, and it is edited in place.
+  const canEdit = entry.sourceType === 'MANUAL' && entry.status === 'POSTED' && can(record, 'acc_journal_entries:update')
+  const credit = direction === 'CREDIT'
+  const otherId = accounts.find((a) => a.systemKey === (credit ? 'OTHER_INCOME' : 'OTHER_EXPENSES'))?.id ?? ''
+  const value = Number(amountText) || 0
+  const canSave = value > 0 && !!cashId && !!otherId && description.trim().length > 0 && !!entryDate
+
+  const startEdit = () => {
+    setDirection(cashLine && cashLine.credit > 0 ? 'DEBIT' : 'CREDIT')
+    setEntryDate(new Date(entry.entryDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }))
+    setAmountText(String(amount)); setDescription(entry.description); setError(null); setEditing(true)
+  }
+  const save = async () => {
+    if (!cashId) return
+    setBusy(true); setError(null)
+    try {
+      await performWrite({
+        label: `Edit receipt ${entry.receiptNumber ?? entry.entryNumber} · ${money(value)}`, type: 'journal-entries.update', entity: 'journal-entries', clientId: entry.id, replaySafe: true,
+        request: { method: 'PATCH', path: `/accounting/journal-entries/${entry.id}`, body: receiptUpdateBody({ credit, value, cashId, otherId, entryDate, description }) },
+      })
+      invalidateApi(); setEditing(false)
+    } catch (e) { setError(e instanceof ApiError ? e.message : (e as Error).message) } finally { setBusy(false) }
+  }
+
+  if (editing) {
+    return (
+      <Modal title={String(entry.entryNumber)} onClose={() => !busy && onClose()} footer={<><button className={btn} disabled={busy} onClick={() => setEditing(false)}>Cancel</button><button className={btnPrimary} disabled={!canSave || busy} onClick={() => void save()}>{busy ? 'Saving...' : 'Save changes'}</button></>}>
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="block text-sm">Type<Select className={inputCls} value={direction} onChange={(e) => setDirection(e.target.value as 'CREDIT' | 'DEBIT')}><option value="CREDIT">Credit (Cash In)</option><option value="DEBIT">Debit (Cash Out)</option></Select></label>
+          <label className="block text-sm">Date<input className={inputCls} type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} /></label>
+          <label className="block text-sm">Amount<input className={inputCls} type="number" inputMode="decimal" min="0" step="0.01" value={amountText} onChange={(e) => setAmountText(e.target.value)} /></label>
+        </div>
+        <label className="block text-sm">Description *<input className={inputCls} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      </Modal>
+    )
+  }
   return (
-    <Modal title={String(entry.entryNumber)} onClose={onClose} footer={<button className={btn} onClick={onClose}>Close</button>}>
+    <Modal title={String(entry.entryNumber)} onClose={onClose} footer={<>{canEdit && <button className={btn} onClick={startEdit}>Edit</button>}<button className={btn} onClick={onClose}>Close</button></>}>
       <p className="text-sm"><span className="rounded-full border border-neutral-300 px-2 text-xs dark:border-neutral-600">{entry.status}</span></p>
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div><span className="text-neutral-500">Type: </span>{type}</div>

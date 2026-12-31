@@ -7,6 +7,8 @@ export const NO_TERRITORY_FILTER = '__no_territory__'
 export type SupplyQuery = {
   from?: string; to?: string; branchId?: string; invoiceFrom?: string; invoiceTo?: string
   city?: string[]; territory?: string[]; orderBookerIds?: string[]; customerIds?: string[]; manufacturerIds?: string[]
+  /** Leave walk-in sales (no customer, or the walk-in customer) out. */
+  excludeWalkIn?: boolean
 }
 export type SupplyFilters = { cities?: string[]; territories?: string[]; places?: { city: string; territory: string }[]; manufacturers?: { id: string; name: string }[] }
 
@@ -22,10 +24,12 @@ function params(q: SupplyQuery): string {
   if (q.orderBookerIds?.length) out.set('orderBookerIds', q.orderBookerIds.join(','))
   if (q.customerIds?.length) out.set('customerIds', q.customerIds.join(','))
   if (q.manufacturerIds?.length) out.set('manufacturerIds', q.manufacturerIds.join(','))
+  if (q.excludeWalkIn) out.set('excludeWalkIn', 'true')
   return out.toString()
 }
 export const supplyLedgerPath = (q: SupplyQuery) => `/reports/supply-ledger?${params(q)}`
 export const supplySummaryPath = (q: SupplyQuery) => `/reports/supply-summary?${params(q)}`
+export const supplyInvoicesPath = (q: SupplyQuery) => `/reports/supply-invoices?${params(q)}`
 export const supplyProductSummaryPath = (q: SupplyQuery) => `/reports/supply-product-summary?${params(q)}`
 
 /** The territories used with the ticked cities, sorted, with the "no territory" choice last. */

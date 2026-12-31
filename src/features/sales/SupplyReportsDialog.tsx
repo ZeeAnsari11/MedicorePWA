@@ -10,7 +10,7 @@ import { useBranchChoice } from '../shared/branch'
 import { LocationQuickCreate } from './LocationQuickCreate'
 import type { OrderBooker } from './api'
 import { openPdf } from './openPdf'
-import { NO_CITY_FILTER, NO_TERRITORY_FILTER, presetRange, supplyLedgerPath, supplyProblem, supplyProductSummaryPath, supplySummaryPath, territoriesOfCities, type Preset, type SupplyFilters, type SupplyQuery } from './supply'
+import { NO_CITY_FILTER, NO_TERRITORY_FILTER, presetRange, supplyInvoicesPath, supplyLedgerPath, supplyProblem, supplyProductSummaryPath, supplySummaryPath, territoriesOfCities, type Preset, type SupplyFilters, type SupplyQuery } from './supply'
 import { Select } from '@/components/ui/Select'
 
 const PRESETS: [Preset, string][] = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['custom', 'Custom']]
@@ -31,6 +31,7 @@ export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: {
   const [offManufacturers, setOffManufacturers] = useState<string[]>([])
   const [bookerIds, setBookerIds] = useState<string[]>([])
   const [customerIds, setCustomerIds] = useState<string[]>([])
+  const [excludeWalkIn, setExcludeWalkIn] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -67,6 +68,7 @@ export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: {
     invoiceFrom: invoiceFrom || undefined, invoiceTo: invoiceTo || undefined, city: cities, territory: territories, orderBookerIds: bookerIds, customerIds,
     // Only sent when some are unticked: all ticked means every manufacturer.
     manufacturerIds: manufacturers.length === manufacturerValues.length ? undefined : manufacturers,
+    excludeWalkIn: excludeWalkIn || undefined,
   }
 
   const chooseBranch = (id: string) => {
@@ -74,7 +76,7 @@ export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: {
     // City, territory, booker and customer lists belong to a branch, so earlier picks no longer apply.
     setOffCities([]); setOffTerritories([]); setOffManufacturers([]); setBookerIds([]); setCustomerIds([])
   }
-  const clear = () => { setInvoiceFrom(''); setInvoiceTo(''); setOffCities([]); setOffTerritories([]); setOffManufacturers([]); setBookerIds([]); setCustomerIds([]) }
+  const clear = () => { setInvoiceFrom(''); setInvoiceTo(''); setOffCities([]); setOffTerritories([]); setOffManufacturers([]); setBookerIds([]); setCustomerIds([]); setExcludeWalkIn(false) }
   const open = async (path: string) => {
     setOpening(true); setError(null)
     try { await openPdf(path) } catch (e) { setError((e as Error).message) } finally { setOpening(false) }
@@ -82,13 +84,13 @@ export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: {
   const off = problem !== null || opening || !online
 
   return (
-    <Modal title="Supply reports" onClose={onClose} wide footer={<div className="flex w-full flex-nowrap items-center gap-1.5">
-      <button className={`${btn} mr-auto px-2! text-xs!`} onClick={clear}>Clear filters</button>
+    <Modal title="Supply reports" onClose={onClose} wide footer={<div className="flex w-full flex-wrap items-center justify-end gap-1.5">
+      <button className={`${btn} px-2! text-xs!`} disabled={off} onClick={() => void open(supplyInvoicesPath(query))}>Print Invoices</button>
       <button className={`${btn} px-2! text-xs!`} disabled={off} onClick={() => void open(supplyProductSummaryPath(query))}>Product Summary</button>
       <button className={`${btn} px-2! text-xs!`} disabled={off} onClick={() => void open(supplySummaryPath(query))}>Supply Summary</button>
       <button className={`${btnPrimary} px-2! text-xs!`} disabled={off} onClick={() => void open(supplyLedgerPath(query))}>Supply Ledger</button>
     </div>}>
-      <p className="text-sm text-neutral-500">Printable sheets for the supply run: invoices with their lines, and a summary to collect against.</p>
+      <p className="text-sm text-neutral-500">Printable sheets for the supply run: the invoices themselves, their lines, and a summary to collect against.</p>
       {!online && <p role="status" className="text-xs text-neutral-500">The sheets are made by the server, so they need a connection.</p>}
       {bc.canChoose && (
         <label className="block text-sm">Branch
@@ -119,12 +121,17 @@ export function SupplyReportsDialog({ pageBranchId, canPickBookers, onClose }: {
           <input className={inputCls} inputMode="numeric" placeholder="To" aria-label="Invoice to" value={invoiceTo} onChange={(e) => setInvoiceTo(e.target.value.replace(/\D/g, ''))} />
         </div>
       </div>
+      <div className="flex items-center justify-between text-sm">
+        <p>Filters</p>
+        <button type="button" className="text-teal-700 dark:text-teal-300" onClick={clear}>Clear all</button>
+      </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <MultiSelect label="City" allLabel="All cities" onCreateNew={canCreate && online ? () => setCreating('city') : undefined} createLabel="Create city" options={cityValues.map((v) => ({ value: v, label: v === NO_CITY_FILTER ? 'No city' : v }))} value={cities} onChange={(next) => setOffCities(cityValues.filter((c) => !next.includes(c)))} />
         <MultiSelect label="Territory" allLabel="All territories" onCreateNew={canCreate && online ? () => setCreating('territory') : undefined} createLabel="Create territory" options={territoryValues.map((v) => ({ value: v, label: v === NO_TERRITORY_FILTER ? 'No territory' : v }))} value={territories} onChange={(next) => setOffTerritories(territoryValues.filter((t) => !next.includes(t)))} />
         {canPickBookers && <MultiSelect label="Order Booker" options={(bookers.data ?? []).map((b) => ({ value: b.id, label: b.name }))} value={bookerIds} onChange={setBookerIds} />}
         <MultiSelect label="Manufacturer" allLabel="All manufacturers" options={(filters.data?.manufacturers ?? []).map((m) => ({ value: m.id, label: m.name }))} value={manufacturers} onChange={(next) => setOffManufacturers(manufacturerValues.filter((m) => !next.includes(m)))} />
         <MultiSelect label="Customer" selectAll={false} options={customerOptions} value={customerIds} onChange={setCustomerIds} />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" checked={excludeWalkIn} onChange={(e) => setExcludeWalkIn(e.target.checked)} />Exclude walk-in customers</label>
       </div>
       {creating && (
         <LocationQuickCreate kind={creating} branchId={branchId} cityChoices={cityActive} defaultCityId={tickedCity?.id} onClose={() => setCreating(null)}

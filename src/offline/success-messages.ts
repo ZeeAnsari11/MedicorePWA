@@ -10,7 +10,7 @@ const FIXED: Record<string, string> = {
   'categories.post': 'Category created successfully', 'manufacturers.post': 'Manufacturer created successfully', 'vendors.post': 'Vendor created successfully',
   'vendor-products.post': 'Vendor pricing added', 'vendor-products.patch': 'Vendor pricing updated', 'vendor-products.delete': 'Vendor pricing removed',
   'expenses.create': 'Expense recorded', 'expense-categories.update': 'Category updated', 'expense-categories.delete': 'Category deleted',
-  'assets.create': 'Asset added', 'assets.dispose': 'Asset disposed', 'journal-entries.create': 'Journal entry posted',
+  'assets.create': 'Asset added', 'assets.dispose': 'Asset disposed', 'journal-entries.create': 'Journal entry posted', 'journal-entries.update': 'Receipt updated',
   'inventory.adjust': 'Stock adjusted successfully', 'lenders.create': 'Lender created', 'lenders.pay': 'Payment recorded', 'loans.create': 'Loan recorded',
   'payments.create': 'Payment recorded', 'payments.void': 'Payment voided', 'purchases.payment': 'Payment recorded', 'sales.payment': 'Payment recorded',
   'orders.prices': 'Prices updated', 'returns.sale': 'Sale return recorded', 'returns.purchase': 'Purchase return recorded',

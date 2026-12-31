@@ -28,3 +28,9 @@ export function receiptBody(o: { credit: boolean; value: number; cashId: string;
     ],
   }
 }
+
+/** The body of an in-place receipt edit: the same two lines, rebuilt from the new type, amount and accounts. */
+export function receiptUpdateBody(o: { credit: boolean; value: number; cashId: string; otherId: string; entryDate: string; description: string }) {
+  const { entryDate, description, lines } = receiptBody({ ...o, branchId: '' })
+  return { entryDate, description, lines }
+}

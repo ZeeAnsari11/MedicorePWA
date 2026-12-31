@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NO_CITY_FILTER, NO_TERRITORY_FILTER, presetRange, supplyLedgerPath, supplyProblem, territoriesOfCities } from './supply'
+import { NO_CITY_FILTER, NO_TERRITORY_FILTER, presetRange, supplyInvoicesPath, supplyLedgerPath, supplyProblem, territoriesOfCities } from './supply'
 
 const ok = { branchId: 'b1', ready: true, cities: 1, territories: 1, manufacturerCount: 0, manufacturers: 0, invoiceFrom: '', invoiceTo: '', range: { from: '2026-12-01', to: '2026-12-09' } }
 
@@ -23,6 +23,11 @@ describe('supply reports (same rules as the web)', () => {
     expect(supplyProblem({ ...ok, invoiceFrom: '9', invoiceTo: '3' })).toBe('Invoice "from" is after "to".')
     // An invoice range picks the invoices by itself, so the period is not checked.
     expect(supplyProblem({ ...ok, invoiceFrom: '1', range: { from: '', to: '' } })).toBeNull()
+  })
+
+  it('sends the walk-in exclusion only when it is on', () => {
+    expect(supplyInvoicesPath({ branchId: 'b1' })).toBe('/reports/supply-invoices?branchId=b1')
+    expect(supplyInvoicesPath({ branchId: 'b1', excludeWalkIn: true })).toBe('/reports/supply-invoices?branchId=b1&excludeWalkIn=true')
   })
 
   it('sends arrays comma-joined, as the API expects', () => {

@@ -3,11 +3,12 @@ import { vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { routes } from '@/app/routes'
-import { loginBody, meBody, mockApi } from '@/test/mock-api'
+import { loginBody, meBody, mockApi, pinRoutes } from '@/test/mock-api'
 import { makeOp, resetDevice } from '@/test/db'
 import { authStore } from './auth-store'
 
 const routesFor = (permissions: string[], extra: Record<string, never> = {}) => ({
+  ...pinRoutes(),
   'POST /auth/login': { body: loginBody() },
   'GET /auth/me': { body: meBody({ permissions }) },
   'GET /branches': { body: [] },
@@ -63,6 +64,52 @@ describe('auth flows', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('heading', { name: 'Sign in to sync' })).toBeInTheDocument()
     expect(screen.getByLabelText('Username')).toHaveAttribute('readonly')
+  })
+
+  it('Forgot PIN: sign in with the password, then choose a new PIN that unlocks', async () => {
+    const user = userEvent.setup()
+    mockApi(routesFor(['dashboard:read', 'sales:read']))
+    mount()
+    await signIn(user)
+    await user.type(await screen.findByLabelText('New PIN (4–12 digits)'), '482915')
+    await user.type(screen.getByLabelText('Confirm PIN'), '482915')
+    await user.click(screen.getByRole('button', { name: 'Save PIN' }))
+    await screen.findByRole('navigation', { name: 'Primary' })
+    await act(async () => {
+      await authStore.init()
+    })
+    await user.click(await screen.findByRole('button', { name: 'Forgot PIN? Reset it' }))
+    await user.type(await screen.findByLabelText('Password'), 'pw')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Set a lock PIN' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('New PIN (4–12 digits)'), '7351')
+    await user.type(screen.getByLabelText('Confirm PIN'), '7351')
+    await user.click(screen.getByRole('button', { name: 'Save PIN' }))
+    await screen.findByRole('navigation', { name: 'Primary' })
+    await act(async () => {
+      authStore.lock()
+    })
+    await user.type(await screen.findByLabelText('PIN'), '482915')
+    await user.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(await screen.findByText(/Wrong PIN/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('PIN'), '7351')
+    await user.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(await screen.findByRole('navigation', { name: 'Primary' })).toBeInTheDocument()
+  })
+
+  it('a PIN set on the web app is the same PIN here: no setup screen, and it unlocks the device', async () => {
+    const user = userEvent.setup()
+    mockApi(routesFor(['dashboard:read', 'sales:read']))
+    await fetch('/api/auth/pin', { method: 'PUT', body: JSON.stringify({ pin: '7351' }) }) // set from the web app
+    mount()
+    await signIn(user)
+    expect(await screen.findByRole('navigation', { name: 'Primary' })).toBeInTheDocument()
+    await act(async () => {
+      await authStore.init()
+    })
+    await user.type(await screen.findByLabelText('PIN'), '7351')
+    await user.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(await screen.findByText(/Working from saved data/)).toBeInTheDocument()
   })
 
   it('shows a clear message for wrong credentials', async () => {

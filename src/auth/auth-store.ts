@@ -5,7 +5,7 @@ import { clearRegistry, readRegistry, writeRegistry } from '@/db/registry'
 import { requestPersistence } from '@/db/storage'
 import { syncStatusStore } from '@/stores/sync-status'
 import { loadToken, markUnlocked, saveToken, wasUnlockedThisSession } from './token-session'
-import { hasPin, setPin, verifyPin, type VerifyResult } from './pin'
+import { clearPin, hasPin, installPin, validatePinFormat, verifyPin, type ServerPin, type VerifyResult } from './pin'
 import { isAdmin } from './permissions'
 import type { BranchLite, LoginResponse, MeResponse, SessionRecord } from './types'
 
@@ -28,6 +28,9 @@ type State = {
 }
 
 export type Snapshot = State & { phase: Phase }
+
+/** Set from the lock screen's "Forgot PIN": the next successful sign-in drops the old PIN so a new one is asked for. */
+let resetPinOnSignIn = false
 
 export class LoginError extends Error {
   readonly code: 'platform_admin' | 'wrong_user' | 'device_holds_other_user' | 'org_required'
@@ -92,6 +95,28 @@ setApiHooks({
     if (state.token) commit({ token: null, sessionExpired: true })
   },
 })
+
+/**
+ * The PIN belongs to the account (the web app uses the same one): this brings the device's copy in step with the server's.
+ * Returns whether a PIN is configured, or null when the server could not be asked (offline, older server): keep what the device has.
+ */
+async function syncPin(token: string, userId: string): Promise<boolean | null> {
+  if (!db) return null
+  try {
+    const r = await apiFetch<{ configured: boolean; record?: ServerPin }>('/auth/pin', { token })
+    if (r.configured && r.record) {
+      await installPin(db, userId, r.record)
+      return true
+    }
+    if (!r.configured) {
+      await clearPin(db) // the account has no PIN (never set, or removed on the web): a new one is asked for
+      return false
+    }
+  } catch {
+    /* unknown */
+  }
+  return null
+}
 
 async function fetchBranches(token: string): Promise<BranchLite[]> {
   try {
@@ -248,7 +273,12 @@ export const authStore = {
     await persistRecord(record)
     writeRegistry({ dbName: nextName, tenantId: me.tenantId, userId: me.userId, username: me.username })
     await db.emitCounts()
-    const pinConfigured = await hasPin(db, me.userId)
+    if (resetPinOnSignIn && sameUser) {
+      await apiFetch('/auth/pin', { method: 'DELETE', token: res.accessToken }).catch(() => undefined)
+      await clearPin(db)
+    }
+    resetPinOnSignIn = false
+    const pinConfigured = (await syncPin(res.accessToken, me.userId)) ?? (await hasPin(db, me.userId))
     void requestPersistence() // best effort; protects against eviction under storage pressure
     commit({
       record,
@@ -271,12 +301,18 @@ export const authStore = {
     const branches = fetched.length ? fetched : state.record.branches
     const record = toRecord(me, branches, state.record)
     await persistRecord(record)
-    commit({ record })
+    const synced = await syncPin(state.token, record.userId)
+    commit(synced === null || synced === state.pinConfigured ? { record } : { record, pinConfigured: synced })
   },
 
   async completePinSetup(pin: string): Promise<void> {
     if (!state.record || !db) return
-    await setPin(db, state.record.userId, pin)
+    const problem = validatePinFormat(pin)
+    if (problem) throw new Error(problem)
+    if (!state.token) throw new Error('Connect to the internet to set a PIN')
+    // The server keeps the account's PIN (the web app uses the same one); this device keeps a copy to unlock offline.
+    const r = await apiFetch<{ record: ServerPin }>('/auth/pin', { method: 'PUT', body: { pin } })
+    await installPin(db, state.record.userId, r.record)
     commit({ pinConfigured: true, pinSetupDeferred: false })
   },
   deferPinSetup() {
@@ -316,7 +352,22 @@ export const authStore = {
     if (state.record) commit({ reauth: true })
   },
   cancelReauth() {
+    resetPinOnSignIn = false
     commit({ reauth: false })
+  },
+
+  /** Forgot the PIN: sign in with the password, then choose a new PIN. Local data is kept. */
+  startPinReset() {
+    if (!state.record) return
+    resetPinOnSignIn = true
+    commit({ reauth: true })
+  },
+  /** Signed in and unlocked: drop the PIN and go straight to choosing a new one. Needs the server sign-in (the new PIN screen is only shown with one). */
+  async resetPin(): Promise<void> {
+    if (!state.record || !state.token || !db) return
+    await apiFetch('/auth/pin', { method: 'DELETE' })
+    await clearPin(db)
+    commit({ pinConfigured: false, pinSetupDeferred: false, locked: false })
   },
 
   async setBranch(selection: string) {

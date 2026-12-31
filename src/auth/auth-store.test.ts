@@ -5,12 +5,13 @@ import { apiFetch, ApiError } from '@/api/client'
 import { MIGRATIONS, UserDb } from '@/db'
 import { readRegistry } from '@/db/registry'
 import { syncStatusStore } from '@/stores/sync-status'
-import { loginBody, meBody, mockApi } from '@/test/mock-api'
+import { loginBody, meBody, mockApi, pinRoutes, resetPinServer } from '@/test/mock-api'
 import { makeOp, resetDevice } from '@/test/db'
 import { authStore, LoginError } from './auth-store'
 import { hasPin } from './pin'
 
 const baseRoutes = () => ({
+  ...pinRoutes(),
   'POST /auth/login': { body: loginBody() },
   'GET /auth/me': { body: meBody() },
   'GET /branches': { body: [] },
@@ -141,6 +142,7 @@ describe('device ownership', () => {
     const firstDb = (await dbNames())[0]
     await authStore.signOut({ keepLocalData: true })
 
+    resetPinServer() // a different account has its own (no) PIN on the server
     mockApi(otherUser())
     await authStore.login({ username: 'other', password: 'pw' })
     expect(authStore.get().record?.userId).toBe('u2')

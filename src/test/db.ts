@@ -42,6 +42,8 @@ export async function resetDevice() {
   const { authStore } = await import('@/auth/auth-store')
   const { syncStatusStore } = await import('@/stores/sync-status')
   localStorage.clear()
+  const { resetPinServer } = await import('./mock-api')
+  resetPinServer()
   await resetDatabases()
   syncStatusStore.set({ pending: 0, needsAttention: 0, syncing: false })
   await authStore.init()

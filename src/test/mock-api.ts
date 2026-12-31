@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { derivePinRecord, type ServerPin } from '@/auth/pin'
 
 type Req = { path: string; method: string; body: unknown; headers: Headers; query: URLSearchParams }
 type Reply = { status?: number; body?: unknown; headers?: Record<string, string> }
@@ -50,3 +51,19 @@ export const loginBody = (user: Record<string, unknown> = {}) => ({
   accessToken: 'token-abc',
   user: { userId: 'u1', tenantId: 't1', username: 'cashier1', tenantRole: 'TENANT_USER', branchId: 'b1', ...user },
 })
+
+let serverPin: ServerPin | undefined
+/** Forgets the PIN the test server holds (each test starts without one). */
+export const resetPinServer = () => { serverPin = undefined }
+
+/** A server that keeps one PIN for the account (GET/PUT/DELETE /auth/pin), as the real API does. */
+export function pinRoutes(): Record<string, Handler> {
+  return {
+    'GET /auth/pin': () => ({ body: serverPin ? { configured: true, record: serverPin } : { configured: false } }),
+    'PUT /auth/pin': async (req) => {
+      serverPin = await derivePinRecord((req.body as { pin: string }).pin)
+      return { body: { configured: true, record: serverPin } }
+    },
+    'DELETE /auth/pin': () => ((serverPin = undefined), { body: { configured: false } }),
+  }
+}

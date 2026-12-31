@@ -13,7 +13,7 @@ const card = 'rounded-lg border border-neutral-300 p-3 text-sm dark:border-neutr
 
 export default function MorePage() {
   const { pref, setPref } = useTheme()
-  const { record } = useAuth()
+  const { record, pinConfigured, token } = useAuth()
   const [signingOut, setSigningOut] = useState(false)
   const { info: storage, persist } = useStorageInfo()
   const { pending, needsAttention } = useSyncStatus()
@@ -53,10 +53,15 @@ export default function MorePage() {
               </Select>
             </label>
           )}
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button className="min-h-11 flex-1 rounded-lg border border-neutral-300 text-sm dark:border-neutral-700" onClick={() => authStore.lock()}>
               Lock now
             </button>
+            {pinConfigured && token && (
+              <button className="min-h-11 flex-1 rounded-lg border border-neutral-300 text-sm dark:border-neutral-700" onClick={() => void authStore.resetPin()}>
+                Reset PIN
+              </button>
+            )}
             <button className="min-h-11 flex-1 rounded-lg bg-neutral-900 text-sm text-white dark:bg-neutral-100 dark:text-neutral-900" onClick={() => setSigningOut(true)}>
               Log out
             </button>

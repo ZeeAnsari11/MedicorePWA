@@ -61,6 +61,22 @@ export async function clearPin(db: UserDb): Promise<void> {
   await db.meta.delete(KEY)
 }
 
+/** The account's PIN as the server keeps it (the same PBKDF2 scheme), so this device can check it offline. */
+export type ServerPin = { salt: string; hash: string; iterations: number }
+
+/** Keeps a copy of the account's PIN on this device (the wrong-guess counter survives while the PIN is unchanged). */
+export async function installPin(db: UserDb, userId: string, rec: ServerPin): Promise<void> {
+  const cur = await load(db)
+  if (cur && cur.userId === userId && cur.salt === rec.salt && cur.hash === rec.hash) return
+  await save(db, { userId, salt: rec.salt, hash: rec.hash, iterations: rec.iterations, fails: 0, lockUntil: 0 })
+}
+
+/** A PIN's hash in the server's format (used by test servers). */
+export async function derivePinRecord(pin: string): Promise<ServerPin> {
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  return { salt: b64(salt), hash: b64(await derive(pin, salt, ITERATIONS)), iterations: ITERATIONS }
+}
+
 export async function setPin(db: UserDb, userId: string, pin: string): Promise<void> {
   const err = validatePinFormat(pin)
   if (err) throw new Error(err)

@@ -15,7 +15,12 @@ export default function PinSetup() {
     if (formatError) return setError(formatError)
     if (pin !== confirm) return setError('PINs do not match')
     setBusy(true)
-    await authStore.completePinSetup(pin)
+    setError(null)
+    try {
+      await authStore.completePinSetup(pin)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the PIN')
+    }
     setBusy(false)
   }
 

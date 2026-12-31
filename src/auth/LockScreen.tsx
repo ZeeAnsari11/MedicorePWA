@@ -56,6 +56,9 @@ export default function LockScreen({ username }: { username: string }) {
         <button type="button" className={ghostBtn} onClick={() => authStore.startReauth()}>
           Sign in with password instead
         </button>
+        <button type="button" className={ghostBtn} onClick={() => authStore.startPinReset()}>
+          Forgot PIN? Reset it
+        </button>
       </form>
       <p className="text-xs text-neutral-500">
         The PIN only locks this device. It does not replace signing in to the server.

@@ -11,7 +11,7 @@ import { useApiQuery } from '@/offline/query'
 import { performWrite } from '@/offline/write'
 import type { PaymentMethod } from '../sales/api'
 import { openPdf } from '../sales/openPdf'
-import { moneyAmount, priceAmount, wholeAmount } from '@/lib/money'
+import { moneyAmount, priceAmount, roundPrice, wholeAmount } from '@/lib/money'
 import { FullReturnConfirm, ReturnRowsPanel, ReturnsSection, ReturnSummaryPanel, type ReturnListItem } from '../returns/ReturnParts'
 import { useReturnMode } from '../returns/return-mode'
 import { outstandingOf, paymentProblem, type Purchase, type PurchasePayment } from './api'
@@ -142,7 +142,7 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
                   <tr className="[&>th]:px-2 [&>th]:py-1.5">
                     <th>SR#</th><th>Item</th>{showDescription && <th>Description</th>}{showPacking && <th>Packing</th>}<th>Batch #</th><th>Expiry</th>
                     <th className="text-right">Qty</th>{showBonus && <th className="text-right">Bonus</th>}{showReturn && <th className="text-right">Return</th>}
-                    <th className="text-right">Rate ({p.rateBasis ?? 'TP'})</th><th className="text-right">Gross Amount</th>{showDiscount && <th className="text-right">Disc %</th>}{showTax && <th className="text-right">Tax %</th>}<th className="text-right">Net Amount</th>
+                    <th className="text-right">{p.cpTpEntry ? 'TP Rate' : `Rate (${p.rateBasis ?? 'TP'})`}</th>{p.cpTpEntry && <th className="text-right">CP Rate</th>}<th className="text-right">Gross Amount</th>{showDiscount && <th className="text-right">Disc %</th>}{showTax && <th className="text-right">Tax %</th>}<th className="text-right">Net Amount</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -153,8 +153,8 @@ export function PurchaseDetailDialog({ purchaseId, onClose }: { purchaseId: stri
                       {showDescription && <td className="text-neutral-500">{it.productDescription ?? ''}</td>}{showPacking && <td>{formatPacking(it.packing)}</td>}
                       <td className="text-neutral-500">{it.batchNumber}</td><td>{new Date(it.expiryDate).toLocaleDateString('en-GB')}</td>
                       <td className="text-right">{it.quantity}</td>{showBonus && <td className="text-right">{it.bonusQuantity || '—'}</td>}{showReturn && <td className="text-right">{returnedQty(it.batchId) || '—'}</td>}
-                      <td className="text-right">{priceAmount(it.purchasePrice)}</td><td className="text-right">{moneyAmount(it.quantity * it.purchasePrice)}</td>
-                      {showDiscount && <td className="text-right">{it.discountPercent ? it.discountPercent : '—'}</td>}{showTax && <td className="text-right">{it.taxPercent ? it.taxPercent : '—'}</td>}
+                      <td className="text-right">{priceAmount(it.purchasePrice)}</td>{p.cpTpEntry && <td className="text-right">{priceAmount(roundPrice(it.purchasePrice * (1 - (it.discountPercent ?? 0) / 100)))}</td>}<td className="text-right">{moneyAmount(it.quantity * it.purchasePrice)}</td>
+                      {showDiscount && <td className="text-right">{it.discountPercent ? it.discountPercent.toFixed(2) : '—'}</td>}{showTax && <td className="text-right">{it.taxPercent ? it.taxPercent : '—'}</td>}
                       <td className="text-right font-medium">{moneyAmount(it.lineTotal - returnedAmount(it.batchId))}</td>
                     </tr>
                   ))}

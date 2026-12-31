@@ -7,7 +7,7 @@ import { btn } from '@/components/ui/Modal'
 import { CatalogPage, diff, type CatalogConfig } from '../shared/CatalogPage'
 import { useBranchChoice } from '../shared/branch'
 
-export type Vendor = { id: string; company: string; branchId?: string; distributorType?: string; contactName?: string; contactPhone?: string; address?: string; isActive: boolean; totalPurchased?: number; totalPaid?: number; outstandingBalance?: number }
+export type Vendor = { id: string; company: string; branchId?: string; distributorType?: string; contactName?: string; contactPhone?: string; address?: string; isActive: boolean; totalPurchased?: number; totalPaid?: number; outstandingBalance?: number; rateTypes?: ('TP' | 'CP' | 'BOTH')[] }
 
 export default function VendorsPage() {
   const { record } = useAuth()
@@ -24,6 +24,12 @@ export default function VendorsPage() {
       ['Paid', wholeAmount(rows.reduce((n, v) => n + (v.totalPaid ?? 0), 0))],
       ['Payable', wholeAmount(rows.reduce((n, v) => n + Math.max(v.outstandingBalance ?? 0, 0), 0))],
     ],
+    // Vendors we buy from at these rates (any of the ticked ones).
+    extraFilter: {
+      label: 'Rate type', allLabel: 'All rate types',
+      options: [{ value: 'TP', label: 'Bought at Rate (TP)' }, { value: 'CP', label: 'Bought at Rate (CP)' }, { value: 'BOTH', label: 'Bought at CP/TP' }],
+      matches: (v, ticked) => ticked.some((t) => (v.rateTypes as string[] | undefined)?.includes(t)),
+    },
     matchesBranch: (v, b) => !v.branchId || v.branchId === b,
     report: (rows) => rows.map((v) => ({ Company: v.company, Branch: bc.active.find((b) => b.id === v.branchId)?.name ?? '', Type: v.distributorType ?? '', Contact: [v.contactName, v.contactPhone].filter(Boolean).join(' · '), Address: v.address ?? '', Payable: wholeAmount(v.outstandingBalance ?? 0), Status: v.isActive ? 'Active' : 'Inactive' })),
     card: (v) => (

@@ -32,9 +32,11 @@ export type EntryDraft = {
   purchasePrice: string
   discountPercent: string
   taxPercent: string
+  /** CP/TP entry only: the CP typed beside the TP (the rate). */
+  costRate: string
 }
 
-export const EMPTY_DRAFT: EntryDraft = { productId: '', batchNumber: '', expiryDate: '', quantity: '', bonusQuantity: '', purchasePrice: '', discountPercent: '', taxPercent: '' }
+export const EMPTY_DRAFT: EntryDraft = { productId: '', batchNumber: '', expiryDate: '', quantity: '', bonusQuantity: '', purchasePrice: '', discountPercent: '', taxPercent: '', costRate: '' }
 
 /** The dealer price is the cost price plus this percentage (shared-types DEALER_PRICE_PERCENT). */
 export const DEALER_PRICE_PERCENT = 6
@@ -82,14 +84,21 @@ export function todayIso(): string {
 export type EntryErrors = Partial<Record<keyof EntryDraft, string>>
 
 /** The entry row's validation messages, as on the web. */
-export function validateEntry(draft: EntryDraft, today = todayIso()): EntryErrors {
+/** CP and TP both typed: the percentage between them, which becomes the line's Disc % (undefined until both are valid, CP below TP). */
+export const cpTpPercent = (tp: number, cp: number): number | undefined => (tp > 0 && cp > 0 && cp < tp ? (1 - cp / tp) * 100 : undefined)
+
+export function validateEntry(draft: EntryDraft, today = todayIso(), bothRates = false): EntryErrors {
   const e: EntryErrors = {}
   if (!draft.productId) e.productId = 'Select a product'
   if (!draft.batchNumber.trim()) e.batchNumber = 'Batch # is required'
   if (!draft.expiryDate) e.expiryDate = 'Expiry is required'
   else if (draft.expiryDate < today) e.expiryDate = 'Expiry cannot be in the past'
   if (!(Number(draft.quantity) > 0)) e.quantity = 'Qty must be greater than 0'
-  if (!(Number(draft.purchasePrice) > 0)) e.purchasePrice = 'Rate must be greater than 0'
+  if (!(Number(draft.purchasePrice) > 0)) e.purchasePrice = bothRates ? 'TP Rate must be greater than 0' : 'Rate must be greater than 0'
+  if (bothRates) {
+    if (!(Number(draft.costRate) > 0)) e.costRate = 'CP Rate must be greater than 0'
+    else if (Number(draft.costRate) >= Number(draft.purchasePrice)) e.costRate = 'CP Rate must be lower than TP Rate'
+  }
   for (const field of ['discountPercent', 'taxPercent'] as const) {
     const n = Number(draft[field])
     if (draft[field] !== '' && !(n >= 0 && n <= 100)) e[field] = `${field === 'discountPercent' ? 'Disc' : 'Tax'} % must be 0-100`

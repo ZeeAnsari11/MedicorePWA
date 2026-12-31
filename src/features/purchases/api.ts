@@ -32,6 +32,8 @@ export type Purchase = {
   vendorInvoiceNumber?: string
   status: PurchaseStatus
   rateBasis?: 'TP' | 'CP'
+  /** Both the CP and the TP were entered on each line: the invoice shows both. */
+  cpTpEntry?: boolean
   items: PurchaseItem[]
   subtotal: number
   discountTotal: number

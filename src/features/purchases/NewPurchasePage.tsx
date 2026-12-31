@@ -7,7 +7,7 @@ import { DataNotice } from '@/components/ui/DataNotice'
 import { btn, btnPrimary, cardCls, inputCls, Modal } from '@/components/ui/Modal'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { useOnline } from '@/hooks/useOnline'
-import { moneyAmount, priceAmount, wholeAmount } from '@/lib/money'
+import { moneyAmount, priceAmount, roundPrice, wholeAmount } from '@/lib/money'
 import { DraftNotice } from '@/components/ui/DraftNotice'
 import { useDialogDraft } from '@/lib/form-draft'
 import { invalidateApi } from '@/offline/invalidate'
@@ -19,7 +19,7 @@ import { useBranchChoice } from '../shared/branch'
 import type { Vendor } from '../vendors/VendorsPage'
 import type { Purchase } from './api'
 import {
-  branchCpPercent, buildPriceRows, cpPercentFor, editProblem, EMPTY_DRAFT, isBatchMove, linesFromPurchase, lineTotal, mergeIdenticalLines, priceHint, todayIso, validateEntry,
+  branchCpPercent, buildPriceRows, cpPercentFor, cpTpPercent, editProblem, EMPTY_DRAFT, isBatchMove, linesFromPurchase, lineTotal, mergeIdenticalLines, priceHint, todayIso, validateEntry,
   type EntryDraft, type PriceChangeRow, type PurchaseLine,
 } from './lines'
 import { Select } from '@/components/ui/Select'
@@ -52,6 +52,8 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
   const [invoiceNo, setInvoiceNo] = useState(editPurchase?.vendorInvoiceNumber ?? '')
   const [date, setDate] = useState((editPurchase?.purchaseDate ?? todayIso()).slice(0, 10))
   const [rateBasis, setRateBasis] = useState<'TP' | 'CP'>(editPurchase?.rateBasis ?? 'TP')
+  // CP/TP: both rates are typed on each line and the percentage between them is worked out (sent as a TP-rate line with that Disc %).
+  const [bothRates, setBothRates] = useState(editPurchase?.cpTpEntry ?? false)
   const [status, setStatus] = useState<PaymentStatus>('UNPAID')
   const [partialAmount, setPartialAmount] = useState('')
   const [lines, setLines] = useState<PurchaseLine[]>(() => (editPurchase ? linesFromPurchase(editPurchase.items) : []))
@@ -69,10 +71,10 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
   const [saving, setSaving] = useState(false)
   const opId = useRef(uuidv7()) // one id per purchase: a double tap or a retry cannot receive the stock twice
   // An unfinished new purchase is kept as a draft: leave for another menu and come back to find it as it was (entry row excluded).
-  const savedDraft = useDialogDraft('purchase', !editPurchase, { picked, vendorId, invoiceNo, date, rateBasis, status, partialAmount, lines },
-    (d) => { setPicked(d.picked); setVendorId(d.vendorId); setInvoiceNo(d.invoiceNo); setDate(d.date); setRateBasis(d.rateBasis); setStatus(d.status); setPartialAmount(d.partialAmount); setLines(d.lines) },
+  const savedDraft = useDialogDraft('purchase', !editPurchase, { picked, vendorId, invoiceNo, date, rateBasis, bothRates, status, partialAmount, lines },
+    (d) => { setPicked(d.picked); setVendorId(d.vendorId); setInvoiceNo(d.invoiceNo); setDate(d.date); setRateBasis(d.rateBasis); setBothRates(d.bothRates ?? false); setStatus(d.status); setPartialAmount(d.partialAmount); setLines(d.lines) },
     (d) => d.lines.length === 0 && !d.vendorId && !d.invoiceNo.trim())
-  const discardDraft = () => { savedDraft.clear(); setPicked(''); setVendorId(''); setInvoiceNo(''); setDate(todayIso()); setRateBasis('TP'); setStatus('UNPAID'); setPartialAmount(''); setLines([]); clearEntry() }
+  const discardDraft = () => { savedDraft.clear(); setPicked(''); setVendorId(''); setInvoiceNo(''); setDate(todayIso()); setRateBasis('TP'); setBothRates(false); setStatus('UNPAID'); setPartialAmount(''); setLines([]); clearEntry() }
 
   // Only products linked (and active) for the selected vendor can be received.
   const links = useApiQuery<VendorProductRow[]>(vendorId ? '/vendor-products' : null, { vendorId }, { branch: branchScope })
@@ -82,8 +84,9 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
   const vendorOptions = (vendors.data ?? []).filter((v) => v.isActive).map((v) => ({ value: v.id, label: v.company, hint: v.contactPhone }))
 
   const branchPct = branchCpPercent((branches.data ?? []).find((b) => b.id === branchId))
-  const cpPct = cpPercentFor(rateBasis, draft.discountPercent, branchPct)
-  const errors = validateEntry(draft)
+  const derivedPct = bothRates ? cpTpPercent(Number(draft.purchasePrice), Number(draft.costRate)) : undefined
+  const cpPct = bothRates ? (derivedPct ?? 0) : cpPercentFor(rateBasis, draft.discountPercent, branchPct)
+  const errors = validateEntry(draft, undefined, bothRates)
   // The bill total is a whole amount; the lines keep their decimals.
   const grandTotal = Math.round(lines.reduce((s, l) => s + lineTotal(l), 0))
   const amountPaid = status === 'PAID' ? String(grandTotal) : status === 'UNPAID' ? '0' : partialAmount
@@ -106,7 +109,8 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
   const pickProduct = (productId: string) => {
     const p = scoped.find((x) => x.id === productId)
     // The one price on a purchase line is the product's TP or CP, by what the purchase's rate is.
-    set({ productId, purchasePrice: String((rateBasis === 'CP' ? p?.cp : p?.tp) ?? 0) })
+    // A product with no price yet leaves the box empty (0 shows only as the placeholder).
+    set({ productId, purchasePrice: String((bothRates ? p?.tp : rateBasis === 'CP' ? p?.cp : p?.tp) || ''), costRate: bothRates && p?.cp ? String(p.cp) : '' })
   }
 
   const changeVendor = (v: string) => {
@@ -122,7 +126,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
   const commit = (confirmed = false) => {
     setAttempted(true)
     if (Object.keys(errors).length > 0) return
-    if (!confirmed && cpPct <= 0) return setConfirmNoCp(true)
+    if (!confirmed && !bothRates && cpPct <= 0) return setConfirmNoCp(true)
     setConfirmNoCp(false)
     const line: PurchaseLine = {
       key: `purchase-line-${++seq}`,
@@ -136,7 +140,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
       // There is no separate sale price any more: the batch's selling price is the rate (TP) entered.
       sellingPrice: Number(draft.purchasePrice),
       // A TP-rate line with no Disc % carries the branch's percentage: it comes off the total as well as making the CP.
-      discountPercent: rateBasis === 'TP' ? (cpPct > 0 ? cpPct : undefined) : draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
+      discountPercent: bothRates ? derivedPct : rateBasis === 'TP' ? (cpPct > 0 ? cpPct : undefined) : draft.discountPercent === '' ? undefined : Number(draft.discountPercent),
       taxPercent: draft.taxPercent === '' ? undefined : Number(draft.taxPercent),
     }
     // The edited line keeps what ties it to its current batch (unless the product itself changed).
@@ -154,6 +158,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
       productId: l.productId, batchNumber: l.batchNumber, expiryDate: l.expiryDate, quantity: String(l.quantity),
       bonusQuantity: l.bonusQuantity ? String(l.bonusQuantity) : '', purchasePrice: String(l.purchasePrice),
       discountPercent: l.discountPercent === undefined ? '' : String(l.discountPercent), taxPercent: l.taxPercent === undefined ? '' : String(l.taxPercent),
+      costRate: bothRates ? String(roundPrice(l.purchasePrice * (1 - (l.discountPercent ?? 0) / 100))) : '',
     })
   }
 
@@ -171,7 +176,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         request: {
           method: 'POST', path: '/purchases',
           body: {
-            branchId, rateBasis, vendorId, vendorInvoiceNumber: invoiceNo.trim() || undefined, purchaseDate: date,
+            branchId, rateBasis, cpTpEntry: bothRates, vendorId, vendorInvoiceNumber: invoiceNo.trim() || undefined, purchaseDate: date,
             paymentStatus: status, amountPaid: Number(amountPaid) || 0, applyAdvance: useAdvance ? true : undefined, priceUpdates, clientOpId: opId.current,
             items: lines.map((l) => ({
               productId: l.productId, batchNumber: l.batchNumber, expiryDate: l.expiryDate, quantity: l.quantity, bonusQuantity: l.bonusQuantity,
@@ -205,7 +210,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
         request: {
           method: 'PATCH', path: `/purchases/${editPurchase.id}`,
           body: {
-            rateBasis, vendorId, vendorInvoiceNumber: invoiceNo.trim() || undefined, purchaseDate: date,
+            rateBasis, cpTpEntry: bothRates, vendorId, vendorInvoiceNumber: invoiceNo.trim() || undefined, purchaseDate: date,
             items: lines.map((l) => ({
               productId: l.productId, batchNumber: l.batchNumber, expiryDate: l.expiryDate, quantity: l.quantity, bonusQuantity: l.bonusQuantity,
               purchasePrice: l.purchasePrice, sellingPrice: l.sellingPrice, discountPercent: l.discountPercent, taxPercent: l.taxPercent, sourceBatchId: l.sourceBatchId,
@@ -279,8 +284,8 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
           <input className={inputCls} type="date" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <label className="block text-sm">Rate is
-          <Select className={inputCls} aria-label="Rate basis" value={rateBasis} onChange={(e) => setRateBasis(e.target.value as 'TP' | 'CP')} disabled={lines.length > 0 && !isEdit}>
-            <option value="TP">TP (trade price)</option><option value="CP">CP (cost price)</option>
+          <Select className={inputCls} aria-label="Rate basis" value={bothRates ? 'BOTH' : rateBasis} onChange={(e) => { setBothRates(e.target.value === 'BOTH'); setRateBasis(e.target.value === 'CP' ? 'CP' : 'TP') }} disabled={lines.length > 0 && !isEdit}>
+            <option value="TP">TP (trade price)</option><option value="CP">CP (cost price)</option><option value="BOTH">CP/TP (both prices)</option>
           </Select>
           {lines.length > 0 && !isEdit && <span className="block text-xs text-neutral-500">Remove the lines to change it.</span>}
         </label>
@@ -309,19 +314,25 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
           <label className="block text-sm">Bonus
             <input className={inputCls} type="number" inputMode="numeric" min={0} title="Free units from the vendor: added to stock, not paid for" value={draft.bonusQuantity} onChange={(e) => set({ bonusQuantity: e.target.value })} />
           </label>
-          <label className="block text-sm">Rate ({rateBasis})
-            <input className={inputCls} type="number" inputMode="decimal" min={0} value={draft.purchasePrice} onChange={(e) => set({ purchasePrice: e.target.value })} aria-invalid={!!err('purchasePrice')} />
+          <label className="block text-sm">{bothRates ? 'TP Rate' : `Rate (${rateBasis})`}
+            <input className={inputCls} type="number" inputMode="decimal" min={0} placeholder="0" value={draft.purchasePrice} onChange={(e) => set({ purchasePrice: e.target.value })} aria-invalid={!!err('purchasePrice')} />
             {err('purchasePrice') ? <span className="text-xs text-red-600">{errors.purchasePrice}</span> : hint && <span className="text-xs text-neutral-500">{hint}</span>}
           </label>
+          {bothRates && (
+            <label className="block text-sm">CP Rate
+              <input className={inputCls} type="number" inputMode="decimal" min={0} placeholder="0" value={draft.costRate} onChange={(e) => set({ costRate: e.target.value })} aria-invalid={!!err('costRate')} />
+              {err('costRate') && <span className="text-xs text-red-600">{errors.costRate}</span>}
+            </label>
+          )}
           <label className="block text-sm">Disc %
-            <input className={inputCls} type="number" inputMode="decimal" min={0} max={100} value={draft.discountPercent} onChange={(e) => set({ discountPercent: e.target.value })} />
+            <input className={inputCls} type="number" inputMode="decimal" min={0} max={100} readOnly={bothRates} title={bothRates ? 'Worked out from the CP and TP rates' : undefined} value={bothRates ? (derivedPct === undefined ? '' : String(Math.round(derivedPct * 100) / 100)) : draft.discountPercent} onChange={(e) => set({ discountPercent: e.target.value })} />
             {err('discountPercent') && <span className="text-xs text-red-600">{errors.discountPercent}</span>}
           </label>
           <label className="block text-sm">Tax %
             <input className={inputCls} type="number" inputMode="decimal" min={0} max={100} value={draft.taxPercent} onChange={(e) => set({ taxPercent: e.target.value })} />
             {err('taxPercent') && <span className="text-xs text-red-600">{errors.taxPercent}</span>}
           </label>
-          <p className="self-end text-sm tabular-nums">Line total <b>{money(lineTotal({ quantity: Number(draft.quantity) || 0, purchasePrice: Number(draft.purchasePrice) || 0, discountPercent: rateBasis === 'TP' ? cpPct : Number(draft.discountPercent) || 0, taxPercent: Number(draft.taxPercent) || 0 }))}</b></p>
+          <p className="self-end text-sm tabular-nums">Line total <b>{money(lineTotal({ quantity: Number(draft.quantity) || 0, purchasePrice: Number(draft.purchasePrice) || 0, discountPercent: rateBasis === 'TP' || bothRates ? cpPct : Number(draft.discountPercent) || 0, taxPercent: Number(draft.taxPercent) || 0 }))}</b></p>
         </div>
         <div className="flex gap-2">
           <button className={btnPrimary} disabled={!vendorId} onClick={() => commit()}>{editingKey ? 'Update line' : 'Add line'}</button>
@@ -337,7 +348,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
                 <div className="min-w-0">
                   <p className="text-[15px] font-semibold">{i + 1}. {l.productName}</p>
                   <p className="text-neutral-500">Batch {l.batchNumber} · Exp {new Date(l.expiryDate).toLocaleDateString('en-GB')}</p>
-                  <p className="text-neutral-500 tabular-nums">{l.quantity}{l.bonusQuantity ? ` + ${l.bonusQuantity} free` : ''} × {priceAmount(l.purchasePrice)}{l.discountPercent ? ` −${l.discountPercent}%` : ''}{l.taxPercent ? ` +${l.taxPercent}% tax` : ''}</p>
+                  <p className="text-neutral-500 tabular-nums">{l.quantity}{l.bonusQuantity ? ` + ${l.bonusQuantity} free` : ''} × {bothRates ? `TP ${priceAmount(l.purchasePrice)} · CP ${priceAmount(roundPrice(l.purchasePrice * (1 - (l.discountPercent ?? 0) / 100)))}` : priceAmount(l.purchasePrice)}{l.discountPercent ? ` −${l.discountPercent.toFixed(2)}%` : ''}{l.taxPercent ? ` +${l.taxPercent}% tax` : ''}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <b className="tabular-nums">{money(lineTotal(l))}</b>

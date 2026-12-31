@@ -1,4 +1,5 @@
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
+import { MultiSelect, type MultiOption } from '@/components/ui/MultiSelect'
 import { matchesStatus, StatusFilterSelect, type StatusFilter } from '@/components/ui/StatusFilter'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from '@/auth/auth-store'
@@ -41,6 +42,8 @@ export type CatalogConfig<T extends Row> = {
   summary?: (rows: T[]) => [string, string][]
   /** Columns the report adds up in a total row. */
   reportTotalColumns?: string[]
+  /** A tick-list filter (e.g. vendors by the rate they are bought at): a row stays when it matches any ticked value; none ticked keeps all. */
+  extraFilter?: { label: string; allLabel: string; options: MultiOption[]; matches: (r: T, ticked: string[]) => boolean }
   /** Web shows a branch's rows (and, for manufacturers, hides branch-less ones) when a branch is selected. */
   matchesBranch?: (r: T, branch: string) => boolean
   card: (r: T) => ReactNode
@@ -69,6 +72,7 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
   const branch = useBranchScope()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [extraTicked, setExtraTicked] = useState<string[]>([])
   const [dialog, setDialog] = useState<{ row?: T } | null>(null)
   const [removing, setRemoving] = useState<T | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -76,9 +80,9 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
   const rows = useMemo(() => {
     const s = search.trim().toLowerCase()
     return (q.data ?? [])
-      .filter((r) => (!branch || !cfg.matchesBranch || cfg.matchesBranch(r, branch)) && (!s || (cfg.searchFields ?? cfg.searchText)(r).toLowerCase().includes(s)) && (r.isActive === undefined || matchesStatus(statusFilter, r.isActive)))
+      .filter((r) => (!branch || !cfg.matchesBranch || cfg.matchesBranch(r, branch)) && (!s || (cfg.searchFields ?? cfg.searchText)(r).toLowerCase().includes(s)) && (r.isActive === undefined || matchesStatus(statusFilter, r.isActive)) && (!cfg.extraFilter || extraTicked.length === 0 || cfg.extraFilter.matches(r, extraTicked)))
       .sort((a, b) => cfg.searchText(a).localeCompare(cfg.searchText(b)))
-  }, [q.data, search, branch, cfg, statusFilter])
+  }, [q.data, search, branch, cfg, statusFilter, extraTicked])
 
   const canCreate = can(record, cfg.createKey)
   const canUpdate = can(record, cfg.updateKey)
@@ -121,10 +125,11 @@ export function CatalogPage<T extends Row>({ cfg }: { cfg: CatalogConfig<T> }) {
         </div>
       </div>
       <input className={inputCls} type="search" aria-label={`Search ${cfg.title.toLowerCase()}`} placeholder={`Search ${cfg.title.toLowerCase()}...`} value={search} onChange={(e) => setSearch(e.target.value)} />
-      <FilterPanel activeCount={(asOf ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0)}>
+      <FilterPanel activeCount={(asOf ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0) + (extraTicked.length > 0 ? 1 : 0)}>
         {cfg.asOfLabel && <label className="block text-sm">{cfg.asOfLabel}<input className={inputCls} type="date" aria-label={cfg.asOfLabel} value={asOf} onChange={(e) => setAsOf(e.target.value)} /></label>}
         <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} allLabel={`All ${cfg.title.toLowerCase()}`} />
-        <button className={btn} disabled={!asOf && statusFilter === 'all'} onClick={() => { setAsOf(''); setStatusFilter('all') }}>Clear filters</button>
+        {cfg.extraFilter && <MultiSelect label={cfg.extraFilter.label} allLabel={cfg.extraFilter.allLabel} options={cfg.extraFilter.options} value={extraTicked} onChange={setExtraTicked} selectAll={false} />}
+        <button className={btn} disabled={!asOf && statusFilter === 'all' && extraTicked.length === 0} onClick={() => { setAsOf(''); setStatusFilter('all'); setExtraTicked([]) }}>Clear filters</button>
       </FilterPanel>
       {cfg.summary && (
         <dl className="grid grid-cols-2 gap-2 text-center text-sm" data-testid={`${cfg.noun}-summary`}>

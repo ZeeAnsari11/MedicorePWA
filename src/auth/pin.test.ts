@@ -9,9 +9,10 @@ afterEach(async () => {
 
 describe('PIN app lock', () => {
   it('validates format', () => {
-    expect(validatePinFormat('12345')).toMatch(/at least 6/)
+    expect(validatePinFormat('123')).toMatch(/at least 4/)
     expect(validatePinFormat('12ab56')).toMatch(/digits only/)
     expect(validatePinFormat('111111')).toMatch(/repeating/)
+    expect(validatePinFormat('4829')).toBeNull()
     expect(validatePinFormat('482915')).toBeNull()
   })
 

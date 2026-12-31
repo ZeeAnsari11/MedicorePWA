@@ -9,7 +9,7 @@ import type { UserDb } from '@/db'
  */
 const KEY = 'pin'
 const ITERATIONS = 210_000
-const MIN_LEN = 6
+const MIN_LEN = 4
 const MAX_LEN = 12
 const COOLDOWN_AFTER = 5
 const WIPE_AFTER = 10

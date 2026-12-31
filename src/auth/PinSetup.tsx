@@ -26,7 +26,7 @@ export default function PinSetup() {
     >
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm">
-          New PIN (6–12 digits)
+          New PIN (4–12 digits)
           <input className={inputCls} type="password" inputMode="numeric" autoComplete="new-password" value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
         </label>

@@ -40,7 +40,7 @@ describe('auth flows', () => {
 
     await signIn(user)
     expect(await screen.findByRole('heading', { name: 'Set a lock PIN' })).toBeInTheDocument()
-    await user.type(screen.getByLabelText('New PIN (6–12 digits)'), '482915')
+    await user.type(screen.getByLabelText('New PIN (4–12 digits)'), '482915')
     await user.type(screen.getByLabelText('Confirm PIN'), '482915')
     await user.click(screen.getByRole('button', { name: 'Save PIN' }))
     expect(await screen.findByRole('navigation', { name: 'Primary' })).toBeInTheDocument()

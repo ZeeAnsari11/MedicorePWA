@@ -21,6 +21,7 @@ import { openPdf } from './openPdf'
 import { SaleDetailDialog } from './SaleDetailDialog'
 import { SupplyReportsDialog } from './SupplyReportsDialog'
 import { Select } from '@/components/ui/Select'
+import { customerLabel } from '@/lib/customer-label'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
 const EMPTY_FILTERS = { customerId: '', orderBookerId: '', paymentStatus: '', returnStatus: '', hasRemarks: '', hasAdvance: '', hasChallan: '', startDate: '', endDate: '', search: '' }
@@ -171,7 +172,7 @@ export default function SalesPage() {
                 </div>
                 <div className="mt-1 flex items-end justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs text-neutral-500"><span className="font-bold text-neutral-900 dark:text-neutral-100">{s.customerName ?? 'Walk-in Customer'}</span> · {new Date(s.saleDate).toLocaleDateString()}{canView ? ` · ${s.orderBookerName}` : ''}</p>
+                    <p className="text-xs text-neutral-500"><span className="font-bold text-neutral-900 dark:text-neutral-100">{s.customerName ? customerLabel(s.customerName, s.customerTerritory) : 'Walk-in Customer'}</span> · {new Date(s.saleDate).toLocaleDateString()}{canView ? ` · ${s.orderBookerName}` : ''}</p>
                     {s.notes && <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">Remarks: {s.notes}</p>}
                   </div>
                   <p className="shrink-0 text-xs tabular-nums text-neutral-500">Remaining <span className={`font-semibold ${remainingOf(s) > 0 ? 'text-red-600 dark:text-red-400' : 'text-neutral-700 dark:text-neutral-300'}`}>{wholeAmount(remainingOf(s))}</span></p>

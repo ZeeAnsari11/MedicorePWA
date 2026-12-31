@@ -20,6 +20,7 @@ type OrderRow = { id: string; orderNumber: string; placedAt: string; customerNam
 
 import { moneyAmount, priceAmount, roundPrice, wholeAmount } from '@/lib/money'
 import { formatPacking } from '@/lib/packing'
+import { customerLabel } from '@/lib/customer-label'
 const money = moneyAmount
 /** Calendar day in Pakistan time (UTC+5, no DST), matching the web. */
 const karachiToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)
@@ -250,7 +251,7 @@ function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null;
     <Modal title={sale?.orderNumber ?? 'Order'} onClose={onClose} wide footer={<button className={btn} onClick={onClose}>Close</button>}>
       {!sale ? (q.error ? <p role="alert" className="text-sm text-red-600">{q.error.message}</p> : <LoadingState />) : (
         <>
-          <p className="text-sm text-neutral-500">{sale.orderBookerName} · {sale.customerName ?? 'Walk-in customer'} · {timeOf(sale.saleDate)}</p>
+          <p className="text-sm text-neutral-500">{sale.orderBookerName} · {sale.customerName ? customerLabel(sale.customerName, sale.customerTerritory) : 'Walk-in customer'} · {timeOf(sale.saleDate)}</p>
           {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <OrderLines items={sale.items} edit={pending ? { values: typed, errors, onChange: (i, v) => setTyped((p) => ({ ...p, [i]: v })) } : undefined} />
           {pending && (
@@ -284,7 +285,7 @@ function Preview({ title, date, bookerId, onClose }: { title: string; date: stri
         <section key={s.id} className="space-y-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-neutral-200 pb-1 dark:border-neutral-800">
             <h3 className="text-sm font-semibold">{s.orderNumber}</h3>
-            <p className="text-xs text-neutral-500">{timeOf(s.saleDate)} · {s.customerName ?? 'Walk-in customer'}</p>
+            <p className="text-xs text-neutral-500">{timeOf(s.saleDate)} · {s.customerName ? customerLabel(s.customerName, s.customerTerritory) : 'Walk-in customer'}</p>
           </div>
           <OrderLines items={s.items} />
           <p className="text-right text-sm"><span className="text-neutral-500">Paid {money(s.amountPaid)} · </span><b>Order total {money(s.grandTotal)}</b></p>

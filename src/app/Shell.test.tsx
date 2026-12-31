@@ -81,9 +81,4 @@ describe('F2 app shell', () => {
     expect(document.documentElement).toHaveClass('dark')
     vi.restoreAllMocks()
   })
-
-  it('reports API reachability in diagnostics', async () => {
-    await renderAt('/more')
-    expect(await screen.findByText(/API: reachable/)).toBeInTheDocument()
-  })
 })

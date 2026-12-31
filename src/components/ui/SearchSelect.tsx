@@ -61,6 +61,7 @@ export function SearchSelect({
         placeholder={placeholder ?? emptyLabel ?? `Select ${label.toLowerCase()}`}
         value={shown}
         onFocus={(e) => {
+          if (keepOpen.current) { setOpen(true); return } // focus handed back after a tick of the generic-name box: keep the typed text and the list
           setText('')
           // A focus the page gives back on its own (after adding a line) keeps the list closed; the user's click, typing or arrow opens it.
           if (e.currentTarget.dataset.quietFocus) delete e.currentTarget.dataset.quietFocus
@@ -68,14 +69,14 @@ export function SearchSelect({
         }}
         onClick={() => setOpen(true)}
         onChange={(e) => { setText(e.target.value); setOpen(true); if (!e.target.value && value) onChange('') }}
-        onBlur={() => setTimeout(() => { if (!keepOpen.current) setOpen(false) }, 150)}
+        onBlur={() => setTimeout(() => { if (!keepOpen.current && document.activeElement !== inputRef.current) setOpen(false) }, 150)}
         onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); else if (e.key === 'ArrowDown') setOpen(true) }}
       />
       {open && (
         <ul id={`${id}-list`} role="listbox" aria-label={`${label} options`} className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-neutral-300 bg-white text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
           {hintSearchLabel && (
-            <li className="sticky top-0 border-b border-neutral-200 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900" onMouseDown={(e) => { e.preventDefault(); keepOpen.current = true }} onMouseUp={() => { keepOpen.current = false }}>
-              <label className="flex min-h-8 items-center gap-2 text-neutral-600 dark:text-neutral-300"><input type="checkbox" checked={byHint} onChange={(e) => { setByHint(e.target.checked); inputRef.current?.focus() }} /> {hintSearchLabel}</label>
+            <li className="sticky top-0 border-b border-neutral-200 bg-white px-3 py-2 dark:border-neutral-700 dark:bg-neutral-900" onMouseDown={(e) => { e.preventDefault(); keepOpen.current = true }} onMouseUp={() => { setTimeout(() => { keepOpen.current = false }, 400) }}>
+              <label className="flex min-h-8 items-center gap-2 text-neutral-600 dark:text-neutral-300"><input type="checkbox" checked={byHint} onChange={(e) => { setByHint(e.target.checked); setOpen(true); inputRef.current?.focus() }} /> {hintSearchLabel}</label>
             </li>
           )}
           {emptyLabel && (

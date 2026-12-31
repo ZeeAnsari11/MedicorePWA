@@ -42,6 +42,7 @@ export default function Shell() {
   // Orders still waiting to be processed, on any day: the Process Orders badge (as on the web sidebar).
   const pendingOrders = useApiQuery<{ count: number }>(can(record, 'process_orders:read') ? '/sales/orders/count' : null).data?.count ?? 0
   const { pathname } = useLocation()
+  const hideNav = pathname === '/sales/new' // the sale form needs the whole screen
   const items = primaryNav.filter((i) => !i.requires || can(record, i.requires))
 
   const fabAt = items.findIndex((i) => i.fab)
@@ -89,7 +90,7 @@ export default function Shell() {
       <SessionBanner />
       <NavDrawer open={menuOpen} onClose={() => setMenuOpen(false)} pendingOrders={pendingOrders} />
 
-      <main className="mx-auto w-full min-w-0 max-w-3xl flex-1 px-4 pb-28 pt-4">
+      <main className={`mx-auto w-full min-w-0 max-w-3xl flex-1 px-4 pt-4 ${hideNav ? 'pb-6' : 'pb-28'}`}>
         <div className="mb-3 empty:hidden"><LicenseBanner /></div>
         <Outlet />
       </main>
@@ -98,7 +99,7 @@ export default function Shell() {
       <Toaster />
 
       {/* A floating card with a round notch under the raised "New sale" button; the card is masked, so the shadow sits on the wrapper. */}
-      <nav
+      {!hideNav && <nav
         aria-label="Primary"
         className="fixed inset-x-3 bottom-0 z-20 mx-auto max-w-3xl"
         style={{ marginBottom: 'calc(0.5rem + var(--safe-bottom))', filter: 'drop-shadow(0 4px 14px rgba(79, 70, 229, 0.18)) drop-shadow(0 0 0.5px rgba(79, 70, 229, 0.5))' }}
@@ -118,7 +119,7 @@ export default function Shell() {
             <Icon name={items[fabAt].icon} className="h-6 w-6" />
           </NavLink>
         )}
-      </nav>
+      </nav>}
     </div>
   )
 }

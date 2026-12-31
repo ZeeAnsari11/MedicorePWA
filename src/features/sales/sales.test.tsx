@@ -50,6 +50,12 @@ async function setNum(label: string, v: string) {
   if (v) await userEvent.type(field(label), v)
 }
 async function addLine(qty: string, extra: Record<string, string> = {}) {
+  // A sale always names a customer: choose Ali unless the test already did.
+  const customer = screen.getByRole('combobox', { name: 'Customer' })
+  if (/Select a customer|no customer|Walk-in/.test(customer.textContent ?? '')) {
+    await userEvent.click(customer)
+    await userEvent.click(await screen.findByRole('option', { name: /Ali Traders/ }))
+  }
   await pickProduct()
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Batch #' })).toHaveTextContent('A-SOON'))
   await setNum('Qty', qty)
@@ -133,7 +139,7 @@ describe('New sale: the web rules', () => {
     const b = calls[0].body as { items: unknown; clientOpId: string; orderBookerId?: string; customerId?: string } & Record<string, unknown>
     expect(b).toMatchObject({ branchId: 'b1', paymentMethod: 'CASH', paymentStatus: 'UNPAID', amountPaid: 0 })
     expect(b.orderBookerId).toBeUndefined()
-    expect(b.customerId).toBeUndefined() // walk-in
+    expect(b.customerId).toBe('c1')
     expect(b.items).toEqual([{ productId: 'p1', manualAllocations: [{ batchId: 'bA', quantity: 2 }], quantity: 2, unitPrice: 12 }])
     expect(b.clientOpId).toMatch(/^[0-9a-f-]{36}$/)
     expect(await screen.findByText('Sale completed.')).toBeInTheDocument()
@@ -157,8 +163,8 @@ describe('New sale: the web rules', () => {
     const { calls } = await openApp('/sales/new', [...SELL, 'sales:book_for_others'], {
       ...base, 'GET /sales/order-bookers': { body: [{ id: 'u1', name: 'Cash Ier' }, { id: 'u2', name: 'Other Booker' }] }, 'POST /sales': () => posted(),
     }, { heading: 'New Sale', admin: true })
+    await choose(await screen.findByLabelText('Order Booker'), 'u2') // before the customer is chosen: that folds the Sale Information card away
     await addLine('1')
-    await choose(await screen.findByLabelText('Order Booker'), 'u2')
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0].body.orderBookerId).toBe('u2')
@@ -169,7 +175,7 @@ describe('New sale: the web rules', () => {
     expect(screen.queryByRole('combobox', { name: 'Order Booker' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Order Booker')).not.toBeInTheDocument()
     expect(screen.queryByText('Sale Information')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Customer')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Customer' })).toBeInTheDocument()
     await addLine('1')
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
     await waitFor(() => expect(calls).toHaveLength(1))
@@ -219,7 +225,7 @@ describe('New sale: the web rules', () => {
     await addLine('2') // 24
     expect(await screen.findByText(/has/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
-    expect(await screen.findByRole('dialog', { name: 'Apply customer advance?' })).toHaveTextContent('Apply 24 to this invoice?')
+    expect(await screen.findByRole('dialog', { name: 'Apply customer advance?' })).toHaveTextContent('Apply 24.00 to this invoice?')
     await userEvent.click(screen.getByRole('button', { name: 'No, keep unpaid' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0].body.applyAdvance).toBeUndefined()
@@ -426,15 +432,16 @@ describe('Sales list and detail', () => {
 
   it('sends the filters to the API and shows the summary the server returns', async () => {
     const seen: URLSearchParams[] = []
-    await openApp('/sales', [...SELL, 'sales:view_all'], { ...base, 'GET /sales': (req: Req) => (seen.push(req.query), list([sale], { summary: { orders: 1, gross: 120, returned: 20, net: 100, paid: 50, remaining: 50 } })) }, { heading: 'Sales' })
+    await openApp('/sales', [...SELL, 'sales:view_all'], { ...base, 'GET /sales': (req: Req) => (seen.push(req.query), list([sale], { summary: { orders: 1, gross: 120, returned: 20, net: 100, paid: 50, remaining: 50 } })) }, { heading: 'Sales', admin: true })
     await screen.findByTestId('sale-s1')
     await userEvent.click(screen.getByRole('button', { name: /^Filters/ })) // the filters are folded away until opened
-    await choose(screen.getByLabelText('Payment status'), 'PARTIAL')
+    await choose(screen.getByRole('combobox', { name: 'Payment status' }), 'PARTIAL')
     await userEvent.click(screen.getByRole('combobox', { name: 'Customer filter' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Walk-in customers' }))
     // (the background download also calls GET /sales, so look at the request that carries the filters)
     await waitFor(() => expect(seen.some((q) => q.get('customerId') === 'walkin')).toBe(true))
-    const filtered = seen.filter((q) => q.get('customerId') === 'walkin').at(-1)!
+    // (the tab counts also ask with the filters, for PAID and OUTSTANDING: look at the list request itself)
+    const filtered = seen.filter((q) => q.get('customerId') === 'walkin' && q.get('paymentStatus') === 'PARTIAL').at(-1)!
     expect(filtered.get('paymentStatus')).toBe('PARTIAL')
     expect(filtered.get('limit')).toBe('10') // the web's default page size
     expect(screen.getByTestId('sales-summary')).toHaveTextContent('Remaining Bal50')

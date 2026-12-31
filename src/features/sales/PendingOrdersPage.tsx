@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { btn, cardCls } from '@/components/ui/Modal'
+import { btn, cardCls as baseCardCls } from '@/components/ui/Modal'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { wholeAmount } from '@/lib/money'
 import { useApiQuery } from '@/offline/query'
@@ -7,6 +7,9 @@ import type { QueuedPayload } from '@/offline/replay-transport'
 import { useBranchScope } from '../shared/branch'
 import { bodyOf, usePendingOps } from './data'
 import { lineTotal } from './lines'
+
+const cardCls = baseCardCls.replace('p-3.5', 'px-3 py-2') // compact: these lists are scanned quickly
+const editBtn = btn.replace('px-3 py-2', 'px-3 py-1.5')
 
 type PendingOrder = { id: string; orderNumber: string; placedAt: string; customerName?: string; orderBookerName?: string; itemCount: number; grandTotal: number }
 
@@ -33,11 +36,10 @@ export default function PendingOrdersPage() {
               <li key={o.opId} className={`${cardCls} border-dashed`} data-testid={`unsent-order-${o.opId}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[15px] font-semibold">{(o.payload as QueuedPayload).label}</p>
-                    <p className="text-neutral-500">{new Date(o.createdAt).toLocaleString()} · Not sent yet</p>
-                    <p className="text-neutral-500 tabular-nums">{itemCount} {itemCount === 1 ? 'item' : 'items'} · {wholeAmount(Math.round(total))}</p>
+                    <p className="text-[15px] font-semibold leading-tight">{(o.payload as QueuedPayload).label}</p>
+                    <p className="text-xs leading-snug text-neutral-500 tabular-nums">{new Date(o.createdAt).toLocaleString()} · Not sent yet · {itemCount} {itemCount === 1 ? 'item' : 'items'} · {wholeAmount(Math.round(total))}</p>
                   </div>
-                  {editable && <Link className={btn} to={`/sales/pending-orders/queued/${o.opId}`}>Edit</Link>}
+                  {editable && <Link className={editBtn} to={`/sales/pending-orders/queued/${o.opId}`}>Edit</Link>}
                 </div>
               </li>
             )
@@ -51,16 +53,16 @@ export default function PendingOrdersPage() {
       ) : orders.length === 0 && unsent.length > 0 ? null : orders.length === 0 ? (
         <EmptyState title="No pending orders" hint="An order you place waits here until it is processed" />
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-1.5">
           {orders.map((o) => (
             <li key={o.id} className={cardCls} data-testid={`pending-order-${o.id}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[15px] font-semibold">Order {o.orderNumber} · {o.customerName ?? 'Walk-in'}</p>
-                  <p className="text-neutral-500">{new Date(o.placedAt).toLocaleString()}{o.orderBookerName ? ` · ${o.orderBookerName}` : ''}</p>
-                  <p className="text-neutral-500 tabular-nums">{o.itemCount} {o.itemCount === 1 ? 'item' : 'items'} · {wholeAmount(o.grandTotal)}</p>
+                  <p className="text-[15px] font-semibold leading-tight">Order {o.orderNumber}</p>
+                  <p className="text-sm font-semibold leading-tight">{o.customerName ?? 'Walk-in'}</p>
+                  <p className="text-xs leading-snug text-neutral-500 tabular-nums">{new Date(o.placedAt).toLocaleString()}{o.orderBookerName ? ` · ${o.orderBookerName}` : ''} · {o.itemCount} {o.itemCount === 1 ? 'item' : 'items'} · {wholeAmount(o.grandTotal)}</p>
                 </div>
-                <Link className={btn} to={`/sales/pending-orders/${o.id}`}>Edit</Link>
+                <Link className={editBtn} to={`/sales/pending-orders/${o.id}`}>Edit</Link>
               </div>
             </li>
           ))}

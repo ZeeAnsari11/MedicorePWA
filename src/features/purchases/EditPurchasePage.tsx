@@ -4,7 +4,7 @@ import { useApiQuery } from '@/offline/query'
 import type { Purchase } from './api'
 import NewPurchasePage from './NewPurchasePage'
 
-/** Edit an unpaid purchase. A locked or missing purchase goes back to the list. */
+/** Edit a purchase (a paid one only when an admin may, per "Make paid PO editable"). A locked or missing purchase goes back to the list. */
 export default function EditPurchasePage() {
   const { id } = useParams<{ id: string }>()
   const q = useApiQuery<Purchase>(id ? `/purchases/${id}` : null)

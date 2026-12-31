@@ -9,6 +9,7 @@ import { can } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, btnPrimary, cardCls, inputCls } from '@/components/ui/Modal'
+import { OUTSTANDING, PaymentTabs } from '@/components/ui/PaymentTabs'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { useApiQuery, usePrefetchNextPage } from '@/offline/query'
@@ -18,7 +19,7 @@ import { PurchaseDetailDialog } from './PurchaseDetailDialog'
 import { Select } from '@/components/ui/Select'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500]
-const NO_FILTERS = { vendorId: '', paymentStatus: '', returnStatus: '', status: '', dateFrom: '', dateTo: '', search: '' }
+const NO_FILTERS = { vendorId: '', paymentStatus: '', returnStatus: '', status: '', dateFrom: '', dateTo: '', search: '', product: '' }
 
 const statusClass = (s: string) =>
   s === 'PAID' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : s === 'PARTIAL' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100' : 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
@@ -36,6 +37,12 @@ export default function PurchasesPage() {
   const q = useApiQuery<PaginatedPurchases | Purchase[]>('/purchases', { page, limit: pageSize, ...f })
   const paged = q.data && !Array.isArray(q.data) ? q.data : undefined
   usePrefetchNextPage('/purchases', { page, limit: pageSize, ...f }, page, pageSize, paged?.total)
+  // The count beside each payment tab, under the other filters (countOnly: the API sends just the total).
+  const countBase = { ...f, paymentStatus: '', page: 1, limit: 1, countOnly: 'true' }
+  const outstandingCount = useApiQuery<PaginatedPurchases | Purchase[]>('/purchases', { ...countBase, paymentStatus: OUTSTANDING })
+  const paidCount = useApiQuery<PaginatedPurchases | Purchase[]>('/purchases', { ...countBase, paymentStatus: 'PAID' })
+  const totalOf = (r: typeof outstandingCount) => (r.data && !Array.isArray(r.data) ? r.data.total : undefined)
+  const tabCounts = { [OUTSTANDING]: totalOf(outstandingCount), PAID: totalOf(paidCount), '': (totalOf(outstandingCount) ?? 0) + (totalOf(paidCount) ?? 0) }
   const items = paged?.items ?? (Array.isArray(q.data) ? q.data : [])
   const totalPages = paged ? Math.max(1, Math.ceil(paged.total / pageSize)) : 1
   const filtered = Object.values(f).some(Boolean)
@@ -64,7 +71,7 @@ export default function PurchasesPage() {
         <div className="flex flex-1 gap-2 [&>*]:flex-1">
           <ReportButton title="Purchases" rows={[]} getRows={reportRows} totalColumns={['Total', 'Purchase Return', 'Paid', 'Balance']}
             subtitle={f.dateFrom || f.dateTo ? `${f.dateFrom || 'start'} to ${f.dateTo || 'today'}` : 'All dates'}
-            info={[`Vendor: ${vendorOptions.find((v) => v.value === f.vendorId)?.label ?? 'All'}`, `Payment: ${f.paymentStatus || 'All'}`, `Status: ${f.status || 'All'}`, ...(f.search ? [`Search: ${f.search}`] : [])]}
+            info={[`Vendor: ${vendorOptions.find((v) => v.value === f.vendorId)?.label ?? 'All'}`, `Payment: ${f.paymentStatus || 'All'}`, `Status: ${f.status || 'All'}`, ...(f.search ? [`Search: ${f.search}`] : []), ...(f.product ? [`Product: ${f.product}`] : [])]}
             summary={(printed) => {
               const sum = (c: string) => printed.reduce((n, r) => n + (Number(String(r[c]).replace(/,/g, '')) || 0), 0)
               const billed = sum('Total'); const returned = sum('Purchase Return'); const paid = sum('Paid')
@@ -74,12 +81,14 @@ export default function PurchasesPage() {
         </div>
       </div>
 
+      <PaymentTabs value={f.paymentStatus} onChange={(v) => set({ paymentStatus: v })} counts={tabCounts} />
       <FilterPanel activeCount={Object.values(f).filter(Boolean).length}>
       <input className={inputCls} type="search" aria-label="Search purchases" placeholder="Search PO or vendor invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
+      <input className={inputCls} type="search" aria-label="Search by product" placeholder="Search by product" value={f.product} onChange={(e) => set({ product: e.target.value })} />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <SearchSelect label="Vendor filter" value={f.vendorId} options={vendorOptions} onChange={(v) => set({ vendorId: v })} emptyLabel="All vendors" />
         <Select className={inputCls} aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
-          <option value="">All payments</option><option value="PAID">PAID</option><option value="PARTIAL">PARTIAL</option><option value="UNPAID">UNPAID</option>
+          <option value="">All payments</option><option value="OUTSTANDING">OUTSTANDING (unpaid + partial)</option><option value="PAID">PAID</option><option value="PARTIAL">PARTIAL</option><option value="UNPAID">UNPAID</option>
         </Select>
         <Select className={inputCls} aria-label="Return status" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
           <option value="">All returns</option><option value="ANY">Any return (partial or full)</option><option value="PARTIAL">Partially returned</option><option value="FULL">Fully returned</option>

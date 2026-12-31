@@ -31,6 +31,7 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
   const manufacturers = useApiQuery<ManufacturerRow[]>('/manufacturers')
   const categories = useApiQuery<CategoryRow[]>('/categories')
   const vendors = useApiQuery<Vendor[]>('/vendors')
+  const allProducts = useApiQuery<ProductRow[]>('/products')
   const showVendor = creating && can(record, 'vendors:create')
   const priceLocked = !creating && !can(record, 'products:edit_prices')
   const [v, setV] = useState<ProductValues>({
@@ -72,6 +73,13 @@ export function ProductFormDialog({ product, onClose }: { product?: ProductRow; 
     const errs = validateProduct(v, { creating, needVendor: showVendor, priceLocked: priceLocked || creating })
     setErrors(errs)
     if (Object.keys(errs).length) return
+    // One product per name in a branch (any letter case); the server enforces it too, this catches it before a queued save.
+    const nameKey = v.name.trim().toLowerCase()
+    const clash = (allProducts.data ?? []).find((p) => p.id !== product?.id && (p.branchId ?? '') === (product?.branchId ?? v.branchId) && p.name.trim().toLowerCase() === nameKey)
+    if (clash && (creating || nameKey !== product!.name.trim().toLowerCase())) {
+      setErrors({ ...errs, name: `A product named "${clash.name}" already exists` })
+      return
+    }
     setBusy(true)
     setFailure(null)
     try {

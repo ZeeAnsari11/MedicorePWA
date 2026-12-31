@@ -248,7 +248,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{isEdit ? `Edit ${editPurchase!.purchaseNumber}` : 'New Purchase'}</h1>
-          <p className="text-sm text-neutral-500">{isEdit ? `${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} · unpaid purchases can be edited until a payment or return exists` : branchId ? `Receiving into ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Receiving stock'}</p>
+          <p className="text-sm text-neutral-500">{isEdit ? `${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''} · editable until a return exists (a paid one only when an admin may, per Configurations)` : branchId ? `Receiving into ${(record?.branches ?? []).find((b) => b.id === branchId)?.name ?? ''}` : 'Receiving stock'}</p>
         </div>
         <Link className={btn} to="/purchases">{isEdit ? 'Cancel' : 'Back to Purchases'}</Link>
       </div>
@@ -376,6 +376,7 @@ export default function NewPurchasePage({ editPurchase }: { editPurchase?: Purch
             <input className={inputCls} type="number" inputMode="decimal" min={0} readOnly={status !== 'PARTIAL'} value={amountPaid} onChange={(e) => setPartialAmount(e.target.value)} />
           </label>
         </div>}
+        {isEdit && (editPurchase?.amountPaid ?? 0) > 0 && <p className="text-sm text-neutral-500">Payment of {wholeAmount(editPurchase!.amountPaid)} is already recorded and stays as it is; the payment status follows the new total.</p>}
         <div className="flex items-center justify-between">
           <p className="text-sm">Grand total <b className="tabular-nums">{wholeAmount(grandTotal)}</b></p>
           <button className={btnPrimary} disabled={saving || lines.length === 0 || !branchId} onClick={complete}>{saving ? (isEdit ? 'Saving…' : 'Receiving…') : isEdit ? 'Save changes' : 'Receive purchase'}</button>

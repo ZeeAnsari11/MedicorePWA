@@ -96,6 +96,16 @@ export function ConfigurationsPage() {
       <div className={`${cardCls} space-y-3`}>
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
+            <p className="text-[15px] font-semibold">Make paid PO editable</p>
+            <p className="text-neutral-500">When on, an admin can edit a purchase order in place even after it is marked paid or partly paid. Payments already recorded stay as they are and the payment status follows the new total (which cannot go below what is already paid). The vendor cannot be changed, and a purchase with returns or a cancelled one stays locked. Other users still cannot edit it. Applies to the selected branch.</p>
+          </div>
+          <Switch label="Make paid PO editable" checked={branch?.allowPaidPurchaseEdit ?? false} disabled={off} onChange={(on) => void save('paid-edit', 'Make paid PO editable', `/branches/${branchId}/paid-purchase-edit`, { enabled: on }, 'Saved')} />
+        </div>
+      </div>
+
+      <div className={`${cardCls} space-y-3`}>
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
             <p className="text-[15px] font-semibold">Calculate CP / TP on %</p>
             <p className="text-neutral-500">Used on purchases to work out the product's CP and TP. Rate (TP) selected: if the line has a Disc %, CP = TP less that Disc %; if it has none, CP = TP less this percentage. Rate (CP) selected: TP is worked out from this percentage, with or without a Disc %. Applies to the selected branch.</p>
           </div>

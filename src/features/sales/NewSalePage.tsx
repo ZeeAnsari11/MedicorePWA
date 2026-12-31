@@ -658,7 +658,7 @@ function EntryRow({
       <div>
         <SearchSelect
           label="Product" value={draft.productId} placeholder={productsLoading ? 'Loading products…' : 'Search product or generic name'} disabled={!branchId}
-          options={products.map((p) => ({ value: p.id, label: p.name, pack: formatPacking(p.packing), hint: p.genericName, badge: stockListed ? Math.max(stockOf.get(p.id) ?? 0, 0) : undefined }))} hintSearchLabel="Search by generic name"
+          options={products.filter((p) => p.status !== 'DISCONTINUED' || p.id === draft.productId).map((p) => ({ value: p.id, label: p.name, pack: formatPacking(p.packing), hint: p.genericName, badge: stockListed ? Math.max(stockOf.get(p.id) ?? 0, 0) : undefined }))} hintSearchLabel="Search by generic name"
           onChange={(id) => { set({ productId: id, batchId: '', unitPrice: '' }); setPriceTouched(false) }}
         />
         {err('product')}

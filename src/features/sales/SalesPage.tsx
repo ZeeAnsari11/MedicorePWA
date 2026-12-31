@@ -5,6 +5,7 @@ import { can, isAdmin } from '@/auth/permissions'
 import { DataNotice } from '@/components/ui/DataNotice'
 import { FilterPanel, FilterToggle } from '@/components/ui/FilterPanel'
 import { btn, cardCls, inputCls } from '@/components/ui/Modal'
+import { OUTSTANDING, PaymentTabs } from '@/components/ui/PaymentTabs'
 import { SearchSelect } from '@/components/ui/SearchSelect'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/States'
 import { moneyAmount, wholeAmount } from '@/lib/money'
@@ -53,6 +54,12 @@ export default function SalesPage() {
   const q = useApiQuery<PaginatedSales | Sale[]>('/sales', { page, limit: pageSize, ...f })
   const paged = q.data && !Array.isArray(q.data) ? q.data : undefined
   usePrefetchNextPage('/sales', { page, limit: pageSize, ...f }, page, pageSize, paged?.total)
+  // The count beside each payment tab, under the other filters; one invoice is fetched just to read the total.
+  const countBase = { ...f, paymentStatus: '', page: 1, limit: 1 }
+  const outstandingCount = useApiQuery<PaginatedSales | Sale[]>('/sales', { ...countBase, paymentStatus: OUTSTANDING })
+  const paidCount = useApiQuery<PaginatedSales | Sale[]>('/sales', { ...countBase, paymentStatus: 'PAID' })
+  const totalOf = (r: typeof outstandingCount) => (r.data && !Array.isArray(r.data) ? r.data.total : undefined)
+  const tabCounts = { [OUTSTANDING]: totalOf(outstandingCount), PAID: totalOf(paidCount), '': (totalOf(outstandingCount) ?? 0) + (totalOf(paidCount) ?? 0) }
   const items = paged?.items ?? (Array.isArray(q.data) ? q.data : [])
   const totalPages = paged ? Math.max(1, Math.ceil(paged.total / pageSize)) : 1
   const filtered = Object.values(f).some(Boolean)
@@ -96,6 +103,7 @@ export default function SalesPage() {
         </div>
       </div>}
 
+      <PaymentTabs value={f.paymentStatus} onChange={(v) => set({ paymentStatus: v })} counts={tabCounts} />
       <FilterPanel activeCount={Object.values(f).filter(Boolean).length}>
       <input className={inputCls} type="search" aria-label="Search invoices" placeholder="Search invoice number" value={f.search} onChange={(e) => set({ search: e.target.value })} />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -109,7 +117,7 @@ export default function SalesPage() {
           </Select>
         )}
         <Select className={inputCls} aria-label="Payment status" value={f.paymentStatus} onChange={(e) => set({ paymentStatus: e.target.value })}>
-          <option value="">All payments</option><option value="PAID">PAID</option><option value="PARTIAL">PARTIAL</option><option value="UNPAID">UNPAID</option>
+          <option value="">All payments</option><option value="OUTSTANDING">OUTSTANDING (unpaid + partial)</option><option value="PAID">PAID</option><option value="PARTIAL">PARTIAL</option><option value="UNPAID">UNPAID</option>
         </Select>
         <Select className={inputCls} aria-label="Return status" value={f.returnStatus} onChange={(e) => set({ returnStatus: e.target.value })}>
           <option value="">All returns</option><option value="ANY">Any return (partial or full)</option><option value="PARTIAL">Partially returned</option><option value="FULL">Fully returned</option>

@@ -16,7 +16,7 @@ import type { Sale } from '../sales/api'
 import { useBranchScope } from '../shared/branch'
 
 type Booker = { orderBookerId: string; orderBookerName: string; count: number }
-type OrderRow = { id: string; orderNumber: string; placedAt: string; customerName?: string; itemCount: number; grandTotal: number; advanceWouldCover?: number; customerAdvance?: number }
+type OrderRow = { id: string; orderNumber: string; placedAt: string; customerName?: string; itemCount: number; outOfStockCount?: number; grandTotal: number; advanceWouldCover?: number; customerAdvance?: number }
 
 import { moneyAmount, priceAmount, roundPrice, wholeAmount } from '@/lib/money'
 import { formatPacking } from '@/lib/packing'
@@ -140,6 +140,7 @@ function BookerOrders({ date, booker, scope, onBack }: { date: string; booker: B
                     <button className="font-medium text-teal-700 underline-offset-4 hover:underline dark:text-teal-300" onClick={() => setViewing(o.id)}>{o.orderNumber}</button>
                     <p>{o.customerName ?? 'Walk-in customer'}</p>
                     <p className="text-neutral-500">{timeOf(o.placedAt)} · {o.itemCount} {o.itemCount === 1 ? 'item' : 'items'}</p>
+                    {!!o.outOfStockCount && <p className="text-xs font-semibold text-red-700 dark:text-red-400">{o.outOfStockCount} out of stock. Open the order and delete {o.outOfStockCount === 1 ? 'it' : 'them'} first.</p>}
                     {o.advanceWouldCover !== undefined && <span className="mt-1 inline-block rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-800 dark:bg-teal-900/40 dark:text-teal-200">{o.advanceWouldCover >= o.grandTotal - 0.005 ? 'Paid from advance' : `Advance ${money(o.advanceWouldCover)} applied`}</span>}
                   </div>
                   <b className="tabular-nums">{money(o.grandTotal)}</b>
@@ -175,20 +176,21 @@ function BookerOrders({ date, booker, scope, onBack }: { date: string; booker: B
 }
 
 /** The lines of an order, as cards; `edit` turns each Rate into a box (a pending order's price can change before it is confirmed). */
-function OrderLines({ items, edit }: { items: Sale['items']; edit?: { values: Record<number, string>; errors: Record<number, string>; onChange: (i: number, v: string) => void } }) {
+function OrderLines({ items, edit, remove, fixQty }: { items: Sale['items']; fixQty?: { busy: boolean; onSave: (i: number, quantity: number) => void }; remove?: { checked: Set<number>; onToggle: (i: number) => void }; edit?: { values: Record<number, string>; errors: Record<number, string>; onChange: (i: number, v: string) => void } }) {
   return (
     <ul className="space-y-2">
       {items.map((it, i) => {
         const expiry = [...new Set(it.batchAllocations.map((a) => new Date(a.expiryDate).toLocaleDateString('en-GB')))].join(', ')
         const shown = Number(edit?.values[i] ?? it.unitPrice)
         return (
-          <li key={`${it.productId}-${i}`} className={`${cardCls} ${highlighted(it) ? 'bg-amber-100/70 font-semibold dark:bg-amber-400/15' : ''}`}>
+          <li key={`${it.productId}-${i}`} className={`${cardCls} ${it.outOfStock ? 'bg-red-100 font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300' : highlighted(it) ? 'bg-amber-100/70 font-semibold dark:bg-amber-400/15' : ''}`}>
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
+              {remove && <input type="checkbox" className="mt-1" aria-label={`Select ${it.productName}`} checked={remove.checked.has(i)} onChange={() => remove.onToggle(i)} />}
+              <div className="min-w-0 flex-1">
                 <p>{i + 1}. {it.productName}{it.packing ? <span className="font-normal text-neutral-500"> · {formatPacking(it.packing)}</span> : null}</p>
                 {it.productDescription && <p className="font-normal text-neutral-500">{it.productDescription}</p>}
-                <p className="font-normal text-neutral-500">Batch {it.batchAllocations.map((a) => a.batchNumber).join(', ')} · Exp {expiry}</p>
-                <p className="font-normal text-neutral-500 tabular-nums">Qty {it.quantity}{it.bonusQuantity ? ` + ${it.bonusQuantity} bonus` : ''}{it.discountPercent ? ` · Disc ${it.discountPercent}%` : ''}{it.taxPercent ? ` · Tax ${it.taxPercent}%` : ''}</p>
+                {it.outOfStock ? <p className="font-normal">No longer in stock. Needs attention.</p> : <p className="font-normal text-neutral-500">Batch {it.batchAllocations.map((a) => a.batchNumber).join(', ')} · Exp {expiry}</p>}
+                {it.outOfStock && fixQty ? <QtyFixer item={it} busy={fixQty.busy} onSave={(q) => fixQty.onSave(i, q)} /> : <p className="font-normal text-neutral-500 tabular-nums">Qty {it.quantity}{it.bonusQuantity ? ` + ${it.bonusQuantity} bonus` : ''}{it.discountPercent ? ` · Disc ${it.discountPercent}%` : ''}{it.taxPercent ? ` · Tax ${it.taxPercent}%` : ''}</p>}
               </div>
               <div className="shrink-0 text-right">
                 {edit ? (
@@ -207,6 +209,24 @@ function OrderLines({ items, edit }: { items: Sale['items']; edit?: { values: Re
   )
 }
 
+/** Out-of-stock line: the booked quantity, how many are left, and a box (starting at what is left) to lower it to. */
+function QtyFixer({ item, busy, onSave }: { item: Sale['items'][number]; busy: boolean; onSave: (quantity: number) => void }) {
+  const left = item.availableQuantity ?? 0
+  const max = Math.min(left, item.quantity)
+  const [qty, setQty] = useState(String(max || ''))
+  return (
+    <div className="space-y-1 font-normal">
+      <p className="tabular-nums">Booked {item.quantity} · <b>{left} in stock</b></p>
+      {left > 0 && (
+        <div className="flex items-center gap-2">
+          <input type="number" min={1} max={max} aria-label={`Quantity for ${item.productName}`} className={`${inputCls} w-20 bg-white text-right text-neutral-900`} value={qty} onChange={(e) => setQty(e.target.value)} />
+          <button className={btnPrimary} disabled={busy || !Number(qty) || Number(qty) > max} onClick={() => onSave(Number(qty))}>Set qty</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null; onClose: () => void }) {
   const { record } = useAuth()
   const q = useApiQuery<Sale>(`/sales/${id}`)
@@ -216,7 +236,10 @@ function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null;
   const [typed, setTyped] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [ticked, setTicked] = useState<Set<number>>(new Set())
+  const [confirmReject, setConfirmReject] = useState(false)
   useEffect(() => setTyped({}), [id, sale?.grandTotal])
+  useEffect(() => setTicked(new Set()), [id, sale?.items.length])
   const pending = sale?.status === 'PENDING'
   const admin = isAdmin(record)
 
@@ -247,13 +270,47 @@ function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null;
     }
   }
 
+  const outOfStock = sale?.items.filter((i) => i.outOfStock).length ?? 0
+  const setQuantity = async (index: number, quantity: number) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await performWrite({ label: `Set quantity · ${sale?.orderNumber ?? ''}`, type: 'orders.fix-quantity', entity: 'sales', replaySafe: false, request: { method: 'POST', path: `/sales/orders/${id}/fix-quantity`, body: { index, quantity, ...(scope ? { branchId: scope } : {}) } } })
+      invalidateApi()
+      void q.refresh()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : (e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const deleteTicked = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await performWrite({ label: `Delete items · ${sale?.orderNumber ?? ''}`, type: 'orders.remove-items', entity: 'sales', replaySafe: false, request: { method: 'POST', path: `/sales/orders/${id}/remove-items`, body: { indexes: [...ticked], ...(scope ? { branchId: scope } : {}) } } })
+      invalidateApi()
+      const all = ticked.size >= (sale?.items.length ?? Infinity)
+      setTicked(new Set())
+      setConfirmReject(false)
+      if (all) onClose()
+      else void q.refresh()
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : (e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <Modal title={sale?.orderNumber ?? 'Order'} onClose={onClose} wide footer={<button className={btn} onClick={onClose}>Close</button>}>
       {!sale ? (q.error ? <p role="alert" className="text-sm text-red-600">{q.error.message}</p> : <LoadingState />) : (
         <>
           <p className="text-sm text-neutral-500">{sale.orderBookerName} · {sale.customerName ? customerLabel(sale.customerName, sale.customerTerritory) : 'Walk-in customer'} · {timeOf(sale.saleDate)}</p>
           {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          <OrderLines items={sale.items} edit={pending ? { values: typed, errors, onChange: (i, v) => setTyped((p) => ({ ...p, [i]: v })) } : undefined} />
+          {pending && outOfStock > 0 && <p role="alert" className="rounded-lg bg-red-100 p-2 text-sm text-red-800 dark:bg-red-500/15 dark:text-red-200">{outOfStock} {outOfStock === 1 ? 'item is' : 'items are'} no longer in stock. {admin ? `Lower the quantity to what is in stock (Set qty), or tick ${outOfStock === 1 ? 'it' : 'them'} and press Delete items. The order cannot be confirmed until then.` : 'An admin must delete it before the order can be confirmed.'}</p>}
+          <OrderLines items={sale.items} fixQty={pending && admin ? { busy, onSave: (i, q) => void setQuantity(i, q) } : undefined} remove={pending && admin ? { checked: ticked, onToggle: (i) => setTicked((p) => { const n = new Set(p); if (!n.delete(i)) n.add(i); return n }) } : undefined} edit={pending ? { values: typed, errors, onChange: (i, v) => setTyped((p) => ({ ...p, [i]: v })) } : undefined} />
+          {pending && admin && ticked.size > 0 && <div className="flex justify-end"><button className="rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-50" disabled={busy} onClick={() => (ticked.size >= sale.items.length ? setConfirmReject(true) : void deleteTicked())}>{busy ? 'Deleting...' : ticked.size >= sale.items.length ? `Delete items (${ticked.size}) and reject order` : `Delete items (${ticked.size})`}</button></div>}
           {pending && (
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-neutral-500">Change a rate before confirming; the customer&apos;s advance is then applied to the new total.</p>
@@ -266,6 +323,11 @@ function OrderDetail({ id, scope, onClose }: { id: string; scope: string | null;
             <div className="flex justify-between"><dt className="text-neutral-500">Paid</dt><dd>{money(sale.amountPaid)}</dd></div>
           </dl>
           {sale.notes && <p className="text-sm text-neutral-500">{sale.notes}</p>}
+          {confirmReject && (
+            <Modal title="Reject this order?" onClose={() => !busy && setConfirmReject(false)} footer={<><button className={btn} disabled={busy} onClick={() => setConfirmReject(false)}>Cancel</button><button className="rounded-lg bg-red-700 px-3 py-2 text-sm text-white disabled:opacity-50" disabled={busy} onClick={() => void deleteTicked()}>{busy ? 'Rejecting...' : 'Yes, reject order'}</button></>}>
+              <p className="text-sm">Every item on {sale.orderNumber} is being deleted, so the order will be rejected and removed. This cannot be undone.</p>
+            </Modal>
+          )}
         </>
       )}
     </Modal>

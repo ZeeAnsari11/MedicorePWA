@@ -11,7 +11,7 @@ import { lineTotal } from './lines'
 const cardCls = baseCardCls.replace('p-3.5', 'px-3 py-2') // compact: these lists are scanned quickly
 const editBtn = btn.replace('px-3 py-2', 'px-3 py-1.5')
 
-type PendingOrder = { id: string; orderNumber: string; placedAt: string; customerName?: string; orderBookerName?: string; itemCount: number; grandTotal: number }
+type PendingOrder = { id: string; orderNumber: string; placedAt: string; customerName?: string; orderBookerName?: string; itemCount: number; outOfStockCount?: number; grandTotal: number }
 
 /** The booker's own orders still waiting in Process Orders; open one to add items or change it. */
 export default function PendingOrdersPage() {
@@ -61,6 +61,7 @@ export default function PendingOrdersPage() {
                   <p className="text-[15px] font-semibold leading-tight">Order {o.orderNumber}</p>
                   <p className="text-sm font-semibold leading-tight">{o.customerName ?? 'Walk-in'}</p>
                   <p className="text-xs leading-snug text-neutral-500 tabular-nums">{new Date(o.placedAt).toLocaleString()}{o.orderBookerName ? ` · ${o.orderBookerName}` : ''} · {o.itemCount} {o.itemCount === 1 ? 'item' : 'items'} · {wholeAmount(o.grandTotal)}</p>
+                  {!!o.outOfStockCount && <p className="text-xs font-semibold leading-snug text-red-700 dark:text-red-400">{o.outOfStockCount} {o.outOfStockCount === 1 ? 'item is' : 'items are'} out of stock. The admin will remove {o.outOfStockCount === 1 ? 'it' : 'them'} before processing.</p>}
                 </div>
                 <Link className={editBtn} to={`/sales/pending-orders/${o.id}`}>Edit</Link>
               </div>

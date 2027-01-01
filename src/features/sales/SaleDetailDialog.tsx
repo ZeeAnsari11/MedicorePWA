@@ -204,7 +204,7 @@ export function SaleDetailDialog({ saleId, onClose, readOnly = false }: { saleId
                 <tbody>
                   {items.map((it, i) => (
                     // A line with a discount, a bonus or an unusual price is highlighted.
-                    <tr key={i} className={`border-t border-neutral-200 align-top dark:border-neutral-800 [&>td]:px-2 [&>td]:py-1 ${flagged(it) ? 'bg-amber-100/70 dark:bg-amber-900/20' : ''}`}>
+                    <tr key={i} className={`border-t border-neutral-200 align-top dark:border-neutral-800 [&>td]:px-2 [&>td]:py-1 ${it.outOfStock ? 'bg-red-100 font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300' : flagged(it) ? 'bg-amber-100/70 dark:bg-amber-900/20' : ''}`}>
                       <td className="text-neutral-500">{i + 1}</td>
                       <td className="font-medium">{it.productName}{it.fromChallan && <span className={`${chip} ml-2`} title="From a delivery challan">DC</span>}</td>
                       {showDescription && <td className="text-neutral-500">{it.productDescription ?? ''}</td>}{showPacking && <td>{formatPacking(it.packing)}</td>}

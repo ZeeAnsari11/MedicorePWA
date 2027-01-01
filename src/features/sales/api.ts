@@ -12,6 +12,7 @@ export type SaleItem = {
   productId: string; productName: string; quantity: number; unitPrice: number; discountPercent?: number; taxPercent?: number; lineTotal: number
   batchAllocations: SaleBatchAllocation[]; bonusQuantity?: number; bonusAllocations?: SaleBatchAllocation[]; fromChallan?: boolean
   packing?: string; productDescription?: string; /** What this customer last paid for the product. */ lastPrice?: number; priceFlagged?: boolean
+  /** An offline booking whose stock had run out when it synced: nothing was deducted; the admin deletes the line before confirming. */ outOfStock?: boolean; /** On an out-of-stock line: units that could be sold now. */ availableQuantity?: number
 }
 export type Sale = {
   id: string

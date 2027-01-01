@@ -36,7 +36,7 @@ export const restReplayTransport: SyncTransport = {
       const res = await apiFetch<unknown>(request.path, {
         method: request.method, body: request.body, signal: ctx.signal, branch: request.branch,
         // The op id: the API answers a repeat with the first result instead of applying it again.
-        headers: { 'Idempotency-Key': op.opId },
+        headers: { 'Idempotency-Key': op.opId, 'X-Queued-Offline': '1' }, // tells the server this was booked offline, so a line whose stock ran out meanwhile is kept for review, not the whole order refused
       })
       return { kind: 'applied', result: res, canonicalId: request.idFrom ? bodyId(res, request.idFrom) : undefined, serverUpdatedAt: bodyId(res, 'updatedAt') }
     } catch (e) {

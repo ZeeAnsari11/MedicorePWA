@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* A masked field that is a plain text input, so Chrome never offers to save, fill or check it in Password Manager (no "Save password", "Use saved password" or "Change your password" sheets). */
+.secret-input { -webkit-text-security: disc; text-security: disc; }
+
 /* Medicore look (matches the web app and the PWA design): the screens ask for teal, which is the indigo brand scale here,
    and the page background is the soft grey the cards sit on. */
 @theme {

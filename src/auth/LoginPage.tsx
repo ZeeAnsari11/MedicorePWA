@@ -51,7 +51,11 @@ export default function LoginPage({ lockedUsername }: { lockedUsername?: string 
           Username
           <input
             className={inputCls}
-            autoComplete="username"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            data-lpignore="true"
+            data-1p-ignore
             autoCapitalize="none"
             value={username}
             readOnly={!!lockedUsername}
@@ -62,9 +66,14 @@ export default function LoginPage({ lockedUsername }: { lockedUsername?: string 
         <label className="block text-sm">
           Password
           <input
-            className={inputCls}
-            type={showPassword ? 'text' : 'password'}
-            autoComplete="current-password"
+            className={`${inputCls} ${showPassword ? '' : 'secret-input'}`}
+            type="text"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            data-lpignore="true"
+            data-1p-ignore
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

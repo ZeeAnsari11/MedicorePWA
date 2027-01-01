@@ -41,10 +41,14 @@ export default function LockScreen({ username }: { username: string }) {
       <form onSubmit={submit} className="space-y-4">
         <input
           aria-label="PIN"
-          className={`${inputCls} text-center tracking-widest`}
-          type="password"
+          className={`${inputCls} secret-input text-center tracking-widest`}
+          type="text"
           inputMode="numeric"
           autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          data-lpignore="true"
+          data-1p-ignore
           autoFocus
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}

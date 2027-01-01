@@ -32,12 +32,12 @@ export default function PinSetup() {
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm">
           New PIN (4–12 digits)
-          <input className={inputCls} type="password" inputMode="numeric" autoComplete="new-password" value={pin}
+          <input className={`${inputCls} secret-input`} type="text" inputMode="numeric" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
         </label>
         <label className="block text-sm">
           Confirm PIN
-          <input className={inputCls} type="password" inputMode="numeric" autoComplete="new-password" value={confirm}
+          <input className={`${inputCls} secret-input`} type="text" inputMode="numeric" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore value={confirm}
             onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ''))} />
         </label>
         {error && <FieldError>{error}</FieldError>}
